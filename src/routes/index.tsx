@@ -5,79 +5,54 @@ import { MarkdownPreview } from "@/components/MarkdownPreview";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "zet.tel — markdown, beautifully" },
-      { name: "description", content: "Upload, edit and preview markdown with LaTeX and live Python execution in your browser." },
-      { property: "og:title", content: "zet.tel — markdown, beautifully" },
-      { property: "og:description", content: "Upload, edit and preview markdown with LaTeX and live Python execution." },
+      { title: "zet.tel — a clean page for markdown" },
+      { name: "description", content: "Zettel. One page. Write markdown with LaTeX and runnable Python — nothing in your way." },
     ],
   }),
   component: Index,
 });
 
-const SAMPLE = `# Welcome to **zet.tel**
+const SAMPLE = `# Zettel
 
-A calm, modern editor for your markdown — with LaTeX and runnable Python, right in your browser.
+*Zettel* — German for *a single page*. One surface for writing, math and code.
 
-## Write naturally
+Drop a \`.md\` file anywhere on this page to open it. Press **⌘P** to toggle preview, **⌘S** to save.
 
-> "Simplicity is the ultimate sophistication." — *Leonardo da Vinci*
-
-- Drag a \`.md\` file onto the editor to open it
-- Use the **toolbar** for quick formatting
-- Export back to markdown anytime
-
-## Math, rendered
-
-Inline: $e^{i\\pi} + 1 = 0$
-
-Block:
+## Math
 
 $$
 \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
 $$
 
-## Run Python live
+## Python — runs in your browser
 
 \`\`\`python
 import math
-
-def estimate_pi(n):
-    inside = 0
-    for i in range(n):
-        x = (i * 7919) % 1000 / 1000
-        y = (i * 6113) % 1000 / 1000
-        if x*x + y*y <= 1:
-            inside += 1
-    return 4 * inside / n
-
-print("π ≈", estimate_pi(5000))
-print("math.pi =", math.pi)
+print("π ≈", math.pi)
 \`\`\`
 
-| Feature | Status |
-| --- | --- |
-| Markdown | ✅ |
-| LaTeX | ✅ |
-| Python | ✅ |
+> Less interface. More page.
 `;
 
-type Tab = "split" | "edit" | "preview";
+type Mode = "write" | "read" | "split";
 
 function Index() {
   const [text, setText] = useState(SAMPLE);
-  const [filename, setFilename] = useState("welcome.md");
-  const [tab, setTab] = useState<Tab>("split");
+  const [filename, setFilename] = useState("zettel.md");
+  const [mode, setMode] = useState<Mode>("split");
   const [dragOver, setDragOver] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
 
-  // Restore from localStorage
   useEffect(() => {
     try {
       const saved = localStorage.getItem("zet.tel:doc");
       const name = localStorage.getItem("zet.tel:name");
+      const m = localStorage.getItem("zet.tel:mode") as Mode | null;
       if (saved) setText(saved);
       if (name) setFilename(name);
+      if (m) setMode(m);
     } catch {}
   }, []);
 
@@ -85,14 +60,14 @@ function Index() {
     try {
       localStorage.setItem("zet.tel:doc", text);
       localStorage.setItem("zet.tel:name", filename);
+      localStorage.setItem("zet.tel:mode", mode);
     } catch {}
-  }, [text, filename]);
+  }, [text, filename, mode]);
 
   const stats = useMemo(() => {
     const words = text.trim().split(/\s+/).filter(Boolean).length;
-    const chars = text.length;
-    const lines = text.split("\n").length;
-    return { words, chars, lines };
+    const minutes = Math.max(1, Math.round(words / 220));
+    return { words, minutes };
   }, [text]);
 
   const openFile = (file: File) => {
@@ -104,48 +79,52 @@ function Index() {
     reader.readAsText(file);
   };
 
-  const onDrop: React.DragEventHandler = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) openFile(file);
-  };
-
   const download = () => {
     const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = filename.endsWith(".md") ? filename : `${filename || "document"}.md`;
+    a.download = filename.endsWith(".md") ? filename : `${filename || "zettel"}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  const insertAround = (before: string, after = before) => {
+  // Keyboard: ⌘S save · ⌘P toggle preview · ⌘B bold · ⌘I italic
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const k = e.key.toLowerCase();
+      if (k === "s") { e.preventDefault(); download(); }
+      else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : "write")); }
+      else if (k === "b") { e.preventDefault(); wrap("**"); }
+      else if (k === "i") { e.preventDefault(); wrap("*"); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  });
+
+  const wrap = (before: string, after = before) => {
     const ta = editorRef.current;
     if (!ta) return;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const sel = text.slice(start, end);
-    const next = text.slice(0, start) + before + sel + after + text.slice(end);
-    setText(next);
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const sel = text.slice(s, e);
+    setText(text.slice(0, s) + before + sel + after + text.slice(e));
     requestAnimationFrame(() => {
       ta.focus();
-      ta.setSelectionRange(start + before.length, end + before.length);
+      ta.setSelectionRange(s + before.length, e + before.length);
     });
   };
 
-  const insertLine = (prefix: string) => {
-    const ta = editorRef.current;
-    if (!ta) return;
-    const start = ta.selectionStart;
-    const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-    const next = text.slice(0, lineStart) + prefix + text.slice(lineStart);
-    setText(next);
-    requestAnimationFrame(() => {
-      ta.focus();
-      ta.setSelectionRange(start + prefix.length, start + prefix.length);
-    });
+  // Tab indents inside the editor
+  const onKey: React.KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const ta = e.currentTarget;
+      const s = ta.selectionStart;
+      setText(text.slice(0, s) + "  " + text.slice(s));
+      requestAnimationFrame(() => ta.setSelectionRange(s + 2, s + 2));
+    }
   };
 
   return (
@@ -153,43 +132,56 @@ function Index() {
       className="min-h-screen"
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
-      onDrop={onDrop}
+      onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) openFile(f); }}
     >
-      {/* Header */}
-      <header className="sticky top-0 z-30">
-        <div className="glass-strong mx-auto mt-3 flex w-[min(1400px,calc(100%-1.5rem))] items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-[oklch(0.7_0.18_290)] text-primary-foreground shadow-soft">
-              <span className="font-serif text-lg font-semibold">z</span>
+      {/* Single, quiet top bar */}
+      <header className="fixed inset-x-0 top-0 z-30">
+        <div className="mx-auto flex h-12 w-[min(1100px,calc(100%-1.5rem))] items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-foreground text-background">
+              <span className="font-serif text-[13px] leading-none">z</span>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-2">
-                <span className="text-sm font-semibold tracking-tight">zet.tel</span>
-                <span className="hidden text-xs text-muted-foreground sm:inline">markdown, beautifully</span>
-              </div>
-              <input
-                value={filename}
-                onChange={(e) => setFilename(e.target.value)}
-                className="w-full max-w-[260px] truncate bg-transparent text-xs text-muted-foreground outline-none focus:text-foreground"
-              />
-            </div>
+            <input
+              value={filename}
+              onChange={(e) => setFilename(e.target.value)}
+              spellCheck={false}
+              className="min-w-0 max-w-[40vw] truncate bg-transparent text-[13px] text-foreground/80 outline-none placeholder:text-muted-foreground"
+            />
           </div>
 
-          <div className="hidden items-center gap-1 rounded-full border border-border bg-surface/70 p-1 text-xs md:flex">
-            {(["edit", "split", "preview"] as Tab[]).map((t) => (
+          <div className="flex items-center gap-1">
+            <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
+              {(["write", "split", "read"] as Mode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`rounded-full px-2.5 py-1 capitalize transition ${
+                    mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div className="relative">
               <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`rounded-full px-3 py-1.5 capitalize transition ${
-                  tab === t ? "bg-foreground text-background shadow-soft" : "text-muted-foreground hover:text-foreground"
-                }`}
+                onClick={() => setMenuOpen((o) => !o)}
+                onBlur={() => setTimeout(() => setMenuOpen(false), 120)}
+                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Menu"
               >
-                {t}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>
               </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
+              {menuOpen && (
+                <div className="glass-strong absolute right-0 mt-1.5 w-52 overflow-hidden rounded-xl p-1 text-[13px] shadow-pop">
+                  <MenuItem onClick={() => fileInputRef.current?.click()} hint="">Open .md…</MenuItem>
+                  <MenuItem onClick={download} hint="⌘S">Export .md</MenuItem>
+                  <Sep />
+                  <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); }} hint="">New page</MenuItem>
+                  <MenuItem onClick={() => setText(SAMPLE)} hint="">Insert sample</MenuItem>
+                </div>
+              )}
+            </div>
             <input
               ref={fileInputRef}
               type="file"
@@ -197,114 +189,61 @@ function Index() {
               hidden
               onChange={(e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.currentTarget.value = ""; }}
             />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-accent"
-            >
-              Upload
-            </button>
-            <button
-              onClick={download}
-              className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background transition hover:opacity-90"
-            >
-              Export .md
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Toolbar */}
-      {(tab === "edit" || tab === "split") && (
-        <div className="mx-auto mt-3 w-[min(1400px,calc(100%-1.5rem))]">
-          <div className="glass flex flex-wrap items-center gap-1 rounded-xl px-2 py-1.5 text-xs">
-            <TBtn onClick={() => insertAround("**")}>B</TBtn>
-            <TBtn onClick={() => insertAround("*")} italic>I</TBtn>
-            <TBtn onClick={() => insertAround("~~")}>S</TBtn>
-            <TBtn onClick={() => insertAround("`")}>{"</>"}</TBtn>
-            <Divider />
-            <TBtn onClick={() => insertLine("# ")}>H1</TBtn>
-            <TBtn onClick={() => insertLine("## ")}>H2</TBtn>
-            <TBtn onClick={() => insertLine("### ")}>H3</TBtn>
-            <Divider />
-            <TBtn onClick={() => insertLine("- ")}>• List</TBtn>
-            <TBtn onClick={() => insertLine("1. ")}>1. List</TBtn>
-            <TBtn onClick={() => insertLine("> ")}>❝ Quote</TBtn>
-            <Divider />
-            <TBtn onClick={() => insertAround("[", "](https://)")}>Link</TBtn>
-            <TBtn onClick={() => insertAround("$")}>∑ Math</TBtn>
-            <TBtn onClick={() => insertAround("\n```python\n", "\n```\n")}>🐍 Python</TBtn>
-          </div>
-        </div>
-      )}
-
-      {/* Workspace */}
-      <section className="mx-auto mt-3 w-[min(1400px,calc(100%-1.5rem))] pb-10">
-        <div className={`grid gap-3 ${tab === "split" ? "lg:grid-cols-2" : "grid-cols-1"}`}>
-          {(tab === "edit" || tab === "split") && (
-            <div className="glass overflow-hidden rounded-2xl">
-              <textarea
-                ref={editorRef}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                spellCheck={false}
-                className="scroll-clean h-[calc(100vh-220px)] w-full resize-none bg-transparent p-6 font-mono text-[14px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
-                placeholder="# Start writing…"
-              />
+      {/* The page */}
+      <section className="mx-auto w-[min(1100px,calc(100%-1.5rem))] pt-16 pb-14">
+        <div className={`grid gap-4 ${mode === "split" ? "lg:grid-cols-2" : "grid-cols-1"}`}>
+          {(mode === "write" || mode === "split") && (
+            <textarea
+              ref={editorRef}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKey}
+              spellCheck={false}
+              placeholder="Begin your zettel…"
+              className="scroll-clean h-[calc(100vh-7rem)] w-full resize-none bg-transparent font-mono text-[14px] leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+            />
+          )}
+          {(mode === "read" || mode === "split") && (
+            <div className="scroll-clean h-[calc(100vh-7rem)] overflow-y-auto pr-1">
+              <MarkdownPreview source={text} />
             </div>
           )}
-          {(tab === "preview" || tab === "split") && (
-            <div className="glass overflow-hidden rounded-2xl">
-              <div className="scroll-clean h-[calc(100vh-220px)] overflow-y-auto px-7 py-6">
-                <MarkdownPreview source={text} />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Status */}
-        <div className="mt-3 flex items-center justify-between px-2 text-[11px] text-muted-foreground">
-          <span>Saved locally · {stats.words} words · {stats.chars} chars · {stats.lines} lines</span>
-          <span className="hidden sm:inline">Drop a .md file anywhere to open · ⌘/Ctrl-S exports</span>
         </div>
       </section>
 
-      {/* Drop overlay */}
+      {/* Footer — barely there */}
+      <footer className="fixed inset-x-0 bottom-0 z-20 pointer-events-none">
+        <div className="mx-auto flex h-8 w-[min(1100px,calc(100%-1.5rem))] items-center justify-between text-[11px] text-muted-foreground">
+          <span>{stats.words} words · {stats.minutes} min read</span>
+          <span className="hidden sm:inline">⌘P preview · ⌘S save · drop .md to open</span>
+        </div>
+      </footer>
+
       {dragOver && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/40 backdrop-blur-sm">
-          <div className="glass-strong rounded-3xl border-2 border-dashed border-primary/60 px-10 py-8 text-center shadow-pop">
-            <div className="text-lg font-semibold">Drop your markdown file</div>
-            <div className="mt-1 text-sm text-muted-foreground">.md · .markdown · .txt</div>
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/50 backdrop-blur-sm">
+          <div className="glass-strong rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center">
+            <div className="text-base font-medium tracking-tight">Drop your page</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">.md · .markdown · .txt</div>
           </div>
         </div>
       )}
-
-      <KeyboardSave onSave={download} />
     </main>
   );
 }
 
-function TBtn({ children, onClick, italic }: { children: React.ReactNode; onClick: () => void; italic?: boolean }) {
+function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onClick: () => void; hint?: string }) {
   return (
     <button
-      onClick={onClick}
-      className={`rounded-lg px-2.5 py-1.5 text-foreground/80 transition hover:bg-accent hover:text-foreground ${italic ? "italic" : ""}`}
+      onMouseDown={(e) => { e.preventDefault(); onClick(); }}
+      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-foreground/90 hover:bg-accent"
     >
-      {children}
+      <span>{children}</span>
+      {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
     </button>
   );
 }
-function Divider() { return <span className="mx-1 h-5 w-px bg-border" />; }
-
-function KeyboardSave({ onSave }: { onSave: () => void }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        onSave();
-      }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [onSave]);
-  return null;
-}
+function Sep() { return <div className="my-1 h-px bg-border" />; }
