@@ -16,5 +16,10 @@ export default defineConfig({
   // proper SSR output for Vercel deployments instead of being skipped.
   nitro: {
     preset: "vercel",
+    output: {
+      dir: ".vercel/functions-internal",
+      serverDir: ".vercel/functions-internal/server",
+      publicDir: "dist/client",
+    },
   },
 });
