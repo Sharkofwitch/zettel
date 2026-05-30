@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownPreview } from "@/components/MarkdownPreview";
 
 export const Route = createFileRoute("/")({
@@ -16,7 +16,7 @@ const SAMPLE = `# Zettel
 
 *Zettel* — German for *a single page*. One surface for writing, math and code.
 
-Drop a \`.md\` file anywhere on this page to open it. Press **⌘P** to toggle preview, **⌘S** to save.
+Drop a \`.md\` file anywhere on this page to open it. Press **⌘P** to cycle preview, **⌘S** to export.
 
 ## Math
 
@@ -35,51 +35,165 @@ print("π ≈", math.pi)
 `;
 
 type Mode = "write" | "read" | "split";
+type Theme = "light" | "dark" | "auto";
+type Version = { id: string; at: number; text: string; name: string; label?: string };
+
+const LS = {
+  doc: "zet.tel:doc",
+  name: "zet.tel:name",
+  mode: "zet.tel:mode",
+  theme: "zet.tel:theme",
+  font: "zet.tel:font",
+  serif: "zet.tel:serif",
+  focus: "zet.tel:focus",
+  versions: "zet.tel:versions",
+};
 
 function Index() {
   const [text, setText] = useState(SAMPLE);
   const [filename, setFilename] = useState("zettel.md");
   const [mode, setMode] = useState<Mode>("split");
+  const [theme, setTheme] = useState<Theme>("auto");
+  const [fontSize, setFontSize] = useState(14);
+  const [serifEditor, setSerifEditor] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [versions, setVersions] = useState<Version[]>([]);
   const [dragOver, setDragOver] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<null | "more" | "settings" | "versions" | "share">(null);
+  const [saved, setSaved] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const saveTimer = useRef<number | null>(null);
+  const snapTimer = useRef<number | null>(null);
+  const lastSnapText = useRef<string>("");
 
+  // Hydrate from localStorage / URL hash AFTER mount so SSR matches the client.
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("zet.tel:doc");
-      const name = localStorage.getItem("zet.tel:name");
-      const m = localStorage.getItem("zet.tel:mode") as Mode | null;
-      if (saved) setText(saved);
-      if (name) setFilename(name);
+      // Shared doc via URL hash: #s=<base64(text)>
+      const h = window.location.hash;
+      if (h.startsWith("#s=")) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(decodeURIComponent(h.slice(3)))));
+          setText(decoded);
+          setFilename("shared.md");
+          history.replaceState(null, "", window.location.pathname);
+        } catch {}
+      } else {
+        const saved = localStorage.getItem(LS.doc);
+        const name = localStorage.getItem(LS.name);
+        if (saved !== null) setText(saved);
+        if (name) setFilename(name);
+      }
+      const m = localStorage.getItem(LS.mode) as Mode | null;
+      const t = localStorage.getItem(LS.theme) as Theme | null;
+      const fs = Number(localStorage.getItem(LS.font));
+      const se = localStorage.getItem(LS.serif);
+      const fo = localStorage.getItem(LS.focus);
+      const vs = localStorage.getItem(LS.versions);
       if (m) setMode(m);
+      if (t) setTheme(t);
+      if (fs && fs >= 12 && fs <= 22) setFontSize(fs);
+      if (se) setSerifEditor(se === "1");
+      if (fo) setFocus(fo === "1");
+      if (vs) setVersions(JSON.parse(vs));
     } catch {}
+    setHydrated(true);
   }, []);
 
+  // Theme
   useEffect(() => {
-    try {
-      localStorage.setItem("zet.tel:doc", text);
-      localStorage.setItem("zet.tel:name", filename);
-      localStorage.setItem("zet.tel:mode", mode);
-    } catch {}
-  }, [text, filename, mode]);
+    if (!hydrated) return;
+    const root = document.documentElement;
+    const apply = () => {
+      const want = theme === "auto"
+        ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        : theme === "dark";
+      root.classList.toggle("dark", want);
+    };
+    apply();
+    if (theme === "auto") {
+      const mql = window.matchMedia("(prefers-color-scheme: dark)");
+      mql.addEventListener("change", apply);
+      return () => mql.removeEventListener("change", apply);
+    }
+  }, [theme, hydrated]);
+
+  // Debounced autosave
+  useEffect(() => {
+    if (!hydrated) return;
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      try {
+        localStorage.setItem(LS.doc, text);
+        localStorage.setItem(LS.name, filename);
+        setSaved(Date.now());
+      } catch {}
+    }, 400);
+    return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
+  }, [text, filename, hydrated]);
+
+  // Persist small settings instantly
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.mode, mode); } catch {} }, [mode, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.theme, theme); } catch {} }, [theme, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.font, String(fontSize)); } catch {} }, [fontSize, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.serif, serifEditor ? "1" : "0"); } catch {} }, [serifEditor, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.focus, focus ? "1" : "0"); } catch {} }, [focus, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.versions, JSON.stringify(versions.slice(0, 50))); } catch {} }, [versions, hydrated]);
+
+  // Auto-snapshot every 2 min if content changed meaningfully
+  useEffect(() => {
+    if (!hydrated) return;
+    if (snapTimer.current) window.clearInterval(snapTimer.current);
+    snapTimer.current = window.setInterval(() => {
+      if (text && text !== lastSnapText.current && Math.abs(text.length - lastSnapText.current.length) > 40) {
+        snapshot("auto");
+      }
+    }, 120_000);
+    return () => { if (snapTimer.current) window.clearInterval(snapTimer.current); };
+  }, [text, filename, hydrated]);
 
   const stats = useMemo(() => {
     const words = text.trim().split(/\s+/).filter(Boolean).length;
+    const chars = text.length;
     const minutes = Math.max(1, Math.round(words / 220));
-    return { words, minutes };
+    return { words, chars, minutes };
   }, [text]);
+
+  const flash = (s: string) => {
+    setToast(s);
+    window.setTimeout(() => setToast((t) => (t === s ? null : t)), 1800);
+  };
+
+  const snapshot = useCallback((label?: string) => {
+    const v: Version = { id: Math.random().toString(36).slice(2, 9), at: Date.now(), text, name: filename, label };
+    lastSnapText.current = text;
+    setVersions((prev) => [v, ...prev].slice(0, 50));
+    if (label !== "auto") flash("Snapshot saved");
+  }, [text, filename]);
+
+  const restore = (v: Version) => {
+    snapshot("before restore");
+    setText(v.text);
+    setFilename(v.name);
+    setMenu(null);
+    flash("Version restored");
+  };
 
   const openFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = () => {
+      snapshot("before open");
       setText(String(reader.result ?? ""));
       setFilename(file.name);
     };
     reader.readAsText(file);
   };
 
-  const download = () => {
+  const downloadMd = () => {
     const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -89,16 +203,57 @@ function Index() {
     URL.revokeObjectURL(url);
   };
 
-  // Keyboard: ⌘S save · ⌘P toggle preview · ⌘B bold · ⌘I italic
+  const downloadHtml = async () => {
+    // Lightweight standalone HTML export
+    const body = document.querySelector(".prose-zet")?.innerHTML ?? "";
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#111;color:#eee;padding:14px;border-radius:12px;overflow-x:auto}code{font-family:JetBrains Mono,ui-monospace,monospace}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img{max-width:100%;border-radius:10px}</style>
+</head><body>${body}</body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (filename.replace(/\.md$/, "") || "zettel") + ".html";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const copyMarkdown = async () => {
+    await navigator.clipboard.writeText(text);
+    flash("Markdown copied");
+  };
+
+  const shareLink = async () => {
+    try {
+      const enc = encodeURIComponent(btoa(unescape(encodeURIComponent(text))));
+      const url = `${window.location.origin}${window.location.pathname}#s=${enc}`;
+      if (url.length > 7500) {
+        flash("Doc too large to share via link");
+        return url;
+      }
+      await navigator.clipboard.writeText(url);
+      flash("Share link copied");
+      return url;
+    } catch {
+      flash("Could not create link");
+      return "";
+    }
+  };
+
+  // Keyboard
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
-      if (k === "s") { e.preventDefault(); download(); }
+      if (k === "s") { e.preventDefault(); downloadMd(); }
       else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : "write")); }
       else if (k === "b") { e.preventDefault(); wrap("**"); }
       else if (k === "i") { e.preventDefault(); wrap("*"); }
+      else if (k === "k") { e.preventDefault(); shareLink(); }
+      else if (k === "." ) { e.preventDefault(); setFocus((f) => !f); }
+      else if (e.shiftKey && k === "s") { e.preventDefault(); snapshot("manual"); }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -116,7 +271,6 @@ function Index() {
     });
   };
 
-  // Tab indents inside the editor
   const onKey: React.KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
     if (e.key === "Tab") {
       e.preventDefault();
@@ -127,29 +281,45 @@ function Index() {
     }
   };
 
+  const showSplit = mode === "split";
+
   return (
     <main
-      className="min-h-screen"
+      className="min-h-[100dvh]"
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) openFile(f); }}
     >
-      {/* Single, quiet top bar */}
-      <header className="fixed inset-x-0 top-0 z-30">
-        <div className="mx-auto flex h-12 w-[min(1100px,calc(100%-1.5rem))] items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-foreground text-background">
-              <span className="font-serif text-[13px] leading-none">z</span>
+      {/* Header — floating glass pill */}
+      {!focus && (
+        <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
+          <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-2 rounded-2xl px-2.5 sm:px-3">
+            {/* Brand */}
+            <div className="flex items-center gap-2 pl-0.5">
+              <div className="relative flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-foreground to-foreground/70 text-background shadow-soft">
+                <span className="font-serif text-[15px] leading-none italic">z</span>
+                <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-background" title={saved ? `Saved ${timeAgo(saved)}` : "Autosave on"} />
+              </div>
+              <span className="hidden text-[12px] font-medium tracking-tight text-foreground/80 sm:inline">zet.tel</span>
+              <span className="hidden text-foreground/20 sm:inline">/</span>
             </div>
+
+            {/* Filename */}
             <input
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
               spellCheck={false}
-              className="min-w-0 max-w-[40vw] truncate bg-transparent text-[13px] text-foreground/80 outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 truncate bg-transparent text-[13px] text-foreground/90 outline-none placeholder:text-muted-foreground"
+              placeholder="untitled.md"
             />
-          </div>
 
-          <div className="flex items-center gap-1">
+            {/* Saved chip */}
+            <span className="hidden items-center gap-1.5 rounded-full bg-muted/60 px-2 py-0.5 text-[10.5px] text-muted-foreground md:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
+              {hydrated && saved ? `Saved ${timeAgo(saved)}` : "Autosave"}
+            </span>
+
+            {/* Mode segmented */}
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
               {(["write", "split", "read"] as Mode[]).map((m) => (
                 <button
@@ -163,25 +333,21 @@ function Index() {
                 </button>
               ))}
             </div>
-            <div className="relative">
-              <button
-                onClick={() => setMenuOpen((o) => !o)}
-                onBlur={() => setTimeout(() => setMenuOpen(false), 120)}
-                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Menu"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>
-              </button>
-              {menuOpen && (
-                <div className="glass-strong absolute right-0 mt-1.5 w-52 overflow-hidden rounded-xl p-1 text-[13px] shadow-pop">
-                  <MenuItem onClick={() => fileInputRef.current?.click()} hint="">Open .md…</MenuItem>
-                  <MenuItem onClick={download} hint="⌘S">Export .md</MenuItem>
-                  <Sep />
-                  <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); }} hint="">New page</MenuItem>
-                  <MenuItem onClick={() => setText(SAMPLE)} hint="">Insert sample</MenuItem>
-                </div>
-              )}
-            </div>
+
+            {/* Share */}
+            <button
+              onClick={shareLink}
+              title="Copy share link  ⌘K"
+              className="hidden h-7 items-center gap-1 rounded-full bg-foreground px-2.5 text-[11px] font-medium text-background transition hover:opacity-90 sm:inline-flex"
+            >
+              <ShareIcon /> Share
+            </button>
+
+            {/* Icon buttons */}
+            <IconBtn label="Versions" onClick={() => setMenu(menu === "versions" ? null : "versions")}><ClockIcon /></IconBtn>
+            <IconBtn label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}><GearIcon /></IconBtn>
+            <IconBtn label="More" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
+
             <input
               ref={fileInputRef}
               type="file"
@@ -190,12 +356,118 @@ function Index() {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.currentTarget.value = ""; }}
             />
           </div>
-        </div>
-      </header>
 
-      {/* The page */}
-      <section className="mx-auto w-[min(1100px,calc(100%-1.5rem))] pt-16 pb-14">
-        <div className={`grid gap-4 ${mode === "split" ? "lg:grid-cols-2" : "grid-cols-1"}`}>
+          {/* Mobile mode tabs */}
+          <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-between px-1 sm:hidden">
+            <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
+              {(["write", "split", "read"] as Mode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`rounded-full px-3 py-1 capitalize transition ${
+                    mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <button onClick={shareLink} className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-medium text-background">
+              <ShareIcon /> Share
+            </button>
+          </div>
+
+          {/* Dropdowns */}
+          {menu === "more" && (
+            <Popover onClose={() => setMenu(null)} alignRight>
+              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open .md…</MenuItem>
+              <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
+              <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
+              <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
+              <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+              <Sep />
+              <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
+              <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
+              <MenuItem onClick={() => { setText(SAMPLE); setMenu(null); }}>Insert sample</MenuItem>
+            </Popover>
+          )}
+
+          {menu === "settings" && (
+            <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Appearance</div>
+              <Row label="Theme">
+                <Segmented
+                  value={theme}
+                  onChange={(v) => setTheme(v as Theme)}
+                  options={[["light", "Light"], ["auto", "Auto"], ["dark", "Dark"]]}
+                />
+              </Row>
+              <Row label="Editor font">
+                <Segmented
+                  value={serifEditor ? "serif" : "mono"}
+                  onChange={(v) => setSerifEditor(v === "serif")}
+                  options={[["mono", "Mono"], ["serif", "Serif"]]}
+                />
+              </Row>
+              <Row label={`Size  ${fontSize}px`}>
+                <input
+                  type="range" min={12} max={22} value={fontSize}
+                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  className="w-full accent-foreground"
+                />
+              </Row>
+              <Sep />
+              <Row label="Focus mode">
+                <Toggle on={focus} onChange={setFocus} />
+              </Row>
+              <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Shortcuts</div>
+              <div className="px-2.5 pb-2 text-[11px] text-muted-foreground space-y-0.5">
+                <KBLine k="⌘P">Cycle write · split · read</KBLine>
+                <KBLine k="⌘S">Export .md</KBLine>
+                <KBLine k="⌘K">Copy share link</KBLine>
+                <KBLine k="⇧⌘S">Snapshot version</KBLine>
+                <KBLine k="⌘.">Toggle focus mode</KBLine>
+              </div>
+            </Popover>
+          )}
+
+          {menu === "versions" && (
+            <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="flex items-center justify-between px-2.5 pb-1 pt-1">
+                <span className="text-[10.5px] uppercase tracking-wider text-muted-foreground">History</span>
+                <button
+                  onClick={() => snapshot("manual")}
+                  className="rounded-full bg-foreground px-2 py-0.5 text-[10.5px] font-medium text-background"
+                >
+                  + Snapshot
+                </button>
+              </div>
+              {versions.length === 0 ? (
+                <div className="px-2.5 py-4 text-[12px] text-muted-foreground">No snapshots yet. Auto-saves every couple minutes when you change a lot, or hit ⇧⌘S.</div>
+              ) : (
+                <div className="max-h-[60vh] overflow-y-auto scroll-clean">
+                  {versions.map((v) => (
+                    <div key={v.id} className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 hover:bg-accent">
+                      <div className="min-w-0">
+                        <div className="truncate text-[12.5px] text-foreground/90">{v.name} <span className="text-muted-foreground">· {v.label ?? "snapshot"}</span></div>
+                        <div className="text-[10.5px] text-muted-foreground">{new Date(v.at).toLocaleString()} · {v.text.length} chars</div>
+                      </div>
+                      <div className="flex shrink-0 gap-1 opacity-60 group-hover:opacity-100">
+                        <button onClick={() => restore(v)} className="rounded-md bg-muted px-2 py-0.5 text-[11px] hover:bg-accent">Restore</button>
+                        <button onClick={() => setVersions((p) => p.filter((x) => x.id !== v.id))} className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-destructive">✕</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Popover>
+          )}
+        </header>
+      )}
+
+      {/* Page */}
+      <section className={`mx-auto w-full max-w-[1100px] px-3 sm:px-5 ${focus ? "pt-6" : "pt-20 sm:pt-20"} pb-14`}>
+        <div className={`grid gap-4 ${showSplit ? "md:grid-cols-2" : "grid-cols-1"}`}>
           {(mode === "write" || mode === "split") && (
             <textarea
               ref={editorRef}
@@ -204,25 +476,29 @@ function Index() {
               onKeyDown={onKey}
               spellCheck={false}
               placeholder="Begin your zettel…"
-              className="scroll-clean h-[calc(100vh-7rem)] w-full resize-none bg-transparent font-mono text-[14px] leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+              style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
+              className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
             />
           )}
           {(mode === "read" || mode === "split") && (
-            <div className="scroll-clean h-[calc(100vh-7rem)] overflow-y-auto pr-1">
+            <div className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] overflow-y-auto pr-1">
               <MarkdownPreview source={text} />
             </div>
           )}
         </div>
       </section>
 
-      {/* Footer — barely there */}
-      <footer className="fixed inset-x-0 bottom-0 z-20 pointer-events-none">
-        <div className="mx-auto flex h-8 w-[min(1100px,calc(100%-1.5rem))] items-center justify-between text-[11px] text-muted-foreground">
-          <span>{stats.words} words · {stats.minutes} min read</span>
-          <span className="hidden sm:inline">⌘P preview · ⌘S save · drop .md to open</span>
-        </div>
-      </footer>
+      {/* Footer */}
+      {!focus && (
+        <footer className="fixed inset-x-0 bottom-0 z-20 pointer-events-none px-3">
+          <div className="mx-auto flex h-8 w-full max-w-[1100px] items-center justify-between text-[10.5px] text-muted-foreground">
+            <span>{stats.words} words · {stats.chars} chars · {stats.minutes} min</span>
+            <span className="hidden sm:inline">⌘P preview · ⌘S export · ⌘K share · ⇧⌘S snapshot · ⌘. focus</span>
+          </div>
+        </footer>
+      )}
 
+      {/* Drag overlay */}
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/50 backdrop-blur-sm">
           <div className="glass-strong rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center">
@@ -231,7 +507,60 @@ function Index() {
           </div>
         </div>
       )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-10 z-50 flex justify-center">
+          <div className="glass-strong rounded-full px-4 py-1.5 text-[12px] text-foreground shadow-pop">{toast}</div>
+        </div>
+      )}
+
+      {/* Focus exit hint */}
+      {focus && (
+        <button
+          onClick={() => setFocus(false)}
+          className="glass fixed right-3 top-3 z-30 rounded-full px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+        >
+          exit focus  ⌘.
+        </button>
+      )}
     </main>
+  );
+}
+
+/* ---------- small UI helpers ---------- */
+
+function IconBtn({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Popover({ children, onClose, alignRight, wide }: { children: React.ReactNode; onClose: () => void; alignRight?: boolean; wide?: boolean }) {
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest("[data-pop]") && !t.closest("button")) onClose();
+    };
+    window.addEventListener("mousedown", h);
+    return () => window.removeEventListener("mousedown", h);
+  }, [onClose]);
+  return (
+    <div className="mx-auto w-full max-w-[1100px] px-2 sm:px-0">
+      <div
+        data-pop
+        className={`glass-strong absolute mt-1.5 ${alignRight ? "right-2 sm:right-3" : "left-2 sm:left-3"} ${wide ? "w-[300px]" : "w-[220px]"} overflow-hidden rounded-2xl p-1 text-[13px] shadow-pop`}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -246,4 +575,70 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
     </button>
   );
 }
+
 function Sep() { return <div className="my-1 h-px bg-border" />; }
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg px-2.5 py-1.5">
+      <span className="text-[12px] text-foreground/80">{label}</span>
+      <div className="flex-1 max-w-[60%]">{children}</div>
+    </div>
+  );
+}
+
+function Segmented({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: [string, string][] }) {
+  return (
+    <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
+      {options.map(([v, label]) => (
+        <button
+          key={v}
+          onMouseDown={(e) => { e.preventDefault(); onChange(v); }}
+          className={`flex-1 rounded-full px-2 py-0.5 transition ${value === v ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      onMouseDown={(e) => { e.preventDefault(); onChange(!on); }}
+      className={`relative h-5 w-9 rounded-full transition ${on ? "bg-foreground" : "bg-muted"}`}
+    >
+      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition ${on ? "left-[18px]" : "left-0.5"}`} />
+    </button>
+  );
+}
+
+function KBLine({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span>{children}</span>
+      <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground/80">{k}</kbd>
+    </div>
+  );
+}
+
+/* ---------- icons ---------- */
+
+function ShareIcon() { return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>; }
+function ClockIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>; }
+function GearIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>; }
+function DotsIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>; }
+
+function timeAgo(ts: number) {
+  const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  return `${h}h ago`;
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
