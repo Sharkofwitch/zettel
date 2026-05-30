@@ -12,4 +12,14 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Force Nitro to run with the Netlify preset so the build produces a
+  // proper Netlify Function for SSR instead of being skipped.
+  nitro: {
+    preset: "netlify",
+    output: {
+      dir: ".netlify/functions-internal",
+      serverDir: ".netlify/functions-internal/server",
+      publicDir: "dist/client",
+    },
+  },
 });
