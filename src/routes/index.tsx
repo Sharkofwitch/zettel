@@ -419,8 +419,28 @@ function Index() {
               <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open .md…</MenuItem>
               <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
               <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
+              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Export .pdf</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+              <Sep />
+              <MenuItem
+                onClick={async () => {
+                  let room = collab.state.room;
+                  if (!collab.state.enabled) room = collab.start() ?? null;
+                  if (room) {
+                    const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
+                    try { await navigator.clipboard.writeText(url); flash("Collab link copied"); } catch { flash(url); }
+                  }
+                  setMenu(null);
+                }}
+              >
+                {collab.state.enabled ? "Copy collab link" : "Start collaboration…"}
+              </MenuItem>
+              {collab.state.enabled && (
+                <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
+                  End collaboration
+                </MenuItem>
+              )}
               <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
