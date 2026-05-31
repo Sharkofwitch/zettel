@@ -580,23 +580,38 @@ function Index() {
       <section className={`mx-auto w-full max-w-[1100px] px-3 sm:px-5 ${focus ? "pt-6" : "pt-20 sm:pt-20"} pb-14`}>
         <div className={`grid gap-4 ${showSplit ? "md:grid-cols-2" : "grid-cols-1"}`}>
           {(mode === "write" || mode === "split") && (
-            <textarea
-              ref={editorRef}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKey}
-              spellCheck={false}
-              placeholder="Begin your zettel…"
-              style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
-              className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
-            />
+            <div className="relative">
+              <textarea
+                ref={editorRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={onKey}
+                onSelect={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+                onKeyUp={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+                onClick={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+                spellCheck={false}
+                placeholder="Begin your zettel…"
+                style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
+                className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+              />
+              {collab.state.enabled && collab.state.remotes.length > 0 && (
+                <RemoteCursors
+                  textareaRef={editorRef}
+                  text={text}
+                  peers={collab.state.remotes}
+                  fontSize={fontSize}
+                  fontFamily={serifEditor ? "serif" : "mono"}
+                />
+              )}
+            </div>
           )}
           {(mode === "read" || mode === "split") && (
             <div className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] overflow-y-auto pr-1">
-              <MarkdownPreview source={text} />
+              <MarkdownPreview source={text} features={features} />
             </div>
           )}
         </div>
+
       </section>
 
       {/* Footer */}
