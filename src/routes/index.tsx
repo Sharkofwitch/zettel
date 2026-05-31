@@ -531,6 +531,36 @@ function Index() {
               <Row label="Focus mode">
                 <Toggle on={focus} onChange={setFocus} />
               </Row>
+
+              <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Markdown · LaTeX</div>
+              <Row label="GFM (tables, task lists)"><Toggle on={features.gfm} onChange={(v) => setFeatures((f) => ({ ...f, gfm: v }))} /></Row>
+              <Row label="Math ($…$, $$…$$)"><Toggle on={features.math} onChange={(v) => setFeatures((f) => ({ ...f, math: v }))} /></Row>
+              <Row label="Line breaks"><Toggle on={features.breaks} onChange={(v) => setFeatures((f) => ({ ...f, breaks: v }))} /></Row>
+              <Row label="Emoji shortcodes"><Toggle on={features.emoji} onChange={(v) => setFeatures((f) => ({ ...f, emoji: v }))} /></Row>
+              <Row label="Heading IDs"><Toggle on={features.slugs} onChange={(v) => setFeatures((f) => ({ ...f, slugs: v }))} /></Row>
+              <Row label="Autolink headings"><Toggle on={features.autolink} onChange={(v) => setFeatures((f) => ({ ...f, autolink: v }))} /></Row>
+              <Row label="Runnable Python"><Toggle on={features.runnable} onChange={(v) => setFeatures((f) => ({ ...f, runnable: v }))} /></Row>
+              <div className="px-2.5 pb-1 pt-1 text-right">
+                <button
+                  onMouseDown={(e) => { e.preventDefault(); setFeatures(DEFAULT_FEATURES); }}
+                  className="text-[10.5px] text-muted-foreground hover:text-foreground"
+                >Reset to defaults</button>
+              </div>
+
+              <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
+              <Row label="Display name">
+                <input
+                  value={userName || collab.state.me.name}
+                  onChange={(e) => setUserName(e.target.value)}
+                  placeholder={collab.state.me.name}
+                  className="w-full rounded-md bg-muted/60 px-2 py-1 text-[12px] outline-none focus:bg-muted"
+                />
+              </Row>
+              <div className="px-2.5 pb-1 text-[10.5px] text-muted-foreground">
+                Live cursors appear in the editor while a room is active.
+              </div>
+
               <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Shortcuts</div>
               <div className="px-2.5 pb-2 text-[11px] text-muted-foreground space-y-0.5">
                 <KBLine k="⌘P">Cycle write · split · read</KBLine>
