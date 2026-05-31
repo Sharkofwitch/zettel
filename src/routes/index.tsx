@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownPreview } from "@/components/MarkdownPreview";
+import { useCollab } from "@/lib/use-collab";
 
 export const Route = createFileRoute("/")({
   head: () => ({
