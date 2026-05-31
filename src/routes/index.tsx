@@ -164,6 +164,8 @@ function Index() {
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.serif, serifEditor ? "1" : "0"); } catch {} }, [serifEditor, hydrated]);
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.focus, focus ? "1" : "0"); } catch {} }, [focus, hydrated]);
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.versions, JSON.stringify(versions.slice(0, 50))); } catch {} }, [versions, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.features, JSON.stringify(features)); } catch {} }, [features, hydrated]);
+  useEffect(() => { if (hydrated && userName) try { localStorage.setItem(LS.user, userName); collab.setName(userName); } catch {} }, [userName, hydrated]);
 
   // Auto-snapshot every 2 min if content changed meaningfully
   useEffect(() => {
