@@ -86,6 +86,10 @@ function Index() {
           setFilename("shared.md");
           history.replaceState(null, "", window.location.pathname);
         } catch {}
+      } else if (h.startsWith("#room=")) {
+        const room = decodeURIComponent(h.slice(6));
+        // Defer until after mount so refs/state are ready
+        setTimeout(() => { collab.start(room); flash(`Joined room ${room}`); }, 0);
       } else {
         const saved = localStorage.getItem(LS.doc);
         const name = localStorage.getItem(LS.name);
