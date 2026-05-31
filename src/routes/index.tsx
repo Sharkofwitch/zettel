@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MarkdownPreview } from "@/components/MarkdownPreview";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components/MarkdownPreview";
+import { RemoteCursors } from "@/components/RemoteCursors";
+import { useCollab } from "@/lib/use-collab";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,6 +51,8 @@ const LS = {
   serif: "zet.tel:serif",
   focus: "zet.tel:focus",
   versions: "zet.tel:versions",
+  features: "zet.tel:features",
+  user: "zet.tel:user",
 };
 
 function Index() {
@@ -63,12 +69,18 @@ function Index() {
   const [saved, setSaved] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [features, setFeatures] = useState<MdFeatures>(DEFAULT_FEATURES);
+  const [userName, setUserName] = useState<string>("");
+
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<number | null>(null);
   const snapTimer = useRef<number | null>(null);
   const lastSnapText = useRef<string>("");
+
+  const collab = useCollab(text, setText);
 
   // Hydrate from localStorage / URL hash AFTER mount so SSR matches the client.
   useEffect(() => {
@@ -82,6 +94,10 @@ function Index() {
           setFilename("shared.md");
           history.replaceState(null, "", window.location.pathname);
         } catch {}
+      } else if (h.startsWith("#room=")) {
+        const room = decodeURIComponent(h.slice(6));
+        // Defer until after mount so refs/state are ready
+        setTimeout(() => { collab.start(room); flash(`Joined room ${room}`); }, 0);
       } else {
         const saved = localStorage.getItem(LS.doc);
         const name = localStorage.getItem(LS.name);
@@ -94,15 +110,20 @@ function Index() {
       const se = localStorage.getItem(LS.serif);
       const fo = localStorage.getItem(LS.focus);
       const vs = localStorage.getItem(LS.versions);
+      const fts = localStorage.getItem(LS.features);
+      const un = localStorage.getItem(LS.user);
       if (m) setMode(m);
       if (t) setTheme(t);
       if (fs && fs >= 12 && fs <= 22) setFontSize(fs);
       if (se) setSerifEditor(se === "1");
       if (fo) setFocus(fo === "1");
       if (vs) setVersions(JSON.parse(vs));
+      if (fts) setFeatures({ ...DEFAULT_FEATURES, ...JSON.parse(fts) });
+      if (un) setUserName(un);
     } catch {}
     setHydrated(true);
   }, []);
+
 
   // Theme
   useEffect(() => {
@@ -143,6 +164,8 @@ function Index() {
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.serif, serifEditor ? "1" : "0"); } catch {} }, [serifEditor, hydrated]);
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.focus, focus ? "1" : "0"); } catch {} }, [focus, hydrated]);
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.versions, JSON.stringify(versions.slice(0, 50))); } catch {} }, [versions, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.features, JSON.stringify(features)); } catch {} }, [features, hydrated]);
+  useEffect(() => { if (hydrated && userName) try { localStorage.setItem(LS.user, userName); collab.setName(userName); } catch {} }, [userName, hydrated]);
 
   // Auto-snapshot every 2 min if content changed meaningfully
   useEffect(() => {
@@ -203,9 +226,11 @@ function Index() {
     URL.revokeObjectURL(url);
   };
 
+  // Render markdown to HTML string regardless of current view mode.
+  const renderHtml = () => renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
+
   const downloadHtml = async () => {
-    // Lightweight standalone HTML export
-    const body = document.querySelector(".prose-zet")?.innerHTML ?? "";
+    const body = renderHtml();
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
 <style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#111;color:#eee;padding:14px;border-radius:12px;overflow-x:auto}code{font-family:JetBrains Mono,ui-monospace,monospace}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img{max-width:100%;border-radius:10px}</style>
@@ -218,6 +243,68 @@ function Index() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const downloadPdf = async () => {
+    const body = renderHtml();
+    const win = window.open("", "_blank", "noopener,noreferrer,width=900,height=1100");
+    if (!win) { flash("Pop-up blocked — allow pop-ups to export PDF"); return; }
+    const title = filename.replace(/\.md$/, "") || "Zettel";
+    const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
+<style>
+  @page { size: A4; margin: 22mm 20mm 24mm 20mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: Inter, sans-serif; font-size: 9pt; color: #888; } @bottom-left { content: "${escapeHtml(title)}"; font-family: Inter, sans-serif; font-size: 9pt; color: #888; } }
+  @page :first { @bottom-left { content: ""; } @bottom-right { content: ""; } }
+  * { box-sizing: border-box; }
+  html, body { background: #fff; }
+  body { margin: 0; font-family: Newsreader, Georgia, serif; line-height: 1.72; color: #161616; font-size: 11.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover { height: calc(297mm - 46mm); display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+  .cover .top { font-family: Inter, sans-serif; font-size: 9.5pt; letter-spacing: .14em; text-transform: uppercase; color: #777; }
+  .cover .title { font-family: Inter, sans-serif; font-weight: 650; letter-spacing: -.025em; font-size: 36pt; line-height: 1.05; color: #0d0d0d; }
+  .cover .meta { font-family: Inter, sans-serif; font-size: 10pt; color: #555; display: flex; justify-content: space-between; border-top: 1px solid #e6e6e6; padding-top: 10px; }
+  .doc { max-width: 165mm; margin: 0 auto; }
+  h1, h2, h3, h4, h5 { font-family: Inter, system-ui, sans-serif; letter-spacing: -.022em; color: #0d0d0d; break-after: avoid; page-break-after: avoid; }
+  h1 { font-size: 22pt; margin: 0 0 .5em; font-weight: 650; }
+  h2 { font-size: 15pt; margin: 1.6em 0 .4em; font-weight: 600; border-bottom: 1px solid #ececec; padding-bottom: .25em; }
+  h3 { font-size: 12.5pt; margin: 1.4em 0 .3em; font-weight: 600; }
+  h4 { font-size: 11pt; margin: 1.2em 0 .25em; font-weight: 600; color: #333; }
+  p { margin: .55em 0; orphans: 3; widows: 3; }
+  a { color: #1d4ed8; text-decoration: none; }
+  ul, ol { padding-left: 1.3em; margin: .55em 0; }
+  li { margin: .2em 0; }
+  blockquote { margin: 1em 0; padding: .35em 1.1em; border-left: 3px solid #c0c0c0; color: #4a4a4a; font-style: italic; background: #fafafa; }
+  pre, table, blockquote, img, .katex-display { break-inside: avoid; page-break-inside: avoid; }
+  code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #f3f3f5; padding: .08em .35em; border-radius: 4px; font-size: .88em; }
+  pre { background: #0f1115; color: #eaeaf0; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  img { max-width: 100%; border-radius: 6px; display: block; margin: 1em auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 10pt; }
+  th, td { border: 1px solid #e1e1e4; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f6f6f8; font-family: Inter, sans-serif; font-weight: 600; }
+  hr { border: none; border-top: 1px solid #e6e6e6; margin: 1.6em 0; }
+  .katex-display { margin: 1em 0; }
+  /* hide autolinked-heading anchor decoration */
+  h1 a, h2 a, h3 a, h4 a { color: inherit; text-decoration: none; }
+  .not-prose > div > button, .not-prose .text-white\\/60 { display: none !important; }
+  .not-prose { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+  .not-prose > div:first-child { display: none; }
+</style>
+</head><body>
+<section class="cover">
+  <div class="top">zet.tel · zettel</div>
+  <div class="title">${escapeHtml(title)}</div>
+  <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
+</section>
+<article class="doc">${body}</article>
+<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 500));</script>
+</body></html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
 
   const copyMarkdown = async () => {
     await navigator.clipboard.writeText(text);
@@ -248,6 +335,7 @@ function Index() {
       if (!mod) return;
       const k = e.key.toLowerCase();
       if (k === "s") { e.preventDefault(); downloadMd(); }
+      else if (e.shiftKey && k === "p") { e.preventDefault(); downloadPdf(); }
       else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : "write")); }
       else if (k === "b") { e.preventDefault(); wrap("**"); }
       else if (k === "i") { e.preventDefault(); wrap("*"); }
@@ -294,15 +382,7 @@ function Index() {
       {!focus && (
         <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
           <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-2 rounded-2xl px-2.5 sm:px-3">
-            {/* Brand */}
-            <div className="flex items-center gap-2 pl-0.5">
-              <div className="relative flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-foreground to-foreground/70 text-background shadow-soft">
-                <span className="font-serif text-[15px] leading-none italic">z</span>
-                <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-background" title={saved ? `Saved ${timeAgo(saved)}` : "Autosave on"} />
-              </div>
-              <span className="hidden text-[12px] font-medium tracking-tight text-foreground/80 sm:inline">zet.tel</span>
-              <span className="hidden text-foreground/20 sm:inline">/</span>
-            </div>
+            {/* (brand removed) */}
 
             {/* Filename */}
             <input
@@ -318,6 +398,17 @@ function Index() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
               {hydrated && saved ? `Saved ${timeAgo(saved)}` : "Autosave"}
             </span>
+
+            {/* Collab chip */}
+            {collab.state.enabled && (
+              <span
+                className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
+                title={`Room: ${collab.state.room} · ${collab.state.status}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
+                Live · {collab.state.peers}
+              </span>
+            )}
 
             {/* Mode segmented */}
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
@@ -383,8 +474,28 @@ function Index() {
               <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open .md…</MenuItem>
               <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
               <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
+              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Export .pdf</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+              <Sep />
+              <MenuItem
+                onClick={async () => {
+                  let room = collab.state.room;
+                  if (!collab.state.enabled) room = await collab.start();
+                  if (room) {
+                    const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
+                    try { await navigator.clipboard.writeText(url); flash("Collab link copied"); } catch { flash(url); }
+                  }
+                  setMenu(null);
+                }}
+              >
+                {collab.state.enabled ? "Copy collab link" : "Start collaboration…"}
+              </MenuItem>
+              {collab.state.enabled && (
+                <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
+                  End collaboration
+                </MenuItem>
+              )}
               <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
@@ -420,6 +531,36 @@ function Index() {
               <Row label="Focus mode">
                 <Toggle on={focus} onChange={setFocus} />
               </Row>
+
+              <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Markdown · LaTeX</div>
+              <Row label="GFM (tables, task lists)"><Toggle on={features.gfm} onChange={(v) => setFeatures((f) => ({ ...f, gfm: v }))} /></Row>
+              <Row label="Math ($…$, $$…$$)"><Toggle on={features.math} onChange={(v) => setFeatures((f) => ({ ...f, math: v }))} /></Row>
+              <Row label="Line breaks"><Toggle on={features.breaks} onChange={(v) => setFeatures((f) => ({ ...f, breaks: v }))} /></Row>
+              <Row label="Emoji shortcodes"><Toggle on={features.emoji} onChange={(v) => setFeatures((f) => ({ ...f, emoji: v }))} /></Row>
+              <Row label="Heading IDs"><Toggle on={features.slugs} onChange={(v) => setFeatures((f) => ({ ...f, slugs: v }))} /></Row>
+              <Row label="Autolink headings"><Toggle on={features.autolink} onChange={(v) => setFeatures((f) => ({ ...f, autolink: v }))} /></Row>
+              <Row label="Runnable Python"><Toggle on={features.runnable} onChange={(v) => setFeatures((f) => ({ ...f, runnable: v }))} /></Row>
+              <div className="px-2.5 pb-1 pt-1 text-right">
+                <button
+                  onMouseDown={(e) => { e.preventDefault(); setFeatures(DEFAULT_FEATURES); }}
+                  className="text-[10.5px] text-muted-foreground hover:text-foreground"
+                >Reset to defaults</button>
+              </div>
+
+              <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
+              <Row label="Display name">
+                <input
+                  value={userName || collab.state.me.name}
+                  onChange={(e) => setUserName(e.target.value)}
+                  placeholder={collab.state.me.name}
+                  className="w-full rounded-md bg-muted/60 px-2 py-1 text-[12px] outline-none focus:bg-muted"
+                />
+              </Row>
+              <div className="px-2.5 pb-1 text-[10.5px] text-muted-foreground">
+                Live cursors appear in the editor while a room is active.
+              </div>
+
               <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Shortcuts</div>
               <div className="px-2.5 pb-2 text-[11px] text-muted-foreground space-y-0.5">
                 <KBLine k="⌘P">Cycle write · split · read</KBLine>
@@ -469,23 +610,38 @@ function Index() {
       <section className={`mx-auto w-full max-w-[1100px] px-3 sm:px-5 ${focus ? "pt-6" : "pt-20 sm:pt-20"} pb-14`}>
         <div className={`grid gap-4 ${showSplit ? "md:grid-cols-2" : "grid-cols-1"}`}>
           {(mode === "write" || mode === "split") && (
-            <textarea
-              ref={editorRef}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKey}
-              spellCheck={false}
-              placeholder="Begin your zettel…"
-              style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
-              className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
-            />
+            <div className="relative">
+              <textarea
+                ref={editorRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={onKey}
+                onSelect={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+                onKeyUp={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+                onClick={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+                spellCheck={false}
+                placeholder="Begin your zettel…"
+                style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
+                className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+              />
+              {collab.state.enabled && collab.state.remotes.length > 0 && (
+                <RemoteCursors
+                  textareaRef={editorRef}
+                  text={text}
+                  peers={collab.state.remotes}
+                  fontSize={fontSize}
+                  fontFamily={serifEditor ? "serif" : "mono"}
+                />
+              )}
+            </div>
           )}
           {(mode === "read" || mode === "split") && (
             <div className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] overflow-y-auto pr-1">
-              <MarkdownPreview source={text} />
+              <MarkdownPreview source={text} features={features} />
             </div>
           )}
         </div>
+
       </section>
 
       {/* Footer */}
