@@ -226,9 +226,11 @@ function Index() {
     URL.revokeObjectURL(url);
   };
 
+  // Render markdown to HTML string regardless of current view mode.
+  const renderHtml = () => renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
+
   const downloadHtml = async () => {
-    // Lightweight standalone HTML export
-    const body = document.querySelector(".prose-zet")?.innerHTML ?? "";
+    const body = renderHtml();
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
 <style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#111;color:#eee;padding:14px;border-radius:12px;overflow-x:auto}code{font-family:JetBrains Mono,ui-monospace,monospace}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img{max-width:100%;border-radius:10px}</style>
@@ -243,40 +245,66 @@ function Index() {
   };
 
   const downloadPdf = async () => {
-    // Open a print window with rendered markdown, then trigger native PDF print.
-    const body = document.querySelector(".prose-zet")?.innerHTML ?? "";
+    const body = renderHtml();
     const win = window.open("", "_blank", "noopener,noreferrer,width=900,height=1100");
     if (!win) { flash("Pop-up blocked — allow pop-ups to export PDF"); return; }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename.replace(/\.md$/, ""))}</title>
+    const title = filename.replace(/\.md$/, "") || "Zettel";
+    const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
 <style>
-  @page { size: A4; margin: 22mm 20mm; }
+  @page { size: A4; margin: 22mm 20mm 24mm 20mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: Inter, sans-serif; font-size: 9pt; color: #888; } @bottom-left { content: "${escapeHtml(title)}"; font-family: Inter, sans-serif; font-size: 9pt; color: #888; } }
+  @page :first { @bottom-left { content: ""; } @bottom-right { content: ""; } }
+  * { box-sizing: border-box; }
   html, body { background: #fff; }
-  body { max-width: 760px; margin: 0 auto; padding: 0; font-family: Newsreader, Georgia, serif; line-height: 1.7; color: #1a1a1a; font-size: 12pt; }
-  h1, h2, h3, h4 { font-family: Inter, system-ui, sans-serif; letter-spacing: -.02em; break-after: avoid; page-break-after: avoid; }
-  h1 { font-size: 22pt; margin-top: 0; }
-  h2 { font-size: 16pt; margin-top: 1.4em; }
-  h3 { font-size: 13pt; }
-  p, ul, ol, blockquote, pre, table { break-inside: avoid; page-break-inside: avoid; }
-  pre { background: #0f0f14; color: #eee; padding: 14px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.5pt; }
-  code { font-family: JetBrains Mono, ui-monospace, monospace; }
-  blockquote { border-left: 3px solid #888; padding: .2em 1em; color: #555; font-style: italic; }
-  a { color: #1f4ed8; text-decoration: none; }
-  img { max-width: 100%; border-radius: 8px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; }
-  th { background: #f6f6f8; }
-  hr { border: none; border-top: 1px solid #ddd; margin: 1.4em 0; }
+  body { margin: 0; font-family: Newsreader, Georgia, serif; line-height: 1.72; color: #161616; font-size: 11.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover { height: calc(297mm - 46mm); display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+  .cover .top { font-family: Inter, sans-serif; font-size: 9.5pt; letter-spacing: .14em; text-transform: uppercase; color: #777; }
+  .cover .title { font-family: Inter, sans-serif; font-weight: 650; letter-spacing: -.025em; font-size: 36pt; line-height: 1.05; color: #0d0d0d; }
+  .cover .meta { font-family: Inter, sans-serif; font-size: 10pt; color: #555; display: flex; justify-content: space-between; border-top: 1px solid #e6e6e6; padding-top: 10px; }
+  .doc { max-width: 165mm; margin: 0 auto; }
+  h1, h2, h3, h4, h5 { font-family: Inter, system-ui, sans-serif; letter-spacing: -.022em; color: #0d0d0d; break-after: avoid; page-break-after: avoid; }
+  h1 { font-size: 22pt; margin: 0 0 .5em; font-weight: 650; }
+  h2 { font-size: 15pt; margin: 1.6em 0 .4em; font-weight: 600; border-bottom: 1px solid #ececec; padding-bottom: .25em; }
+  h3 { font-size: 12.5pt; margin: 1.4em 0 .3em; font-weight: 600; }
+  h4 { font-size: 11pt; margin: 1.2em 0 .25em; font-weight: 600; color: #333; }
+  p { margin: .55em 0; orphans: 3; widows: 3; }
+  a { color: #1d4ed8; text-decoration: none; }
+  ul, ol { padding-left: 1.3em; margin: .55em 0; }
+  li { margin: .2em 0; }
+  blockquote { margin: 1em 0; padding: .35em 1.1em; border-left: 3px solid #c0c0c0; color: #4a4a4a; font-style: italic; background: #fafafa; }
+  pre, table, blockquote, img, .katex-display { break-inside: avoid; page-break-inside: avoid; }
+  code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #f3f3f5; padding: .08em .35em; border-radius: 4px; font-size: .88em; }
+  pre { background: #0f1115; color: #eaeaf0; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  img { max-width: 100%; border-radius: 6px; display: block; margin: 1em auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 10pt; }
+  th, td { border: 1px solid #e1e1e4; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f6f6f8; font-family: Inter, sans-serif; font-weight: 600; }
+  hr { border: none; border-top: 1px solid #e6e6e6; margin: 1.6em 0; }
+  .katex-display { margin: 1em 0; }
+  /* hide autolinked-heading anchor decoration */
+  h1 a, h2 a, h3 a, h4 a { color: inherit; text-decoration: none; }
+  .not-prose > div > button, .not-prose .text-white\\/60 { display: none !important; }
+  .not-prose { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+  .not-prose > div:first-child { display: none; }
 </style>
-</head><body>${body}
-<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 350));</script>
+</head><body>
+<section class="cover">
+  <div class="top">zet.tel · zettel</div>
+  <div class="title">${escapeHtml(title)}</div>
+  <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
+</section>
+<article class="doc">${body}</article>
+<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 500));</script>
 </body></html>`;
     win.document.open();
     win.document.write(html);
     win.document.close();
   };
+
 
   const copyMarkdown = async () => {
     await navigator.clipboard.writeText(text);
