@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownPreview } from "@/components/MarkdownPreview";
+import { useCollab } from "@/lib/use-collab";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -66,9 +67,12 @@ function Index() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<number | null>(null);
   const snapTimer = useRef<number | null>(null);
   const lastSnapText = useRef<string>("");
+
+  const collab = useCollab(text, setText);
 
   // Hydrate from localStorage / URL hash AFTER mount so SSR matches the client.
   useEffect(() => {
@@ -82,6 +86,10 @@ function Index() {
           setFilename("shared.md");
           history.replaceState(null, "", window.location.pathname);
         } catch {}
+      } else if (h.startsWith("#room=")) {
+        const room = decodeURIComponent(h.slice(6));
+        // Defer until after mount so refs/state are ready
+        setTimeout(() => { collab.start(room); flash(`Joined room ${room}`); }, 0);
       } else {
         const saved = localStorage.getItem(LS.doc);
         const name = localStorage.getItem(LS.name);
@@ -219,6 +227,42 @@ function Index() {
     URL.revokeObjectURL(url);
   };
 
+  const downloadPdf = async () => {
+    // Open a print window with rendered markdown, then trigger native PDF print.
+    const body = document.querySelector(".prose-zet")?.innerHTML ?? "";
+    const win = window.open("", "_blank", "noopener,noreferrer,width=900,height=1100");
+    if (!win) { flash("Pop-up blocked — allow pop-ups to export PDF"); return; }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename.replace(/\.md$/, ""))}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  html, body { background: #fff; }
+  body { max-width: 760px; margin: 0 auto; padding: 0; font-family: Newsreader, Georgia, serif; line-height: 1.7; color: #1a1a1a; font-size: 12pt; }
+  h1, h2, h3, h4 { font-family: Inter, system-ui, sans-serif; letter-spacing: -.02em; break-after: avoid; page-break-after: avoid; }
+  h1 { font-size: 22pt; margin-top: 0; }
+  h2 { font-size: 16pt; margin-top: 1.4em; }
+  h3 { font-size: 13pt; }
+  p, ul, ol, blockquote, pre, table { break-inside: avoid; page-break-inside: avoid; }
+  pre { background: #0f0f14; color: #eee; padding: 14px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.5pt; }
+  code { font-family: JetBrains Mono, ui-monospace, monospace; }
+  blockquote { border-left: 3px solid #888; padding: .2em 1em; color: #555; font-style: italic; }
+  a { color: #1f4ed8; text-decoration: none; }
+  img { max-width: 100%; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; }
+  th { background: #f6f6f8; }
+  hr { border: none; border-top: 1px solid #ddd; margin: 1.4em 0; }
+</style>
+</head><body>${body}
+<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 350));</script>
+</body></html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
   const copyMarkdown = async () => {
     await navigator.clipboard.writeText(text);
     flash("Markdown copied");
@@ -248,6 +292,7 @@ function Index() {
       if (!mod) return;
       const k = e.key.toLowerCase();
       if (k === "s") { e.preventDefault(); downloadMd(); }
+      else if (e.shiftKey && k === "p") { e.preventDefault(); downloadPdf(); }
       else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : "write")); }
       else if (k === "b") { e.preventDefault(); wrap("**"); }
       else if (k === "i") { e.preventDefault(); wrap("*"); }
@@ -294,15 +339,7 @@ function Index() {
       {!focus && (
         <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
           <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-2 rounded-2xl px-2.5 sm:px-3">
-            {/* Brand */}
-            <div className="flex items-center gap-2 pl-0.5">
-              <div className="relative flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-foreground to-foreground/70 text-background shadow-soft">
-                <span className="font-serif text-[15px] leading-none italic">z</span>
-                <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-background" title={saved ? `Saved ${timeAgo(saved)}` : "Autosave on"} />
-              </div>
-              <span className="hidden text-[12px] font-medium tracking-tight text-foreground/80 sm:inline">zet.tel</span>
-              <span className="hidden text-foreground/20 sm:inline">/</span>
-            </div>
+            {/* (brand removed) */}
 
             {/* Filename */}
             <input
@@ -318,6 +355,17 @@ function Index() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
               {hydrated && saved ? `Saved ${timeAgo(saved)}` : "Autosave"}
             </span>
+
+            {/* Collab chip */}
+            {collab.state.enabled && (
+              <span
+                className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
+                title={`Room: ${collab.state.room} · ${collab.state.status}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
+                Live · {collab.state.peers}
+              </span>
+            )}
 
             {/* Mode segmented */}
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
@@ -383,8 +431,28 @@ function Index() {
               <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open .md…</MenuItem>
               <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
               <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
+              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Export .pdf</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+              <Sep />
+              <MenuItem
+                onClick={async () => {
+                  let room = collab.state.room;
+                  if (!collab.state.enabled) room = await collab.start();
+                  if (room) {
+                    const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
+                    try { await navigator.clipboard.writeText(url); flash("Collab link copied"); } catch { flash(url); }
+                  }
+                  setMenu(null);
+                }}
+              >
+                {collab.state.enabled ? "Copy collab link" : "Start collaboration…"}
+              </MenuItem>
+              {collab.state.enabled && (
+                <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
+                  End collaboration
+                </MenuItem>
+              )}
               <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
