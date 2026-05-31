@@ -438,7 +438,7 @@ function Index() {
               <MenuItem
                 onClick={async () => {
                   let room = collab.state.room;
-                  if (!collab.state.enabled) room = collab.start() ?? null;
+                  if (!collab.state.enabled) room = await collab.start();
                   if (room) {
                     const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
                     try { await navigator.clipboard.writeText(url); flash("Collab link copied"); } catch { flash(url); }
