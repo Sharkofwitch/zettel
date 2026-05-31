@@ -110,15 +110,20 @@ function Index() {
       const se = localStorage.getItem(LS.serif);
       const fo = localStorage.getItem(LS.focus);
       const vs = localStorage.getItem(LS.versions);
+      const fts = localStorage.getItem(LS.features);
+      const un = localStorage.getItem(LS.user);
       if (m) setMode(m);
       if (t) setTheme(t);
       if (fs && fs >= 12 && fs <= 22) setFontSize(fs);
       if (se) setSerifEditor(se === "1");
       if (fo) setFocus(fo === "1");
       if (vs) setVersions(JSON.parse(vs));
+      if (fts) setFeatures({ ...DEFAULT_FEATURES, ...JSON.parse(fts) });
+      if (un) setUserName(un);
     } catch {}
     setHydrated(true);
   }, []);
+
 
   // Theme
   useEffect(() => {
