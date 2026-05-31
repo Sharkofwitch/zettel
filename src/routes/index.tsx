@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MarkdownPreview } from "@/components/MarkdownPreview";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components/MarkdownPreview";
+import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
