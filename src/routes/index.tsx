@@ -295,15 +295,7 @@ function Index() {
       {!focus && (
         <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
           <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-2 rounded-2xl px-2.5 sm:px-3">
-            {/* Brand */}
-            <div className="flex items-center gap-2 pl-0.5">
-              <div className="relative flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-foreground to-foreground/70 text-background shadow-soft">
-                <span className="font-serif text-[15px] leading-none italic">z</span>
-                <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-background" title={saved ? `Saved ${timeAgo(saved)}` : "Autosave on"} />
-              </div>
-              <span className="hidden text-[12px] font-medium tracking-tight text-foreground/80 sm:inline">zet.tel</span>
-              <span className="hidden text-foreground/20 sm:inline">/</span>
-            </div>
+            {/* (brand removed) */}
 
             {/* Filename */}
             <input
