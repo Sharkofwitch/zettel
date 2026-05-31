@@ -67,9 +67,12 @@ function Index() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<number | null>(null);
   const snapTimer = useRef<number | null>(null);
   const lastSnapText = useRef<string>("");
+
+  const collab = useCollab(text, setText);
 
   // Hydrate from localStorage / URL hash AFTER mount so SSR matches the client.
   useEffect(() => {
