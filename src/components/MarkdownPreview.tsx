@@ -8,18 +8,55 @@ import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import { CodeBlock } from "./CodeBlock";
 
-export function MarkdownPreview({ source }: { source: string }) {
+export type MdFeatures = {
+  gfm: boolean;
+  math: boolean;
+  breaks: boolean;
+  emoji: boolean;
+  slugs: boolean;
+  autolink: boolean;
+  runnable: boolean;
+};
+
+export const DEFAULT_FEATURES: MdFeatures = {
+  gfm: true,
+  math: true,
+  breaks: true,
+  emoji: true,
+  slugs: true,
+  autolink: true,
+  runnable: true,
+};
+
+export function MarkdownPreview({
+  source,
+  features = DEFAULT_FEATURES,
+}: {
+  source: string;
+  features?: MdFeatures;
+}) {
+  const remarkPlugins: any[] = [];
+  if (features.gfm) remarkPlugins.push(remarkGfm);
+  if (features.math) remarkPlugins.push(remarkMath);
+  if (features.breaks) remarkPlugins.push(remarkBreaks);
+  if (features.emoji) remarkPlugins.push(remarkEmoji);
+
+  const rehypePlugins: any[] = [];
+  if (features.math)
+    rehypePlugins.push([
+      rehypeKatex,
+      { strict: false, output: "html", trust: true, macros: { "\\RR": "\\mathbb{R}", "\\NN": "\\mathbb{N}", "\\ZZ": "\\mathbb{Z}" } },
+    ]);
+  if (features.slugs) rehypePlugins.push(rehypeSlug);
+  if (features.autolink) rehypePlugins.push([rehypeAutolinkHeadings, { behavior: "wrap" }]);
+
   return (
     <div className="prose-zet">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkBreaks, remarkEmoji]}
-        rehypePlugins={[
-          [rehypeKatex, { strict: false, output: "html", trust: true, macros: { "\\RR": "\\mathbb{R}", "\\NN": "\\mathbb{N}", "\\ZZ": "\\mathbb{Z}" } }],
-          rehypeSlug,
-          [rehypeAutolinkHeadings, { behavior: "wrap" }],
-        ]}
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={rehypePlugins}
         components={{
-          code: CodeBlock as any,
+          code: ((props: any) => <CodeBlock {...props} runnable={features.runnable} />) as any,
         }}
       >
         {source}

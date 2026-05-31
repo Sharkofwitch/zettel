@@ -5,9 +5,10 @@ type Props = {
   inline?: boolean;
   className?: string;
   children?: React.ReactNode;
+  runnable?: boolean;
 };
 
-export function CodeBlock({ inline, className, children }: Props) {
+export function CodeBlock({ inline, className, children, runnable = true }: Props) {
   const lang = (className ?? "").replace("language-", "").trim();
   const code = String(children ?? "").replace(/\n$/, "");
   const [out, setOut] = useState<{ stdout: string; result: string; error?: string } | null>(null);
@@ -17,7 +18,8 @@ export function CodeBlock({ inline, className, children }: Props) {
     return <code className={className}>{children}</code>;
   }
 
-  const isPython = lang === "python" || lang === "py";
+  const isPython = runnable && (lang === "python" || lang === "py");
+
 
   const run = async () => {
     setRunning(true);
