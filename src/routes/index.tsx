@@ -227,6 +227,42 @@ function Index() {
     URL.revokeObjectURL(url);
   };
 
+  const downloadPdf = async () => {
+    // Open a print window with rendered markdown, then trigger native PDF print.
+    const body = document.querySelector(".prose-zet")?.innerHTML ?? "";
+    const win = window.open("", "_blank", "noopener,noreferrer,width=900,height=1100");
+    if (!win) { flash("Pop-up blocked — allow pop-ups to export PDF"); return; }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename.replace(/\.md$/, ""))}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  html, body { background: #fff; }
+  body { max-width: 760px; margin: 0 auto; padding: 0; font-family: Newsreader, Georgia, serif; line-height: 1.7; color: #1a1a1a; font-size: 12pt; }
+  h1, h2, h3, h4 { font-family: Inter, system-ui, sans-serif; letter-spacing: -.02em; break-after: avoid; page-break-after: avoid; }
+  h1 { font-size: 22pt; margin-top: 0; }
+  h2 { font-size: 16pt; margin-top: 1.4em; }
+  h3 { font-size: 13pt; }
+  p, ul, ol, blockquote, pre, table { break-inside: avoid; page-break-inside: avoid; }
+  pre { background: #0f0f14; color: #eee; padding: 14px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.5pt; }
+  code { font-family: JetBrains Mono, ui-monospace, monospace; }
+  blockquote { border-left: 3px solid #888; padding: .2em 1em; color: #555; font-style: italic; }
+  a { color: #1f4ed8; text-decoration: none; }
+  img { max-width: 100%; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; }
+  th { background: #f6f6f8; }
+  hr { border: none; border-top: 1px solid #ddd; margin: 1.4em 0; }
+</style>
+</head><body>${body}
+<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 350));</script>
+</body></html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
   const copyMarkdown = async () => {
     await navigator.clipboard.writeText(text);
     flash("Markdown copied");
