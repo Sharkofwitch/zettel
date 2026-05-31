@@ -292,6 +292,7 @@ function Index() {
       if (!mod) return;
       const k = e.key.toLowerCase();
       if (k === "s") { e.preventDefault(); downloadMd(); }
+      else if (e.shiftKey && k === "p") { e.preventDefault(); downloadPdf(); }
       else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : "write")); }
       else if (k === "b") { e.preventDefault(); wrap("**"); }
       else if (k === "i") { e.preventDefault(); wrap("*"); }
