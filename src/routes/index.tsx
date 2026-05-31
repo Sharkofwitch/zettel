@@ -51,6 +51,8 @@ const LS = {
   serif: "zet.tel:serif",
   focus: "zet.tel:focus",
   versions: "zet.tel:versions",
+  features: "zet.tel:features",
+  user: "zet.tel:user",
 };
 
 function Index() {
@@ -67,6 +69,9 @@ function Index() {
   const [saved, setSaved] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [features, setFeatures] = useState<MdFeatures>(DEFAULT_FEATURES);
+  const [userName, setUserName] = useState<string>("");
+
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
