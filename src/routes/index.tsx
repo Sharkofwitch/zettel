@@ -18,9 +18,9 @@ export const Route = createFileRoute("/")({
 
 const SAMPLE = `# Zettel
 
-*Zettel* — German for *a single page*. One surface for writing, math and code.
+*Zettel* — German for *a single page*. One surface for writing, math, code, diagrams and HTML.
 
-Drop a \`.md\` file anywhere on this page to open it. Press **⌘P** to cycle preview, **⌘S** to export.
+Drop a \`.md\` file anywhere on this page to open it. Press **⌘P** to cycle preview, **⌘S** to export, **⌘⇧P** for PDF.
 
 ## Math
 
@@ -28,12 +28,35 @@ $$
 \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
 $$
 
+Inline math like $E = mc^2$ and inline code like \`const x = 42\` flow naturally with prose.
+
 ## Python — runs in your browser
 
 \`\`\`python
 import math
 print("π ≈", math.pi)
 \`\`\`
+
+## Syntax highlighting
+
+\`\`\`ts
+type Zettel<T> = { id: string; body: T };
+const note: Zettel<string> = { id: "a1", body: "hello" };
+\`\`\`
+
+## Diagrams · Mermaid
+
+\`\`\`mermaid
+flowchart LR
+  A[Write] --> B{Render}
+  B -->|markdown| C[Page]
+  B -->|latex| D[Math]
+  B -->|mermaid| E[Diagram]
+\`\`\`
+
+## Inline HTML
+
+You can drop in raw HTML when markdown isn't enough — <kbd>⌘K</kbd>, <mark>highlighted</mark> text, or a <details><summary>collapsible block</summary>with hidden content inside.</details>
 
 > Less interface. More page.
 `;
