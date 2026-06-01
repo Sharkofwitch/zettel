@@ -65,6 +65,7 @@ export function MarkdownPreview({
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
+        remarkRehypeOptions={{ allowDangerousHtml: features.html }}
         components={{
           code: ((props: any) => (
             <CodeBlock {...props} runnable={features.runnable} mermaidEnabled={features.mermaid} />
