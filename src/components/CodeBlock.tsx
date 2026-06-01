@@ -19,7 +19,7 @@ function nodeToText(node: any): string {
 }
 
 export function CodeBlock({ inline, className, children, runnable = true, mermaidEnabled = true }: Props) {
-  const lang = (className ?? "").replace("language-", "").trim();
+  const lang = ((className ?? "").match(/language-([\w+-]+)/)?.[1] ?? "").toLowerCase();
   const code = useMemo(() => nodeToText(children).replace(/\n$/, ""), [children]);
   const [out, setOut] = useState<{ stdout: string; result: string; error?: string } | null>(null);
   const [running, setRunning] = useState(false);
