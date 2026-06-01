@@ -6,6 +6,8 @@ import remarkEmoji from "remark-emoji";
 import rehypeKatex from "rehype-katex";
 import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import rehypeRaw from "rehype-raw";
+import rehypeHighlight from "rehype-highlight";
 import { CodeBlock } from "./CodeBlock";
 
 export type MdFeatures = {
@@ -16,6 +18,9 @@ export type MdFeatures = {
   slugs: boolean;
   autolink: boolean;
   runnable: boolean;
+  html: boolean;
+  highlight: boolean;
+  mermaid: boolean;
 };
 
 export const DEFAULT_FEATURES: MdFeatures = {
@@ -26,6 +31,9 @@ export const DEFAULT_FEATURES: MdFeatures = {
   slugs: true,
   autolink: true,
   runnable: true,
+  html: true,
+  highlight: true,
+  mermaid: true,
 };
 
 export function MarkdownPreview({
@@ -42,11 +50,13 @@ export function MarkdownPreview({
   if (features.emoji) remarkPlugins.push(remarkEmoji);
 
   const rehypePlugins: any[] = [];
+  if (features.html) rehypePlugins.push(rehypeRaw);
   if (features.math)
     rehypePlugins.push([
       rehypeKatex,
       { strict: false, output: "html", trust: true, macros: { "\\RR": "\\mathbb{R}", "\\NN": "\\mathbb{N}", "\\ZZ": "\\mathbb{Z}" } },
     ]);
+  if (features.highlight) rehypePlugins.push([rehypeHighlight, { detect: true, ignoreMissing: true }]);
   if (features.slugs) rehypePlugins.push(rehypeSlug);
   if (features.autolink) rehypePlugins.push([rehypeAutolinkHeadings, { behavior: "wrap" }]);
 
@@ -56,7 +66,9 @@ export function MarkdownPreview({
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
         components={{
-          code: ((props: any) => <CodeBlock {...props} runnable={features.runnable} />) as any,
+          code: ((props: any) => (
+            <CodeBlock {...props} runnable={features.runnable} mermaidEnabled={features.mermaid} />
+          )) as any,
         }}
       >
         {source}
