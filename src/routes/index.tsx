@@ -590,6 +590,9 @@ ${EXPORT_HEAD}
               <Row label="Heading IDs"><Toggle on={features.slugs} onChange={(v) => setFeatures((f) => ({ ...f, slugs: v }))} /></Row>
               <Row label="Autolink headings"><Toggle on={features.autolink} onChange={(v) => setFeatures((f) => ({ ...f, autolink: v }))} /></Row>
               <Row label="Runnable Python"><Toggle on={features.runnable} onChange={(v) => setFeatures((f) => ({ ...f, runnable: v }))} /></Row>
+              <Row label="Inline HTML"><Toggle on={features.html} onChange={(v) => setFeatures((f) => ({ ...f, html: v }))} /></Row>
+              <Row label="Syntax highlight"><Toggle on={features.highlight} onChange={(v) => setFeatures((f) => ({ ...f, highlight: v }))} /></Row>
+              <Row label="Mermaid diagrams"><Toggle on={features.mermaid} onChange={(v) => setFeatures((f) => ({ ...f, mermaid: v }))} /></Row>
               <div className="px-2.5 pb-1 pt-1 text-right">
                 <button
                   onMouseDown={(e) => { e.preventDefault(); setFeatures(DEFAULT_FEATURES); }}
