@@ -252,11 +252,14 @@ function Index() {
   // Render markdown to HTML string regardless of current view mode.
   const renderHtml = () => renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
 
+  const EXPORT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css">`;
+
   const downloadHtml = async () => {
     const body = renderHtml();
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#111;color:#eee;padding:14px;border-radius:12px;overflow-x:auto}code{font-family:JetBrains Mono,ui-monospace,monospace}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img{max-width:100%;border-radius:10px}</style>
+${EXPORT_HEAD}
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#f6f8fa;color:#24292f;padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:#eef0f3;padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e1e1e4;padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -269,12 +272,10 @@ function Index() {
 
   const downloadPdf = async () => {
     const body = renderHtml();
-    const win = window.open("", "_blank", "noopener,noreferrer,width=900,height=1100");
-    if (!win) { flash("Pop-up blocked — allow pop-ups to export PDF"); return; }
     const title = filename.replace(/\.md$/, "") || "Zettel";
     const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+${EXPORT_HEAD}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
 <style>
@@ -298,21 +299,20 @@ function Index() {
   ul, ol { padding-left: 1.3em; margin: .55em 0; }
   li { margin: .2em 0; }
   blockquote { margin: 1em 0; padding: .35em 1.1em; border-left: 3px solid #c0c0c0; color: #4a4a4a; font-style: italic; background: #fafafa; }
-  pre, table, blockquote, img, .katex-display { break-inside: avoid; page-break-inside: avoid; }
-  code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #f3f3f5; padding: .08em .35em; border-radius: 4px; font-size: .88em; }
-  pre { background: #0f1115; color: #eaeaf0; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; }
-  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
-  img { max-width: 100%; border-radius: 6px; display: block; margin: 1em auto; }
+  pre, table, blockquote, img, svg, .katex-display { break-inside: avoid; page-break-inside: avoid; }
+  :not(pre) > code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #f3f3f5; padding: .08em .35em; border-radius: 4px; font-size: .88em; }
+  pre { background: #f6f8fa; color: #24292f; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; border: 1px solid #ececec; }
+  pre code { background: transparent !important; padding: 0; color: inherit; font-size: inherit; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  img, svg { max-width: 100%; display: block; margin: 1em auto; }
   table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 10pt; }
   th, td { border: 1px solid #e1e1e4; padding: 6px 10px; text-align: left; vertical-align: top; }
   th { background: #f6f6f8; font-family: Inter, sans-serif; font-weight: 600; }
   hr { border: none; border-top: 1px solid #e6e6e6; margin: 1.6em 0; }
   .katex-display { margin: 1em 0; }
-  /* hide autolinked-heading anchor decoration */
   h1 a, h2 a, h3 a, h4 a { color: inherit; text-decoration: none; }
-  .not-prose > div > button, .not-prose .text-white\\/60 { display: none !important; }
-  .not-prose { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
-  .not-prose > div:first-child { display: none; }
+  /* hide CodeBlock chrome (header bar with lang label + buttons) */
+  .not-prose > div:first-child { display: none !important; }
+  .not-prose { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; color: inherit !important; }
 </style>
 </head><body>
 <section class="cover">
@@ -321,11 +321,38 @@ function Index() {
   <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
 </section>
 <article class="doc">${body}</article>
-<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 500));</script>
 </body></html>`;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+
+    // Hidden iframe — no popup blocker, no extra tab.
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.style.opacity = "0";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) { document.body.removeChild(iframe); flash("PDF export failed"); return; }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    // Wait for fonts + stylesheets to load before printing.
+    const win = iframe.contentWindow!;
+    const trigger = async () => {
+      try { await (doc as any).fonts?.ready; } catch {}
+      // Give Mermaid/KaTeX a beat to settle.
+      setTimeout(() => {
+        try { win.focus(); win.print(); } catch {}
+        setTimeout(() => { try { document.body.removeChild(iframe); } catch {} }, 1000);
+      }, 350);
+    };
+    if (doc.readyState === "complete") trigger();
+    else win.addEventListener("load", trigger);
+    flash("Opening print dialog…");
   };
 
 
