@@ -645,6 +645,7 @@ ${EXPORT_HEAD}
             <Popover onClose={() => setMenu(null)} alignRight wide>
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
               <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
+              <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="or paste / drop">Insert image…</MenuItem>
               <MenuItem onClick={async () => {
                 try {
                   const t = await navigator.clipboard.readText();
