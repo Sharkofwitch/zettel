@@ -80,18 +80,25 @@ export function useCollab(text: string, setText: (v: string) => void) {
     const yText = ydoc.getText("doc");
     const awareness = new awMod.Awareness(ydoc);
 
-    // y-websocket against the public demo server (reliable, free, no setup).
-    const wsProvider = new wsMod.WebsocketProvider("wss://demos.yjs.dev/ws", roomKey, ydoc, {
-      awareness,
-      connect: true,
-    } as any);
-
-    // y-webrtc as a P2P backup so peers still find each other if WS is blocked.
+    // y-webrtc as primary (peer-to-peer, no central server required).
     let rtcProvider: any = null;
     try {
       rtcProvider = new rtcMod.WebrtcProvider(roomKey, ydoc, {
         awareness,
-        signaling: ["wss://signaling.yjs.dev", "wss://y-webrtc-eu.fly.dev"],
+        signaling: [
+          "wss://y-webrtc-signaling-eu.herokuapp.com",
+          "wss://signaling.yjs.dev",
+          "wss://y-webrtc-eu.fly.dev",
+        ],
+      } as any);
+    } catch {}
+
+    // y-websocket against the public demo server as an additional channel.
+    let wsProvider: any = null;
+    try {
+      wsProvider = new wsMod.WebsocketProvider("wss://demos.yjs.dev/ws", roomKey, ydoc, {
+        awareness,
+        connect: true,
       } as any);
     } catch {}
 
