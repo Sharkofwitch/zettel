@@ -304,14 +304,22 @@ function Index() {
   };
 
   const insertImageFile = async (file: File) => {
-    const dataUrl: string = await new Promise((res, rej) => {
-      const r = new FileReader();
-      r.onload = () => res(String(r.result ?? ""));
-      r.onerror = rej;
-      r.readAsDataURL(file);
-    });
+    let ref: string;
+    let size = file.size;
+    try {
+      const stored = await storeImage(file);
+      ref = stored.url; // zettel://img/<hash>
+    } catch {
+      // Fallback to data URL if IndexedDB is unavailable.
+      ref = await new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result ?? ""));
+        r.onerror = rej;
+        r.readAsDataURL(file);
+      });
+    }
     const alt = file.name.replace(/\.[^.]+$/, "") || "image";
-    const md = `\n\n![${alt}](${dataUrl})\n\n`;
+    const md = `\n\n![${alt}](${ref})\n\n`;
     const ta = editorRef.current;
     if (ta && document.activeElement === ta) {
       const s = ta.selectionStart;
@@ -320,7 +328,15 @@ function Index() {
     } else {
       setText((t) => t + md);
     }
-    flash(`Embedded ${(file.size / 1024).toFixed(0)} KB image`);
+    flash(`Embedded ${(size / 1024).toFixed(0)} KB image`);
+  };
+
+  const pickImage = () => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) insertImageFile(f); };
+    inp.click();
   };
 
   const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
