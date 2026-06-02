@@ -3,7 +3,6 @@ import { runPython } from "@/lib/pyodide-runner";
 import { Mermaid } from "./Mermaid";
 
 type Props = {
-  inline?: boolean;
   className?: string;
   children?: React.ReactNode;
   runnable?: boolean;
@@ -18,20 +17,12 @@ function nodeToText(node: any): string {
   return "";
 }
 
-export function CodeBlock({ inline, className, children, runnable = true, mermaidEnabled = true }: Props) {
+export function CodeBlock({ className, children, runnable = true, mermaidEnabled = true }: Props) {
   const lang = ((className ?? "").match(/language-([\w+-]+)/)?.[1] ?? "").toLowerCase();
   const code = useMemo(() => nodeToText(children).replace(/\n$/, ""), [children]);
   const [out, setOut] = useState<{ stdout: string; result: string; error?: string } | null>(null);
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  if (inline) {
-    return (
-      <code className="rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90">
-        {children}
-      </code>
-    );
-  }
 
   if (mermaidEnabled && (lang === "mermaid" || lang === "mmd")) {
     return <Mermaid code={code} />;

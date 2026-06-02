@@ -8,6 +8,7 @@ import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeRaw from "rehype-raw";
 import rehypeHighlight from "rehype-highlight";
+import { Children, isValidElement } from "react";
 import { CodeBlock } from "./CodeBlock";
 
 export type MdFeatures = {
@@ -35,6 +36,28 @@ export const DEFAULT_FEATURES: MdFeatures = {
   highlight: true,
   mermaid: true,
 };
+
+// react-markdown v10 dropped the `inline` prop. Inline vs block is decided by
+// whether the <code> sits inside a <pre>. We override `pre` to render the
+// CodeBlock and `code` to always render as inline.
+function InlineCode({ children, className }: any) {
+  return (
+    <code className={`rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
+      {children}
+    </code>
+  );
+}
+
+function extractCodeChild(children: any): { code: any; className?: string } {
+  const arr = Children.toArray(children);
+  for (const c of arr) {
+    if (isValidElement(c) && (c.type as any) === "code") {
+      const props = (c as any).props ?? {};
+      return { code: props.children, className: props.className };
+    }
+  }
+  return { code: children };
+}
 
 export function MarkdownPreview({
   source,
@@ -67,8 +90,18 @@ export function MarkdownPreview({
         rehypePlugins={rehypePlugins}
         remarkRehypeOptions={{ allowDangerousHtml: features.html }}
         components={{
-          code: ((props: any) => (
-            <CodeBlock {...props} runnable={features.runnable} mermaidEnabled={features.mermaid} />
+          code: InlineCode as any,
+          pre: ((props: any) => {
+            const { code, className } = extractCodeChild(props.children);
+            return (
+              <CodeBlock className={className} runnable={features.runnable} mermaidEnabled={features.mermaid}>
+                {code}
+              </CodeBlock>
+            );
+          }) as any,
+          img: ((props: any) => (
+            // eslint-disable-next-line jsx-a11y/alt-text
+            <img loading="lazy" {...props} />
           )) as any,
         }}
       >

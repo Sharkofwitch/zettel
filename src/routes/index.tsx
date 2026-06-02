@@ -61,6 +61,34 @@ You can drop in raw HTML when markdown isn't enough — <kbd>⌘K</kbd>, <mark>h
 > Less interface. More page.
 `;
 
+const TEMPLATES: { id: string; name: string; hint: string; body: string }[] = [
+  {
+    id: "blank", name: "Blank page", hint: "A clean slate",
+    body: `# Untitled\n\n`,
+  },
+  {
+    id: "meeting", name: "Meeting notes", hint: "Agenda · decisions · actions",
+    body: `# Meeting — ${new Date().toLocaleDateString()}\n\n**Attendees:** \n**Goal:** \n\n## Agenda\n1. \n2. \n3. \n\n## Decisions\n- \n\n## Action items\n- [ ] Owner · task · due\n- [ ] \n\n## Notes\n`,
+  },
+  {
+    id: "daily", name: "Daily journal", hint: "Today · wins · tomorrow",
+    body: `# ${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}\n\n## Three things\n1. \n2. \n3. \n\n## Wins\n- \n\n## Friction\n- \n\n## Tomorrow\n- [ ] \n`,
+  },
+  {
+    id: "spec", name: "Product spec", hint: "Problem · scope · risks",
+    body: `# Spec — \n\n> **Status:** draft · **Owner:** · **Last updated:** ${new Date().toLocaleDateString()}\n\n## Problem\n\n## Goals & non-goals\n\n## Proposed solution\n\n## Open questions\n- \n\n## Risks\n| Risk | Likelihood | Mitigation |\n|---|---|---|\n|  |  |  |\n`,
+  },
+  {
+    id: "math", name: "Math problem set", hint: "LaTeX-first",
+    body: `# Problem set\n\n## 1.\n\nProve that for all $n \\in \\NN$,\n$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.$$\n\n**Solution.** \n\n## 2.\n\nEvaluate $\\int_0^1 x^2\\,dx$.\n\n**Solution.** \n`,
+  },
+  {
+    id: "readme", name: "README", hint: "OSS project starter",
+    body: `# project-name\n\n> One-line tagline that sells it.\n\n## Install\n\n\`\`\`bash\nnpm i project-name\n\`\`\`\n\n## Usage\n\n\`\`\`ts\nimport { thing } from "project-name";\nthing();\n\`\`\`\n\n## License\nMIT\n`,
+  },
+];
+
+
 type Mode = "write" | "read" | "split";
 type Theme = "light" | "dark" | "auto";
 type Version = { id: string; at: number; text: string; name: string; label?: string };
@@ -230,6 +258,41 @@ function Index() {
   };
 
   const openFile = (file: File) => {
+    const name = file.name.toLowerCase();
+    // Image files dropped on the page → insert at end of doc as base64.
+    if (file.type.startsWith("image/")) { insertImageFile(file); return; }
+    // JSON bundle (exported from zet.tel) restores text + versions + features.
+    if (name.endsWith(".json")) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result ?? "{}"));
+          if (typeof data?.text === "string") {
+            snapshot("before import");
+            setText(data.text);
+            if (typeof data.filename === "string") setFilename(data.filename);
+            if (data.features) setFeatures({ ...DEFAULT_FEATURES, ...data.features });
+            if (Array.isArray(data.versions)) setVersions(data.versions.slice(0, 50));
+            flash("Bundle imported");
+          } else { flash("Not a zet.tel bundle"); }
+        } catch { flash("Invalid JSON bundle"); }
+      };
+      reader.readAsText(file);
+      return;
+    }
+    // .html → strip body, keep raw HTML inside doc (renders with inline-HTML on).
+    if (name.endsWith(".html") || name.endsWith(".htm")) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const html = String(reader.result ?? "");
+        const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
+        snapshot("before open");
+        setText(body.trim());
+        setFilename(file.name.replace(/\.html?$/i, ".md"));
+      };
+      reader.readAsText(file);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       snapshot("before open");
@@ -237,6 +300,35 @@ function Index() {
       setFilename(file.name);
     };
     reader.readAsText(file);
+  };
+
+  const insertImageFile = async (file: File) => {
+    const dataUrl: string = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result ?? ""));
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+    const alt = file.name.replace(/\.[^.]+$/, "") || "image";
+    const md = `\n\n![${alt}](${dataUrl})\n\n`;
+    const ta = editorRef.current;
+    if (ta && document.activeElement === ta) {
+      const s = ta.selectionStart;
+      setText(text.slice(0, s) + md + text.slice(s));
+      requestAnimationFrame(() => ta.setSelectionRange(s + md.length, s + md.length));
+    } else {
+      setText((t) => t + md);
+    }
+    flash(`Embedded ${(file.size / 1024).toFixed(0)} KB image`);
+  };
+
+  const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const img = items.find((it) => it.type.startsWith("image/"));
+    if (img) {
+      const f = img.getAsFile();
+      if (f) { e.preventDefault(); insertImageFile(f); }
+    }
   };
 
   const downloadMd = () => {
@@ -248,6 +340,19 @@ function Index() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const downloadBundle = () => {
+    const data = { version: 1, app: "zet.tel", filename, text, features, versions, exportedAt: Date.now() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (filename.replace(/\.md$/, "") || "zettel") + ".zet.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    flash("Bundle exported");
+  };
+
 
   // Render markdown to HTML string regardless of current view mode.
   const renderHtml = () => renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
@@ -492,7 +597,7 @@ ${EXPORT_HEAD}
             <input
               ref={fileInputRef}
               type="file"
-              accept=".md,.markdown,.txt,text/markdown,text/plain"
+              accept=".md,.markdown,.txt,.json,.html,.htm,image/*,text/markdown,text/plain"
               hidden
               onChange={(e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.currentTarget.value = ""; }}
             />
@@ -520,14 +625,28 @@ ${EXPORT_HEAD}
 
           {/* Dropdowns */}
           {menu === "more" && (
-            <Popover onClose={() => setMenu(null)} alignRight>
-              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open .md…</MenuItem>
+            <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
+              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
+              <MenuItem onClick={async () => {
+                try {
+                  const t = await navigator.clipboard.readText();
+                  if (t) { snapshot("before paste"); setText(t); flash("Pasted from clipboard"); }
+                } catch { flash("Clipboard blocked"); }
+                setMenu(null);
+              }}>Paste from clipboard</MenuItem>
+
+              <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Export</div>
               <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
               <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
               <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Export .pdf</MenuItem>
+              <MenuItem onClick={() => { downloadBundle(); setMenu(null); }} hint=".zet.json">Export bundle</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+
               <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
               <MenuItem
                 onClick={async () => {
                   let room = collab.state.room;
@@ -542,16 +661,31 @@ ${EXPORT_HEAD}
                 {collab.state.enabled ? "Copy collab link" : "Start collaboration…"}
               </MenuItem>
               {collab.state.enabled && (
-                <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
-                  End collaboration
-                </MenuItem>
+                <>
+                  <MenuItem onClick={() => { collab.stop(); setTimeout(() => collab.start(collab.state.room ?? undefined), 100); setMenu(null); flash("Reconnecting…"); }}>
+                    Reconnect
+                  </MenuItem>
+                  <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
+                    End collaboration
+                  </MenuItem>
+                </>
               )}
+
+              <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Templates</div>
+              {TEMPLATES.map((t) => (
+                <MenuItem key={t.id} hint={t.hint} onClick={() => { snapshot("before template"); setText(t.body); setFilename(`${t.id}.md`); setMenu(null); flash(`Loaded ${t.name}`); }}>
+                  {t.name}
+                </MenuItem>
+              ))}
+
               <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setText(SAMPLE); setMenu(null); }}>Insert sample</MenuItem>
             </Popover>
           )}
+
 
           {menu === "settings" && (
             <Popover onClose={() => setMenu(null)} alignRight wide>
@@ -669,6 +803,7 @@ ${EXPORT_HEAD}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={onKey}
+                onPaste={onPaste}
                 onSelect={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
                 onKeyUp={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
                 onClick={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
