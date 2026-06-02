@@ -625,14 +625,28 @@ ${EXPORT_HEAD}
 
           {/* Dropdowns */}
           {menu === "more" && (
-            <Popover onClose={() => setMenu(null)} alignRight>
-              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open .md…</MenuItem>
+            <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
+              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
+              <MenuItem onClick={async () => {
+                try {
+                  const t = await navigator.clipboard.readText();
+                  if (t) { snapshot("before paste"); setText(t); flash("Pasted from clipboard"); }
+                } catch { flash("Clipboard blocked"); }
+                setMenu(null);
+              }}>Paste from clipboard</MenuItem>
+
+              <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Export</div>
               <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
               <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
               <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Export .pdf</MenuItem>
+              <MenuItem onClick={() => { downloadBundle(); setMenu(null); }} hint=".zet.json">Export bundle</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+
               <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
               <MenuItem
                 onClick={async () => {
                   let room = collab.state.room;
@@ -647,16 +661,31 @@ ${EXPORT_HEAD}
                 {collab.state.enabled ? "Copy collab link" : "Start collaboration…"}
               </MenuItem>
               {collab.state.enabled && (
-                <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
-                  End collaboration
-                </MenuItem>
+                <>
+                  <MenuItem onClick={() => { collab.stop(); setTimeout(() => collab.start(collab.state.room ?? undefined), 100); setMenu(null); flash("Reconnecting…"); }}>
+                    Reconnect
+                  </MenuItem>
+                  <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
+                    End collaboration
+                  </MenuItem>
+                </>
               )}
+
+              <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Templates</div>
+              {TEMPLATES.map((t) => (
+                <MenuItem key={t.id} hint={t.hint} onClick={() => { snapshot("before template"); setText(t.body); setFilename(`${t.id}.md`); setMenu(null); flash(`Loaded ${t.name}`); }}>
+                  {t.name}
+                </MenuItem>
+              ))}
+
               <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setText(SAMPLE); setMenu(null); }}>Insert sample</MenuItem>
             </Popover>
           )}
+
 
           {menu === "settings" && (
             <Popover onClose={() => setMenu(null)} alignRight wide>
