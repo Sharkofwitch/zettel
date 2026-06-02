@@ -88,7 +88,6 @@ const TEMPLATES: { id: string; name: string; hint: string; body: string }[] = [
   },
 ];
 
-`;
 
 type Mode = "write" | "read" | "split";
 type Theme = "light" | "dark" | "auto";
