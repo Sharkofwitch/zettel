@@ -61,6 +61,35 @@ You can drop in raw HTML when markdown isn't enough — <kbd>⌘K</kbd>, <mark>h
 > Less interface. More page.
 `;
 
+const TEMPLATES: { id: string; name: string; hint: string; body: string }[] = [
+  {
+    id: "blank", name: "Blank page", hint: "A clean slate",
+    body: `# Untitled\n\n`,
+  },
+  {
+    id: "meeting", name: "Meeting notes", hint: "Agenda · decisions · actions",
+    body: `# Meeting — ${new Date().toLocaleDateString()}\n\n**Attendees:** \n**Goal:** \n\n## Agenda\n1. \n2. \n3. \n\n## Decisions\n- \n\n## Action items\n- [ ] Owner · task · due\n- [ ] \n\n## Notes\n`,
+  },
+  {
+    id: "daily", name: "Daily journal", hint: "Today · wins · tomorrow",
+    body: `# ${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}\n\n## Three things\n1. \n2. \n3. \n\n## Wins\n- \n\n## Friction\n- \n\n## Tomorrow\n- [ ] \n`,
+  },
+  {
+    id: "spec", name: "Product spec", hint: "Problem · scope · risks",
+    body: `# Spec — \n\n> **Status:** draft · **Owner:** · **Last updated:** ${new Date().toLocaleDateString()}\n\n## Problem\n\n## Goals & non-goals\n\n## Proposed solution\n\n## Open questions\n- \n\n## Risks\n| Risk | Likelihood | Mitigation |\n|---|---|---|\n|  |  |  |\n`,
+  },
+  {
+    id: "math", name: "Math problem set", hint: "LaTeX-first",
+    body: `# Problem set\n\n## 1.\n\nProve that for all $n \\in \\NN$,\n$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.$$\n\n**Solution.** \n\n## 2.\n\nEvaluate $\\int_0^1 x^2\\,dx$.\n\n**Solution.** \n`,
+  },
+  {
+    id: "readme", name: "README", hint: "OSS project starter",
+    body: `# project-name\n\n> One-line tagline that sells it.\n\n## Install\n\n\`\`\`bash\nnpm i project-name\n\`\`\`\n\n## Usage\n\n\`\`\`ts\nimport { thing } from "project-name";\nthing();\n\`\`\`\n\n## License\nMIT\n`,
+  },
+];
+
+`;
+
 type Mode = "write" | "read" | "split";
 type Theme = "light" | "dark" | "auto";
 type Version = { id: string; at: number; text: string; name: string; label?: string };
