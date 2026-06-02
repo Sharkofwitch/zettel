@@ -378,7 +378,7 @@ function Index() {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css">`;
 
   const downloadHtml = async () => {
-    const body = renderHtml();
+    const body = await inlineZettelImagesInHtml(renderHtml());
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
 <style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#f6f8fa;color:#24292f;padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:#eef0f3;padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e1e1e4;padding:6px 10px;text-align:left}</style>
@@ -393,7 +393,7 @@ ${EXPORT_HEAD}
   };
 
   const downloadPdf = async () => {
-    const body = renderHtml();
+    const body = await inlineZettelImagesInHtml(renderHtml());
     const title = filename.replace(/\.md$/, "") || "Zettel";
     const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
