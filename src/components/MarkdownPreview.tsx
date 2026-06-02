@@ -10,6 +10,8 @@ import rehypeRaw from "rehype-raw";
 import rehypeHighlight from "rehype-highlight";
 import { Children, isValidElement } from "react";
 import { CodeBlock } from "./CodeBlock";
+import { ZettelImage } from "./ZettelImage";
+import { isZettelImageUrl } from "@/lib/image-store";
 
 export type MdFeatures = {
   gfm: boolean;
@@ -99,10 +101,14 @@ export function MarkdownPreview({
               </CodeBlock>
             );
           }) as any,
-          img: ((props: any) => (
+          img: ((props: any) => {
+            // zettel://img/<hash> → resolved via IndexedDB blob store
+            if (typeof props.src === "string" && isZettelImageUrl(props.src)) {
+              return <ZettelImage {...props} />;
+            }
             // eslint-disable-next-line jsx-a11y/alt-text
-            <img loading="lazy" {...props} />
-          )) as any,
+            return <img loading="lazy" {...props} />;
+          }) as any,
         }}
       >
         {source}

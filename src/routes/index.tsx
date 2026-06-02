@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components/MarkdownPreview";
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
+import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
 
 
 export const Route = createFileRoute("/")({
@@ -303,14 +304,22 @@ function Index() {
   };
 
   const insertImageFile = async (file: File) => {
-    const dataUrl: string = await new Promise((res, rej) => {
-      const r = new FileReader();
-      r.onload = () => res(String(r.result ?? ""));
-      r.onerror = rej;
-      r.readAsDataURL(file);
-    });
+    let ref: string;
+    let size = file.size;
+    try {
+      const stored = await storeImage(file);
+      ref = stored.url; // zettel://img/<hash>
+    } catch {
+      // Fallback to data URL if IndexedDB is unavailable.
+      ref = await new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result ?? ""));
+        r.onerror = rej;
+        r.readAsDataURL(file);
+      });
+    }
     const alt = file.name.replace(/\.[^.]+$/, "") || "image";
-    const md = `\n\n![${alt}](${dataUrl})\n\n`;
+    const md = `\n\n![${alt}](${ref})\n\n`;
     const ta = editorRef.current;
     if (ta && document.activeElement === ta) {
       const s = ta.selectionStart;
@@ -319,7 +328,15 @@ function Index() {
     } else {
       setText((t) => t + md);
     }
-    flash(`Embedded ${(file.size / 1024).toFixed(0)} KB image`);
+    flash(`Embedded ${(size / 1024).toFixed(0)} KB image`);
+  };
+
+  const pickImage = () => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) insertImageFile(f); };
+    inp.click();
   };
 
   const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
@@ -361,7 +378,7 @@ function Index() {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css">`;
 
   const downloadHtml = async () => {
-    const body = renderHtml();
+    const body = await inlineZettelImagesInHtml(renderHtml());
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
 <style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#f6f8fa;color:#24292f;padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:#eef0f3;padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e1e1e4;padding:6px 10px;text-align:left}</style>
@@ -376,7 +393,7 @@ ${EXPORT_HEAD}
   };
 
   const downloadPdf = async () => {
-    const body = renderHtml();
+    const body = await inlineZettelImagesInHtml(renderHtml());
     const title = filename.replace(/\.md$/, "") || "Zettel";
     const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
@@ -558,7 +575,10 @@ ${EXPORT_HEAD}
             {collab.state.enabled && (
               <span
                 className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
-                title={`Room: ${collab.state.room} · ${collab.state.status}`}
+                title={`Room: ${collab.state.room} · ${collab.state.status} · ${[
+                  collab.state.transport.broadcast && "tabs",
+                  collab.state.transport.webrtc && "p2p",
+                ].filter(Boolean).join(" + ") || "looking for peers"}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
                 Live · {collab.state.peers}
@@ -628,6 +648,7 @@ ${EXPORT_HEAD}
             <Popover onClose={() => setMenu(null)} alignRight wide>
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
               <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
+              <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="or paste / drop">Insert image…</MenuItem>
               <MenuItem onClick={async () => {
                 try {
                   const t = await navigator.clipboard.readText();
