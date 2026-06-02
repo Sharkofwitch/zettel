@@ -803,6 +803,7 @@ ${EXPORT_HEAD}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={onKey}
+                onPaste={onPaste}
                 onSelect={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
                 onKeyUp={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
                 onClick={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
