@@ -10,6 +10,8 @@ import rehypeRaw from "rehype-raw";
 import rehypeHighlight from "rehype-highlight";
 import { Children, isValidElement } from "react";
 import { CodeBlock } from "./CodeBlock";
+import { ZettelImage } from "./ZettelImage";
+import { isZettelImageUrl } from "@/lib/image-store";
 
 export type MdFeatures = {
   gfm: boolean;
