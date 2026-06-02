@@ -144,7 +144,7 @@ export function useCollab(text: string, setText: (v: string) => void) {
           head: cur.head,
         });
       });
-      const connected = !!(wsProvider.wsconnected || rtcProvider?.connected);
+      const connected = !!(wsProvider?.wsconnected || rtcProvider?.connected);
       setState((s) => ({
         ...s,
         peers: states.size,
@@ -153,12 +153,13 @@ export function useCollab(text: string, setText: (v: string) => void) {
       }));
     };
     awareness.on("change", update);
-    wsProvider.on("status", (e: any) => {
+    wsProvider?.on?.("status", (e: any) => {
       if (e?.status === "connected") seedIfEmpty();
       update();
     });
-    wsProvider.on("sync", () => { seedIfEmpty(); update(); });
-    rtcProvider?.on("synced", () => { seedIfEmpty(); update(); });
+    wsProvider?.on?.("sync", () => { seedIfEmpty(); update(); });
+    rtcProvider?.on?.("synced", () => { seedIfEmpty(); update(); });
+    rtcProvider?.on?.("peers", () => { update(); });
 
     setState({ enabled: true, room, peers: 1, status: "connecting", remotes: [], me: meRef.current });
 
