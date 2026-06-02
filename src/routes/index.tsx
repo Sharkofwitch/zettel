@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components/MarkdownPreview";
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
+import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
 
 
 export const Route = createFileRoute("/")({
