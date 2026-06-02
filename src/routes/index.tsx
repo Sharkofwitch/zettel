@@ -575,7 +575,10 @@ ${EXPORT_HEAD}
             {collab.state.enabled && (
               <span
                 className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
-                title={`Room: ${collab.state.room} · ${collab.state.status}`}
+                title={`Room: ${collab.state.room} · ${collab.state.status} · ${[
+                  collab.state.transport.broadcast && "tabs",
+                  collab.state.transport.webrtc && "p2p",
+                ].filter(Boolean).join(" + ") || "looking for peers"}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
                 Live · {collab.state.peers}
