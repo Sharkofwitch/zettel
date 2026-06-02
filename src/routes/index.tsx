@@ -230,6 +230,41 @@ function Index() {
   };
 
   const openFile = (file: File) => {
+    const name = file.name.toLowerCase();
+    // Image files dropped on the page → insert at end of doc as base64.
+    if (file.type.startsWith("image/")) { insertImageFile(file); return; }
+    // JSON bundle (exported from zet.tel) restores text + versions + features.
+    if (name.endsWith(".json")) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result ?? "{}"));
+          if (typeof data?.text === "string") {
+            snapshot("before import");
+            setText(data.text);
+            if (typeof data.filename === "string") setFilename(data.filename);
+            if (data.features) setFeatures({ ...DEFAULT_FEATURES, ...data.features });
+            if (Array.isArray(data.versions)) setVersions(data.versions.slice(0, 50));
+            flash("Bundle imported");
+          } else { flash("Not a zet.tel bundle"); }
+        } catch { flash("Invalid JSON bundle"); }
+      };
+      reader.readAsText(file);
+      return;
+    }
+    // .html → strip body, keep raw HTML inside doc (renders with inline-HTML on).
+    if (name.endsWith(".html") || name.endsWith(".htm")) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const html = String(reader.result ?? "");
+        const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
+        snapshot("before open");
+        setText(body.trim());
+        setFilename(file.name.replace(/\.html?$/i, ".md"));
+      };
+      reader.readAsText(file);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       snapshot("before open");
@@ -237,6 +272,35 @@ function Index() {
       setFilename(file.name);
     };
     reader.readAsText(file);
+  };
+
+  const insertImageFile = async (file: File) => {
+    const dataUrl: string = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result ?? ""));
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+    const alt = file.name.replace(/\.[^.]+$/, "") || "image";
+    const md = `\n\n![${alt}](${dataUrl})\n\n`;
+    const ta = editorRef.current;
+    if (ta && document.activeElement === ta) {
+      const s = ta.selectionStart;
+      setText(text.slice(0, s) + md + text.slice(s));
+      requestAnimationFrame(() => ta.setSelectionRange(s + md.length, s + md.length));
+    } else {
+      setText((t) => t + md);
+    }
+    flash(`Embedded ${(file.size / 1024).toFixed(0)} KB image`);
+  };
+
+  const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const img = items.find((it) => it.type.startsWith("image/"));
+    if (img) {
+      const f = img.getAsFile();
+      if (f) { e.preventDefault(); insertImageFile(f); }
+    }
   };
 
   const downloadMd = () => {
@@ -248,6 +312,19 @@ function Index() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const downloadBundle = () => {
+    const data = { version: 1, app: "zet.tel", filename, text, features, versions, exportedAt: Date.now() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (filename.replace(/\.md$/, "") || "zettel") + ".zet.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    flash("Bundle exported");
+  };
+
 
   // Render markdown to HTML string regardless of current view mode.
   const renderHtml = () => renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
