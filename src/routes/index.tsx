@@ -903,7 +903,7 @@ ${EXPORT_HEAD}
                   <TB title="Table" onClick={() => insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |")}>▦</TB>
                   <TB title="Horizontal rule" onClick={() => insertBlock("---")}>―</TB>
                   <TBSep />
-                  <TB title="Code block" onClick={() => insertBlock("```ts\n\n```")}>{ }</TB>
+                  <TB title="Code block" onClick={() => insertBlock("```ts\n\n```")}>{"{ }"}</TB>
                   <TB title="Python (runnable)" onClick={() => insertBlock("```python\nprint('hello')\n```")}>py</TB>
                   <TB title="Mermaid diagram" onClick={() => insertBlock("```mermaid\nflowchart LR\n  A --> B\n```")}>◇</TB>
                   <TB title="Math block" onClick={() => insertBlock("$$\n\n$$")}>∑</TB>
