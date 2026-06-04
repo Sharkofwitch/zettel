@@ -5,6 +5,10 @@ import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
 import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
+import { pdfToMarkdown } from "@/lib/pdf-import";
+import { ImageEditor } from "@/components/ImageEditor";
+
+
 
 
 export const Route = createFileRoute("/")({
@@ -123,6 +127,10 @@ function Index() {
   const [hydrated, setHydrated] = useState(false);
   const [features, setFeatures] = useState<MdFeatures>(DEFAULT_FEATURES);
   const [userName, setUserName] = useState<string>("");
+  const [editingImage, setEditingImage] = useState<File | null>(null);
+  const [showToolbar, setShowToolbar] = useState(true);
+
+
 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -260,8 +268,19 @@ function Index() {
 
   const openFile = (file: File) => {
     const name = file.name.toLowerCase();
-    // Image files dropped on the page → insert at end of doc as base64.
-    if (file.type.startsWith("image/")) { insertImageFile(file); return; }
+    // Image files → open the editor first.
+    if (file.type.startsWith("image/")) { setEditingImage(file); return; }
+    // PDF → extract text into markdown.
+    if (name.endsWith(".pdf") || file.type === "application/pdf") {
+      flash("Importing PDF…");
+      pdfToMarkdown(file).then((md) => {
+        snapshot("before pdf import");
+        setText(md);
+        setFilename(file.name.replace(/\.pdf$/i, ".md"));
+        flash("PDF imported");
+      }).catch((e) => flash(`PDF failed: ${e?.message ?? e}`));
+      return;
+    }
     // JSON bundle (exported from zet.tel) restores text + versions + features.
     if (name.endsWith(".json")) {
       const reader = new FileReader();
@@ -303,6 +322,7 @@ function Index() {
     reader.readAsText(file);
   };
 
+
   const insertImageFile = async (file: File) => {
     let ref: string;
     let size = file.size;
@@ -335,16 +355,17 @@ function Index() {
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = "image/*";
-    inp.onchange = () => { const f = inp.files?.[0]; if (f) insertImageFile(f); };
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) setEditingImage(f); };
     inp.click();
   };
+
 
   const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
     const items = Array.from(e.clipboardData?.items ?? []);
     const img = items.find((it) => it.type.startsWith("image/"));
     if (img) {
       const f = img.getAsFile();
-      if (f) { e.preventDefault(); insertImageFile(f); }
+      if (f) { e.preventDefault(); setEditingImage(f); }
     }
   };
 
@@ -531,6 +552,51 @@ ${EXPORT_HEAD}
     });
   };
 
+  // Apply a line-prefix to every line in the current selection (or current line).
+  const linePrefix = (prefix: string | ((i: number) => string)) => {
+    const ta = editorRef.current;
+    if (!ta) return;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const start = text.lastIndexOf("\n", s - 1) + 1;
+    const end = (() => { const n = text.indexOf("\n", e); return n === -1 ? text.length : n; })();
+    const block = text.slice(start, end);
+    const lines = block.split("\n");
+    const out = lines.map((l, i) => (typeof prefix === "string" ? prefix : prefix(i)) + l).join("\n");
+    const next = text.slice(0, start) + out + text.slice(end);
+    setText(next);
+    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(start, start + out.length); });
+  };
+
+  const insertBlock = (snippet: string) => {
+    const ta = editorRef.current;
+    if (!ta) { setText(text + "\n\n" + snippet + "\n"); return; }
+    const s = ta.selectionStart;
+    const before = text.slice(0, s);
+    const after = text.slice(s);
+    const needsNL = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const insert = needsNL + snippet + "\n\n";
+    setText(before + insert + after);
+    const pos = before.length + insert.length;
+    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(pos, pos); });
+  };
+
+  const insertLink = () => {
+    const ta = editorRef.current;
+    const sel = ta ? text.slice(ta.selectionStart, ta.selectionEnd) : "";
+    const url = window.prompt("Link URL", "https://");
+    if (!url) return;
+    const label = sel || window.prompt("Link text", "link") || "link";
+    if (ta && document.activeElement === ta) {
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      const md = `[${label}](${url})`;
+      setText(text.slice(0, s) + md + text.slice(e));
+      requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(s + md.length, s + md.length); });
+    } else {
+      insertBlock(`[${label}](${url})`);
+    }
+  };
+
+
   const onKey: React.KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
     if (e.key === "Tab") {
       e.preventDefault();
@@ -617,7 +683,7 @@ ${EXPORT_HEAD}
             <input
               ref={fileInputRef}
               type="file"
-              accept=".md,.markdown,.txt,.json,.html,.htm,image/*,text/markdown,text/plain"
+              accept=".md,.markdown,.txt,.json,.html,.htm,.pdf,image/*,application/pdf,text/markdown,text/plain"
               hidden
               onChange={(e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.currentTarget.value = ""; }}
             />
@@ -819,6 +885,39 @@ ${EXPORT_HEAD}
         <div className={`grid gap-4 ${showSplit ? "md:grid-cols-2" : "grid-cols-1"}`}>
           {(mode === "write" || mode === "split") && (
             <div className="relative">
+              {showToolbar && !focus && (
+                <div className="mb-2 flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-muted/30 p-1 text-[12px]">
+                  <TB title="Heading" onClick={() => linePrefix("## ")}>H</TB>
+                  <TB title="Bold ⌘B" onClick={() => wrap("**")}><b>B</b></TB>
+                  <TB title="Italic ⌘I" onClick={() => wrap("*")}><i>I</i></TB>
+                  <TB title="Strike" onClick={() => wrap("~~")}><s>S</s></TB>
+                  <TB title="Inline code" onClick={() => wrap("`")}><code>{"<>"}</code></TB>
+                  <TBSep />
+                  <TB title="Bulleted list" onClick={() => linePrefix("- ")}>•</TB>
+                  <TB title="Numbered list" onClick={() => linePrefix((i) => `${i + 1}. `)}>1.</TB>
+                  <TB title="Task list" onClick={() => linePrefix("- [ ] ")}>☐</TB>
+                  <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
+                  <TBSep />
+                  <TB title="Link ⌘K-ish" onClick={insertLink}>🔗</TB>
+                  <TB title="Image (edit, paste or drop)" onClick={pickImage}>🖼</TB>
+                  <TB title="Table" onClick={() => insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |")}>▦</TB>
+                  <TB title="Horizontal rule" onClick={() => insertBlock("---")}>―</TB>
+                  <TBSep />
+                  <TB title="Code block" onClick={() => insertBlock("```ts\n\n```")}>{"{ }"}</TB>
+                  <TB title="Python (runnable)" onClick={() => insertBlock("```python\nprint('hello')\n```")}>py</TB>
+                  <TB title="Mermaid diagram" onClick={() => insertBlock("```mermaid\nflowchart LR\n  A --> B\n```")}>◇</TB>
+                  <TB title="Math block" onClick={() => insertBlock("$$\n\n$$")}>∑</TB>
+                  <TB title="Details / collapsible" onClick={() => insertBlock("<details>\n  <summary>Summary</summary>\n\n  Hidden content.\n\n</details>")}>▸</TB>
+                  <span className="ml-auto flex items-center gap-1 pr-1 text-muted-foreground">
+                    <button onClick={() => setShowToolbar(false)} title="Hide toolbar" className="rounded px-1.5 py-0.5 text-[11px] hover:bg-muted">×</button>
+                  </span>
+                </div>
+              )}
+              {!showToolbar && !focus && (
+                <button onClick={() => setShowToolbar(true)} className="absolute -top-1 right-0 z-10 rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground">
+                  Show toolbar
+                </button>
+              )}
               <textarea
                 ref={editorRef}
                 value={text}
@@ -831,7 +930,7 @@ ${EXPORT_HEAD}
                 spellCheck={false}
                 placeholder="Begin your zettel…"
                 style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
-                className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+                className={`scroll-clean ${showToolbar && !focus ? "h-[calc(100dvh-12rem)] sm:h-[calc(100dvh-11rem)]" : "h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)]"} w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60`}
               />
               {collab.state.enabled && collab.state.remotes.length > 0 && (
                 <RemoteCursors
@@ -844,6 +943,7 @@ ${EXPORT_HEAD}
               )}
             </div>
           )}
+
           {(mode === "read" || mode === "split") && (
             <div className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] overflow-y-auto pr-1">
               <MarkdownPreview source={text} features={features} />
@@ -889,9 +989,23 @@ ${EXPORT_HEAD}
           exit focus  ⌘.
         </button>
       )}
+
+      {/* Image editor modal */}
+      {editingImage && (
+        <ImageEditor
+          file={editingImage}
+          onCancel={() => setEditingImage(null)}
+          onConfirm={async (blob, name) => {
+            setEditingImage(null);
+            const f = new File([blob], name, { type: blob.type || "image/png" });
+            await insertImageFile(f);
+          }}
+        />
+      )}
     </main>
   );
 }
+
 
 /* ---------- small UI helpers ---------- */
 
@@ -942,6 +1056,20 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
 }
 
 function Sep() { return <div className="my-1 h-px bg-border" />; }
+
+function TB({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title: string }) {
+  return (
+    <button
+      onMouseDown={(e) => { e.preventDefault(); onClick(); }}
+      title={title}
+      className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-md px-1.5 text-foreground/80 hover:bg-background hover:text-foreground"
+    >
+      {children}
+    </button>
+  );
+}
+function TBSep() { return <span className="mx-0.5 h-5 w-px self-center bg-border" />; }
+
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (

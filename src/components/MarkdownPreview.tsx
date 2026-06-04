@@ -8,7 +8,6 @@ import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeRaw from "rehype-raw";
 import rehypeHighlight from "rehype-highlight";
-import { Children, isValidElement } from "react";
 import { CodeBlock } from "./CodeBlock";
 import { ZettelImage } from "./ZettelImage";
 import { isZettelImageUrl } from "@/lib/image-store";
@@ -39,26 +38,36 @@ export const DEFAULT_FEATURES: MdFeatures = {
   mermaid: true,
 };
 
-// react-markdown v10 dropped the `inline` prop. Inline vs block is decided by
-// whether the <code> sits inside a <pre>. We override `pre` to render the
-// CodeBlock and `code` to always render as inline.
+// Preserve zettel:// (and data:, blob:) — react-markdown v10 drops unknown schemes.
+function urlTransform(url: string): string {
+  if (!url) return url;
+  if (/^(https?:|mailto:|tel:|#|\/|\.\/|\.\.\/)/i.test(url)) return url;
+  if (/^(data:|blob:|zettel:)/i.test(url)) return url;
+  return url;
+}
+
+// Pull the raw language + source text from the hast `pre` node so the fix
+// works even though our `code` override replaces the React element type.
+function readPreNode(node: any): { lang?: string; code: string } {
+  const codeNode = node?.children?.find((c: any) => c?.tagName === "code");
+  if (!codeNode) return { code: "" };
+  const classes: string[] = codeNode.properties?.className ?? [];
+  const lang = classes.find((c) => c.startsWith("language-"))?.slice("language-".length);
+  const collect = (n: any): string => {
+    if (!n) return "";
+    if (n.type === "text") return n.value ?? "";
+    if (Array.isArray(n.children)) return n.children.map(collect).join("");
+    return "";
+  };
+  return { lang, code: collect(codeNode) };
+}
+
 function InlineCode({ children, className }: any) {
   return (
     <code className={`rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
       {children}
     </code>
   );
-}
-
-function extractCodeChild(children: any): { code: any; className?: string } {
-  const arr = Children.toArray(children);
-  for (const c of arr) {
-    if (isValidElement(c) && (c.type as any) === "code") {
-      const props = (c as any).props ?? {};
-      return { code: props.children, className: props.className };
-    }
-  }
-  return { code: children };
 }
 
 export function MarkdownPreview({
@@ -91,18 +100,22 @@ export function MarkdownPreview({
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
         remarkRehypeOptions={{ allowDangerousHtml: features.html }}
+        urlTransform={urlTransform}
         components={{
           code: InlineCode as any,
           pre: ((props: any) => {
-            const { code, className } = extractCodeChild(props.children);
+            const { lang, code } = readPreNode(props.node);
             return (
-              <CodeBlock className={className} runnable={features.runnable} mermaidEnabled={features.mermaid}>
+              <CodeBlock
+                className={lang ? `language-${lang}` : undefined}
+                runnable={features.runnable}
+                mermaidEnabled={features.mermaid}
+              >
                 {code}
               </CodeBlock>
             );
           }) as any,
           img: ((props: any) => {
-            // zettel://img/<hash> → resolved via IndexedDB blob store
             if (typeof props.src === "string" && isZettelImageUrl(props.src)) {
               return <ZettelImage {...props} />;
             }
