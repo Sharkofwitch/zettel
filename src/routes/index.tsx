@@ -355,9 +355,10 @@ function Index() {
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = "image/*";
-    inp.onchange = () => { const f = inp.files?.[0]; if (f) insertImageFile(f); };
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) setEditingImage(f); };
     inp.click();
   };
+
 
   const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
     const items = Array.from(e.clipboardData?.items ?? []);
