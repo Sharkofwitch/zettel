@@ -885,6 +885,39 @@ ${EXPORT_HEAD}
         <div className={`grid gap-4 ${showSplit ? "md:grid-cols-2" : "grid-cols-1"}`}>
           {(mode === "write" || mode === "split") && (
             <div className="relative">
+              {showToolbar && !focus && (
+                <div className="mb-2 flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-muted/30 p-1 text-[12px]">
+                  <TB title="Heading" onClick={() => linePrefix("## ")}>H</TB>
+                  <TB title="Bold ⌘B" onClick={() => wrap("**")}><b>B</b></TB>
+                  <TB title="Italic ⌘I" onClick={() => wrap("*")}><i>I</i></TB>
+                  <TB title="Strike" onClick={() => wrap("~~")}><s>S</s></TB>
+                  <TB title="Inline code" onClick={() => wrap("`")}><code>{"<>"}</code></TB>
+                  <TBSep />
+                  <TB title="Bulleted list" onClick={() => linePrefix("- ")}>•</TB>
+                  <TB title="Numbered list" onClick={() => linePrefix((i) => `${i + 1}. `)}>1.</TB>
+                  <TB title="Task list" onClick={() => linePrefix("- [ ] ")}>☐</TB>
+                  <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
+                  <TBSep />
+                  <TB title="Link ⌘K-ish" onClick={insertLink}>🔗</TB>
+                  <TB title="Image (edit, paste or drop)" onClick={pickImage}>🖼</TB>
+                  <TB title="Table" onClick={() => insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |")}>▦</TB>
+                  <TB title="Horizontal rule" onClick={() => insertBlock("---")}>―</TB>
+                  <TBSep />
+                  <TB title="Code block" onClick={() => insertBlock("```ts\n\n```")}>{ }</TB>
+                  <TB title="Python (runnable)" onClick={() => insertBlock("```python\nprint('hello')\n```")}>py</TB>
+                  <TB title="Mermaid diagram" onClick={() => insertBlock("```mermaid\nflowchart LR\n  A --> B\n```")}>◇</TB>
+                  <TB title="Math block" onClick={() => insertBlock("$$\n\n$$")}>∑</TB>
+                  <TB title="Details / collapsible" onClick={() => insertBlock("<details>\n  <summary>Summary</summary>\n\n  Hidden content.\n\n</details>")}>▸</TB>
+                  <span className="ml-auto flex items-center gap-1 pr-1 text-muted-foreground">
+                    <button onClick={() => setShowToolbar(false)} title="Hide toolbar" className="rounded px-1.5 py-0.5 text-[11px] hover:bg-muted">×</button>
+                  </span>
+                </div>
+              )}
+              {!showToolbar && !focus && (
+                <button onClick={() => setShowToolbar(true)} className="absolute -top-1 right-0 z-10 rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground">
+                  Show toolbar
+                </button>
+              )}
               <textarea
                 ref={editorRef}
                 value={text}
@@ -897,7 +930,7 @@ ${EXPORT_HEAD}
                 spellCheck={false}
                 placeholder="Begin your zettel…"
                 style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
-                className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+                className={`scroll-clean ${showToolbar && !focus ? "h-[calc(100dvh-12rem)] sm:h-[calc(100dvh-11rem)]" : "h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)]"} w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60`}
               />
               {collab.state.enabled && collab.state.remotes.length > 0 && (
                 <RemoteCursors
@@ -910,6 +943,7 @@ ${EXPORT_HEAD}
               )}
             </div>
           )}
+
           {(mode === "read" || mode === "split") && (
             <div className="scroll-clean h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)] overflow-y-auto pr-1">
               <MarkdownPreview source={text} features={features} />
