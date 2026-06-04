@@ -683,7 +683,7 @@ ${EXPORT_HEAD}
             <input
               ref={fileInputRef}
               type="file"
-              accept=".md,.markdown,.txt,.json,.html,.htm,image/*,text/markdown,text/plain"
+              accept=".md,.markdown,.txt,.json,.html,.htm,.pdf,image/*,application/pdf,text/markdown,text/plain"
               hidden
               onChange={(e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.currentTarget.value = ""; }}
             />
