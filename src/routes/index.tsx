@@ -989,9 +989,23 @@ ${EXPORT_HEAD}
           exit focus  ⌘.
         </button>
       )}
+
+      {/* Image editor modal */}
+      {editingImage && (
+        <ImageEditor
+          file={editingImage}
+          onCancel={() => setEditingImage(null)}
+          onConfirm={async (blob, name) => {
+            setEditingImage(null);
+            const f = new File([blob], name, { type: blob.type || "image/png" });
+            await insertImageFile(f);
+          }}
+        />
+      )}
     </main>
   );
 }
+
 
 /* ---------- small UI helpers ---------- */
 
