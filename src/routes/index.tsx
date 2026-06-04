@@ -127,6 +127,10 @@ function Index() {
   const [hydrated, setHydrated] = useState(false);
   const [features, setFeatures] = useState<MdFeatures>(DEFAULT_FEATURES);
   const [userName, setUserName] = useState<string>("");
+  const [editingImage, setEditingImage] = useState<File | null>(null);
+  const [showToolbar, setShowToolbar] = useState(true);
+
+
 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
