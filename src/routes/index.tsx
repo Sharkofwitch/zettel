@@ -552,6 +552,51 @@ ${EXPORT_HEAD}
     });
   };
 
+  // Apply a line-prefix to every line in the current selection (or current line).
+  const linePrefix = (prefix: string | ((i: number) => string)) => {
+    const ta = editorRef.current;
+    if (!ta) return;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const start = text.lastIndexOf("\n", s - 1) + 1;
+    const end = (() => { const n = text.indexOf("\n", e); return n === -1 ? text.length : n; })();
+    const block = text.slice(start, end);
+    const lines = block.split("\n");
+    const out = lines.map((l, i) => (typeof prefix === "string" ? prefix : prefix(i)) + l).join("\n");
+    const next = text.slice(0, start) + out + text.slice(end);
+    setText(next);
+    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(start, start + out.length); });
+  };
+
+  const insertBlock = (snippet: string) => {
+    const ta = editorRef.current;
+    if (!ta) { setText(text + "\n\n" + snippet + "\n"); return; }
+    const s = ta.selectionStart;
+    const before = text.slice(0, s);
+    const after = text.slice(s);
+    const needsNL = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const insert = needsNL + snippet + "\n\n";
+    setText(before + insert + after);
+    const pos = before.length + insert.length;
+    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(pos, pos); });
+  };
+
+  const insertLink = () => {
+    const ta = editorRef.current;
+    const sel = ta ? text.slice(ta.selectionStart, ta.selectionEnd) : "";
+    const url = window.prompt("Link URL", "https://");
+    if (!url) return;
+    const label = sel || window.prompt("Link text", "link") || "link";
+    if (ta && document.activeElement === ta) {
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      const md = `[${label}](${url})`;
+      setText(text.slice(0, s) + md + text.slice(e));
+      requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(s + md.length, s + md.length); });
+    } else {
+      insertBlock(`[${label}](${url})`);
+    }
+  };
+
+
   const onKey: React.KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
     if (e.key === "Tab") {
       e.preventDefault();
