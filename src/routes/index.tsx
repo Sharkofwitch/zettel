@@ -1057,6 +1057,20 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
 
 function Sep() { return <div className="my-1 h-px bg-border" />; }
 
+function TB({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title: string }) {
+  return (
+    <button
+      onMouseDown={(e) => { e.preventDefault(); onClick(); }}
+      title={title}
+      className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-md px-1.5 text-foreground/80 hover:bg-background hover:text-foreground"
+    >
+      {children}
+    </button>
+  );
+}
+function TBSep() { return <span className="mx-0.5 h-5 w-px self-center bg-border" />; }
+
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg px-2.5 py-1.5">
