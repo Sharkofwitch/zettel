@@ -268,8 +268,19 @@ function Index() {
 
   const openFile = (file: File) => {
     const name = file.name.toLowerCase();
-    // Image files dropped on the page → insert at end of doc as base64.
-    if (file.type.startsWith("image/")) { insertImageFile(file); return; }
+    // Image files → open the editor first.
+    if (file.type.startsWith("image/")) { setEditingImage(file); return; }
+    // PDF → extract text into markdown.
+    if (name.endsWith(".pdf") || file.type === "application/pdf") {
+      flash("Importing PDF…");
+      pdfToMarkdown(file).then((md) => {
+        snapshot("before pdf import");
+        setText(md);
+        setFilename(file.name.replace(/\.pdf$/i, ".md"));
+        flash("PDF imported");
+      }).catch((e) => flash(`PDF failed: ${e?.message ?? e}`));
+      return;
+    }
     // JSON bundle (exported from zet.tel) restores text + versions + features.
     if (name.endsWith(".json")) {
       const reader = new FileReader();
@@ -310,6 +321,7 @@ function Index() {
     };
     reader.readAsText(file);
   };
+
 
   const insertImageFile = async (file: File) => {
     let ref: string;
