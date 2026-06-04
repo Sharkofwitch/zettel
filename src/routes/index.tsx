@@ -5,6 +5,10 @@ import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
 import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
+import { pdfToMarkdown } from "@/lib/pdf-import";
+import { ImageEditor } from "@/components/ImageEditor";
+
+
 
 
 export const Route = createFileRoute("/")({
