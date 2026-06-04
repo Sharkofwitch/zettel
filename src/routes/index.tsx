@@ -365,7 +365,7 @@ function Index() {
     const img = items.find((it) => it.type.startsWith("image/"));
     if (img) {
       const f = img.getAsFile();
-      if (f) { e.preventDefault(); insertImageFile(f); }
+      if (f) { e.preventDefault(); setEditingImage(f); }
     }
   };
 
