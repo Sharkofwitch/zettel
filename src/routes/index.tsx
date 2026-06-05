@@ -177,6 +177,7 @@ function Index() {
       const fts = localStorage.getItem(LS.features);
       const un = localStorage.getItem(LS.user);
       if (m) setMode(m);
+      else if (typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
       if (t) setTheme(t);
       if (fs && fs >= 12 && fs <= 22) setFontSize(fs);
       if (se) setSerifEditor(se === "1");
