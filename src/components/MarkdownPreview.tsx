@@ -90,7 +90,7 @@ export function MarkdownPreview({
       rehypeKatex,
       { strict: false, output: "html", trust: true, macros: { "\\RR": "\\mathbb{R}", "\\NN": "\\mathbb{N}", "\\ZZ": "\\mathbb{Z}" } },
     ]);
-  if (features.highlight) rehypePlugins.push([rehypeHighlight, { detect: true, ignoreMissing: true }]);
+  // Highlighting is performed inside CodeBlock (preserves runnable + copy behavior).
   if (features.slugs) rehypePlugins.push(rehypeSlug);
   if (features.autolink) rehypePlugins.push([rehypeAutolinkHeadings, { behavior: "wrap" }]);
 
