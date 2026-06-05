@@ -189,8 +189,11 @@ function Index() {
       const vs = localStorage.getItem(LS.versions);
       const fts = localStorage.getItem(LS.features);
       const un = localStorage.getItem(LS.user);
+      const lv = localStorage.getItem(LS.live);
+      const liveCfg = lv ? { ...DEFAULT_LIVE, ...JSON.parse(lv) } : DEFAULT_LIVE;
+      if (lv) setLiveConfig(liveCfg);
       if (m) setMode(m);
-      else if (typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
+      else if (liveCfg.mobileDefault && typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
       if (t) setTheme(t);
       if (fs && fs >= 12 && fs <= 22) setFontSize(fs);
       if (se) setSerifEditor(se === "1");
@@ -198,6 +201,7 @@ function Index() {
       if (vs) setVersions(JSON.parse(vs));
       if (fts) setFeatures({ ...DEFAULT_FEATURES, ...JSON.parse(fts) });
       if (un) setUserName(un);
+      if (liveCfg.alwaysEditing) setLiveEditing(true);
     } catch {}
     setHydrated(true);
   }, []);
