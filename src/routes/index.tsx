@@ -950,13 +950,15 @@ ${EXPORT_HEAD}
                   )}
                 </div>
               )}
-              <button
-                onMouseDown={(e) => { e.preventDefault(); setLiveEditing((v) => !v); }}
-                aria-label={liveEditing ? "Preview" : "Edit"}
-                className="glass-strong fixed bottom-16 right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-[13px] font-medium shadow-pop"
-              >
-                {liveEditing ? <><EyeIcon /> Preview</> : <><PencilIcon /> Edit</>}
-              </button>
+              {liveConfig.showButton && (
+                <button
+                  onMouseDown={(e) => { e.preventDefault(); setLiveEditing((v) => !v); }}
+                  aria-label={liveEditing ? "Preview" : "Edit"}
+                  className="glass-strong fixed bottom-16 right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-[13px] font-medium shadow-pop transition hover:scale-[1.03] active:scale-[0.98]"
+                >
+                  {liveEditing ? <><EyeIcon /> Preview</> : <><PencilIcon /> Edit</>}
+                </button>
+              )}
             </div>
           )}
 
