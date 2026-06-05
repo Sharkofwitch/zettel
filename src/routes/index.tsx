@@ -658,7 +658,7 @@ ${EXPORT_HEAD}
 
             {/* Mode segmented */}
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
-              {(["write", "split", "read"] as Mode[]).map((m) => (
+              {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
