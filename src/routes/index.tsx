@@ -131,7 +131,6 @@ function Index() {
   const [editingImage, setEditingImage] = useState<File | null>(null);
   const [showToolbar, setShowToolbar] = useState(true);
   const [liveEditing, setLiveEditing] = useState(false);
-  const isMobile = useIsMobile();
 
 
 
