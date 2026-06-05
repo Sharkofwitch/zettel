@@ -7,7 +7,7 @@ import rehypeKatex from "rehype-katex";
 import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeRaw from "rehype-raw";
-import rehypeHighlight from "rehype-highlight";
+
 import { CodeBlock } from "./CodeBlock";
 import { ZettelImage } from "./ZettelImage";
 import { isZettelImageUrl } from "@/lib/image-store";
@@ -90,7 +90,7 @@ export function MarkdownPreview({
       rehypeKatex,
       { strict: false, output: "html", trust: true, macros: { "\\RR": "\\mathbb{R}", "\\NN": "\\mathbb{N}", "\\ZZ": "\\mathbb{Z}" } },
     ]);
-  if (features.highlight) rehypePlugins.push([rehypeHighlight, { detect: true, ignoreMissing: true }]);
+  // Highlighting is performed inside CodeBlock (preserves runnable + copy behavior).
   if (features.slugs) rehypePlugins.push(rehypeSlug);
   if (features.autolink) rehypePlugins.push([rehypeAutolinkHeadings, { behavior: "wrap" }]);
 
@@ -110,6 +110,7 @@ export function MarkdownPreview({
                 className={lang ? `language-${lang}` : undefined}
                 runnable={features.runnable}
                 mermaidEnabled={features.mermaid}
+                highlight={features.highlight}
               >
                 {code}
               </CodeBlock>

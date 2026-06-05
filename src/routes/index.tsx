@@ -110,6 +110,20 @@ const LS = {
   versions: "zet.tel:versions",
   features: "zet.tel:features",
   user: "zet.tel:user",
+  live: "zet.tel:live",
+};
+
+type LiveConfig = {
+  alwaysEditing: boolean;   // skip tap-to-edit, always show textarea
+  autoPreview: boolean;     // return to preview on blur
+  mobileDefault: boolean;   // default to live mode on phones
+  showButton: boolean;      // show floating edit/preview button
+};
+const DEFAULT_LIVE: LiveConfig = {
+  alwaysEditing: false,
+  autoPreview: true,
+  mobileDefault: true,
+  showButton: true,
 };
 
 function Index() {
@@ -131,6 +145,7 @@ function Index() {
   const [editingImage, setEditingImage] = useState<File | null>(null);
   const [showToolbar, setShowToolbar] = useState(true);
   const [liveEditing, setLiveEditing] = useState(false);
+  const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
 
 
 
@@ -174,8 +189,11 @@ function Index() {
       const vs = localStorage.getItem(LS.versions);
       const fts = localStorage.getItem(LS.features);
       const un = localStorage.getItem(LS.user);
+      const lv = localStorage.getItem(LS.live);
+      const liveCfg = lv ? { ...DEFAULT_LIVE, ...JSON.parse(lv) } : DEFAULT_LIVE;
+      if (lv) setLiveConfig(liveCfg);
       if (m) setMode(m);
-      else if (typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
+      else if (liveCfg.mobileDefault && typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
       if (t) setTheme(t);
       if (fs && fs >= 12 && fs <= 22) setFontSize(fs);
       if (se) setSerifEditor(se === "1");
@@ -183,6 +201,7 @@ function Index() {
       if (vs) setVersions(JSON.parse(vs));
       if (fts) setFeatures({ ...DEFAULT_FEATURES, ...JSON.parse(fts) });
       if (un) setUserName(un);
+      if (liveCfg.alwaysEditing) setLiveEditing(true);
     } catch {}
     setHydrated(true);
   }, []);
@@ -229,6 +248,7 @@ function Index() {
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.versions, JSON.stringify(versions.slice(0, 50))); } catch {} }, [versions, hydrated]);
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.features, JSON.stringify(features)); } catch {} }, [features, hydrated]);
   useEffect(() => { if (hydrated && userName) try { localStorage.setItem(LS.user, userName); collab.setName(userName); } catch {} }, [userName, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.live, JSON.stringify(liveConfig)); } catch {} }, [liveConfig, hydrated]);
 
   // Auto-snapshot every 2 min if content changed meaningfully
   useEffect(() => {
@@ -646,6 +666,7 @@ ${EXPORT_HEAD}
                 className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
                 title={`Room: ${collab.state.room} · ${collab.state.status} · ${[
                   collab.state.transport.broadcast && "tabs",
+                  collab.state.transport.websocket && "hub",
                   collab.state.transport.webrtc && "p2p",
                 ].filter(Boolean).join(" + ") || "looking for peers"}`}
               >
@@ -831,6 +852,13 @@ ${EXPORT_HEAD}
               </div>
 
               <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Live mode</div>
+              <Row label="Always editing"><Toggle on={liveConfig.alwaysEditing} onChange={(v) => { setLiveConfig((c) => ({ ...c, alwaysEditing: v })); setLiveEditing(v); }} /></Row>
+              <Row label="Auto-preview on blur"><Toggle on={liveConfig.autoPreview} onChange={(v) => setLiveConfig((c) => ({ ...c, autoPreview: v }))} /></Row>
+              <Row label="Default on mobile"><Toggle on={liveConfig.mobileDefault} onChange={(v) => setLiveConfig((c) => ({ ...c, mobileDefault: v }))} /></Row>
+              <Row label="Floating toggle button"><Toggle on={liveConfig.showButton} onChange={(v) => setLiveConfig((c) => ({ ...c, showButton: v }))} /></Row>
+
+              <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
               <Row label="Display name">
                 <input
@@ -902,7 +930,7 @@ ${EXPORT_HEAD}
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={onKey}
                   onPaste={onPaste}
-                  onBlur={() => setLiveEditing(false)}
+                  onBlur={() => { if (liveConfig.autoPreview && !liveConfig.alwaysEditing) setLiveEditing(false); }}
                   spellCheck={false}
                   placeholder="Tap and start writing…"
                   style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
@@ -922,13 +950,15 @@ ${EXPORT_HEAD}
                   )}
                 </div>
               )}
-              <button
-                onMouseDown={(e) => { e.preventDefault(); setLiveEditing((v) => !v); }}
-                aria-label={liveEditing ? "Preview" : "Edit"}
-                className="glass-strong fixed bottom-16 right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-[13px] font-medium shadow-pop"
-              >
-                {liveEditing ? <><EyeIcon /> Preview</> : <><PencilIcon /> Edit</>}
-              </button>
+              {liveConfig.showButton && (
+                <button
+                  onMouseDown={(e) => { e.preventDefault(); setLiveEditing((v) => !v); }}
+                  aria-label={liveEditing ? "Preview" : "Edit"}
+                  className="glass-strong fixed bottom-16 right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-[13px] font-medium shadow-pop transition hover:scale-[1.03] active:scale-[0.98]"
+                >
+                  {liveEditing ? <><EyeIcon /> Preview</> : <><PencilIcon /> Edit</>}
+                </button>
+              )}
             </div>
           )}
 

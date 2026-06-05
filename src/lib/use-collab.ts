@@ -1,17 +1,16 @@
-// Real-time collaborative editing for the Zettel page.
+// Real-time collaborative editing — multi-layer transport for reliability.
 //
-// Reliability-first design:
-//   1. BroadcastChannel — instant sync between tabs/windows in the SAME browser.
-//      This always works (no network, no servers) and makes "open in another
-//      tab" demos behave correctly even when the network path is flaky.
-//   2. y-webrtc — peer-to-peer sync between browsers across devices. Uses the
-//      public Yjs signaling servers as the rendezvous, then traffic flows
-//      directly between peers via WebRTC.
+// We layer THREE independent sync mechanisms so that at least one always works:
+//   1. BroadcastChannel  — instant same-browser tab sync (no network needed).
+//   2. y-websocket       — reliable cross-device sync via a public hub
+//                          (wss://demos.yjs.dev/ws). Works through restrictive
+//                          NATs where WebRTC fails.
+//   3. y-webrtc          — peer-to-peer mesh once both peers are discovered;
+//                          lower latency once connected, but needs a working
+//                          STUN/TURN path.
 //
-// We intentionally do NOT depend on the y-websocket public demo server here:
-// it has been unreliable / offline for extended periods, and falling back to
-// it created the impression that collab was "broken" even when WebRTC was
-// happily syncing peers in the background.
+// Yjs reconciles edits from all transports into the same CRDT, so duplicates
+// are harmless. If any single transport drops, the others keep the doc in sync.
 
 import { useEffect, useRef, useState } from "react";
 
@@ -26,9 +25,9 @@ export type RemotePeer = {
 export type CollabState = {
   enabled: boolean;
   room: string | null;
-  peers: number;            // total participants including self
+  peers: number;
   status: "off" | "connecting" | "connected";
-  transport: { broadcast: boolean; webrtc: boolean };
+  transport: { broadcast: boolean; webrtc: boolean; websocket: boolean };
   remotes: RemotePeer[];
   me: { name: string; color: string };
 };
@@ -37,14 +36,14 @@ const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899"
 const NAMES = ["Otter", "Falcon", "Lynx", "Heron", "Marten", "Wren", "Vixen", "Bison", "Crane", "Tern"];
 function pick<T>(a: T[]): T { return a[Math.floor(Math.random() * a.length)]; }
 
-// Signaling servers. The first two are the long-standing Yjs defaults;
-// fly.dev mirrors are kept as cheap redundancy. y-webrtc tries all of them
-// in parallel — it only needs ONE to discover peers.
 const SIGNALING = [
   "wss://signaling.yjs.dev",
   "wss://y-webrtc-signaling-eu.fly.dev",
   "wss://y-webrtc-signaling-us.fly.dev",
 ];
+
+// Public Yjs websocket hub (run by the Yjs team for demos & light use).
+const WS_URL = "wss://demos.yjs.dev/ws";
 
 export function useCollab(text: string, setText: (v: string) => void) {
   const meRef = useRef<{ name: string; color: string }>({ name: pick(NAMES), color: pick(COLORS) });
@@ -53,20 +52,21 @@ export function useCollab(text: string, setText: (v: string) => void) {
     room: null,
     peers: 0,
     status: "off",
-    transport: { broadcast: false, webrtc: false },
+    transport: { broadcast: false, webrtc: false, websocket: false },
     remotes: [],
     me: meRef.current,
   });
 
   const docRef = useRef<any>(null);
   const rtcProviderRef = useRef<any>(null);
+  const wsProviderRef = useRef<any>(null);
   const awarenessRef = useRef<any>(null);
   const yTextRef = useRef<any>(null);
   const applyingRemote = useRef(false);
   const textRef = useRef(text);
   useEffect(() => { textRef.current = text; }, [text]);
 
-  // Push local edits into the shared Y.Text (skip echoes from remote applies).
+  // Push local edits into the shared Y.Text.
   useEffect(() => {
     const yText = yTextRef.current;
     if (!yText) return;
@@ -89,13 +89,14 @@ export function useCollab(text: string, setText: (v: string) => void) {
   };
 
   const start = async (roomName?: string): Promise<string> => {
-    if (rtcProviderRef.current) return state.room ?? "";
+    if (rtcProviderRef.current || wsProviderRef.current) return state.room ?? "";
     const room = roomName || `zet-${Math.random().toString(36).slice(2, 10)}`;
     const roomKey = `zet.tel:${room}`;
 
-    const [{ Doc }, rtcMod, awMod] = await Promise.all([
+    const [{ Doc }, rtcMod, wsMod, awMod] = await Promise.all([
       import("yjs"),
       import("y-webrtc"),
+      import("y-websocket"),
       import("y-protocols/awareness"),
     ]);
 
@@ -104,28 +105,44 @@ export function useCollab(text: string, setText: (v: string) => void) {
     const awareness = new awMod.Awareness(ydoc);
     awareness.setLocalStateField("user", meRef.current);
 
-    // y-webrtc auto-attaches a BroadcastChannel for same-origin tabs, AND
-    // a WebRTC mesh via the signaling servers below.
+    // --- WebSocket (cross-device backbone) ---
+    const wsProvider = new wsMod.WebsocketProvider(WS_URL, roomKey, ydoc, {
+      awareness,
+      connect: true,
+    } as any);
+
+    // --- WebRTC mesh (low-latency once peers discover each other) ---
     const rtcProvider = new rtcMod.WebrtcProvider(roomKey, ydoc, {
       awareness,
       signaling: SIGNALING,
       maxConns: 20,
-      filterBcConns: true,
+      filterBcConns: false,
     } as any);
 
     docRef.current = ydoc;
     rtcProviderRef.current = rtcProvider;
+    wsProviderRef.current = wsProvider;
     awarenessRef.current = awareness;
     yTextRef.current = yText;
 
-    // Seed the doc the first time we discover we're alone in the room.
+    // Seed local content into the empty doc only after we've had a chance
+    // to sync from peers — otherwise we'd clobber an existing room.
     let seeded = false;
+    let synced = false;
     const seedIfEmpty = () => {
       if (seeded) return;
+      seeded = true;
       if (yText.length === 0 && textRef.current) {
         ydoc.transact(() => { yText.insert(0, textRef.current); }, "local-seed");
+      } else if (yText.length > 0) {
+        // Adopt the remote state into the editor.
+        const v = yText.toString();
+        if (v !== textRef.current) {
+          applyingRemote.current = true;
+          setText(v);
+          queueMicrotask(() => { applyingRemote.current = false; });
+        }
       }
-      seeded = true;
     };
 
     yText.observe((_ev: any, tr: any) => {
@@ -139,7 +156,8 @@ export function useCollab(text: string, setText: (v: string) => void) {
     const refresh = () => {
       const aw = awarenessRef.current;
       const rtc = rtcProviderRef.current;
-      if (!aw || !rtc) return;
+      const ws = wsProviderRef.current;
+      if (!aw) return;
       const states = aw.getStates();
       const myId = aw.clientID;
       const remotes: RemotePeer[] = [];
@@ -156,54 +174,57 @@ export function useCollab(text: string, setText: (v: string) => void) {
         });
       });
 
-      // Transport flags — BroadcastChannel is set on connect; WebRTC is "true"
-      // once at least one signaling server is connected OR any peer is live.
-      const bcConnected = !!rtc.bcconnected;
-      const wrtcConnected =
-        !!rtc.connected &&
-        (Array.isArray(rtc.signalingConns)
-          ? rtc.signalingConns.some((c: any) => c.connected)
-          : true);
-      const anyPeer = remotes.length > 0;
+      const bcConnected = !!rtc?.bcconnected;
+      const wsConnected = ws?.wsconnected === true;
+      const wrtcConnected = !!rtc?.connected && remotes.length > 0;
 
       setState((s) => ({
         ...s,
         peers: states.size,
         remotes,
-        status: bcConnected || wrtcConnected || anyPeer ? "connected" : "connecting",
-        transport: { broadcast: bcConnected, webrtc: wrtcConnected || anyPeer },
+        status: wsConnected || bcConnected || wrtcConnected ? "connected" : "connecting",
+        transport: { broadcast: bcConnected, webrtc: wrtcConnected, websocket: wsConnected },
       }));
     };
 
     awareness.on("change", refresh);
-    rtcProvider.on("peers", () => { seedIfEmpty(); refresh(); });
-    rtcProvider.on("synced", () => { seedIfEmpty(); refresh(); });
-    rtcProvider.on("status", () => { refresh(); });
+    awareness.on("update", refresh);
+
+    rtcProvider.on("peers", () => { if (synced) seedIfEmpty(); refresh(); });
+    rtcProvider.on("synced", () => { synced = true; seedIfEmpty(); refresh(); });
+    rtcProvider.on("status", refresh);
+
+    wsProvider.on("status", refresh);
+    wsProvider.on("sync", (isSynced: boolean) => {
+      if (isSynced) { synced = true; seedIfEmpty(); refresh(); }
+    });
 
     setState({
       enabled: true, room, peers: 1, status: "connecting",
-      transport: { broadcast: false, webrtc: false }, remotes: [], me: meRef.current,
+      transport: { broadcast: false, webrtc: false, websocket: false },
+      remotes: [], me: meRef.current,
     });
 
-    // Even if no peer ever joins, seed locally after a short grace period so
-    // the shared doc reflects the user's current text the moment somebody
-    // does connect.
-    setTimeout(() => { seedIfEmpty(); refresh(); }, 1200);
+    // Belt + suspenders — seed after a grace period in case no sync event fires.
+    setTimeout(() => { seedIfEmpty(); refresh(); }, 1800);
 
     return room;
   };
 
   const stop = () => {
     try { rtcProviderRef.current?.destroy(); } catch {}
+    try { wsProviderRef.current?.destroy(); } catch {}
     try { awarenessRef.current?.destroy(); } catch {}
     try { docRef.current?.destroy(); } catch {}
     rtcProviderRef.current = null;
+    wsProviderRef.current = null;
     awarenessRef.current = null;
     docRef.current = null;
     yTextRef.current = null;
     setState({
       enabled: false, room: null, peers: 0, status: "off",
-      transport: { broadcast: false, webrtc: false }, remotes: [], me: meRef.current,
+      transport: { broadcast: false, webrtc: false, websocket: false },
+      remotes: [], me: meRef.current,
     });
   };
 
