@@ -858,6 +858,7 @@ ${EXPORT_HEAD}
               <Row label="Default on mobile"><Toggle on={liveConfig.mobileDefault} onChange={(v) => setLiveConfig((c) => ({ ...c, mobileDefault: v }))} /></Row>
               <Row label="Floating toggle button"><Toggle on={liveConfig.showButton} onChange={(v) => setLiveConfig((c) => ({ ...c, showButton: v }))} /></Row>
 
+              <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
               <Row label="Display name">
                 <input
