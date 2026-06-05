@@ -852,6 +852,12 @@ ${EXPORT_HEAD}
               </div>
 
               <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Live mode</div>
+              <Row label="Always editing"><Toggle on={liveConfig.alwaysEditing} onChange={(v) => { setLiveConfig((c) => ({ ...c, alwaysEditing: v })); setLiveEditing(v); }} /></Row>
+              <Row label="Auto-preview on blur"><Toggle on={liveConfig.autoPreview} onChange={(v) => setLiveConfig((c) => ({ ...c, autoPreview: v }))} /></Row>
+              <Row label="Default on mobile"><Toggle on={liveConfig.mobileDefault} onChange={(v) => setLiveConfig((c) => ({ ...c, mobileDefault: v }))} /></Row>
+              <Row label="Floating toggle button"><Toggle on={liveConfig.showButton} onChange={(v) => setLiveConfig((c) => ({ ...c, showButton: v }))} /></Row>
+
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
               <Row label="Display name">
                 <input
