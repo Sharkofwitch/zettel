@@ -7,7 +7,6 @@ import { useCollab } from "@/lib/use-collab";
 import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
 import { pdfToMarkdown } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
 
 
