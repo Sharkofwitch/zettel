@@ -697,7 +697,7 @@ ${EXPORT_HEAD}
           {/* Mobile mode tabs */}
           <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-between px-1 sm:hidden">
             <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
-              {(["write", "split", "read"] as Mode[]).map((m) => (
+              {(["write", "split", "live", "read"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
