@@ -772,6 +772,12 @@ ${EXPORT_HEAD}
               ))}
 
               <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Learn</div>
+              <MenuItem hint="5 min" onClick={() => { snapshot("before guide"); setText(GUIDE_BEGINNER); setFilename("getting-started.md"); setMenu(null); flash("Loaded · Beginner guide"); }}>Beginner guide</MenuItem>
+              <MenuItem hint="math · code · collab" onClick={() => { snapshot("before guide"); setText(GUIDE_ADVANCED); setFilename("advanced.md"); setMenu(null); flash("Loaded · Advanced guide"); }}>Advanced guide</MenuItem>
+              <MenuItem hint="reference" onClick={() => { snapshot("before guide"); setText(GUIDE_CHEATSHEET); setFilename("cheatsheet.md"); setMenu(null); flash("Loaded · Cheatsheet"); }}>Markdown cheatsheet</MenuItem>
+
+              <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setText(SAMPLE); setMenu(null); }}>Insert sample</MenuItem>
