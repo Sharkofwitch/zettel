@@ -7,6 +7,7 @@ type Props = {
   children?: React.ReactNode;
   runnable?: boolean;
   mermaidEnabled?: boolean;
+  highlight?: boolean;
 };
 
 function nodeToText(node: any): string {
