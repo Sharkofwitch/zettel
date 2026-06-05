@@ -110,6 +110,20 @@ const LS = {
   versions: "zet.tel:versions",
   features: "zet.tel:features",
   user: "zet.tel:user",
+  live: "zet.tel:live",
+};
+
+type LiveConfig = {
+  alwaysEditing: boolean;   // skip tap-to-edit, always show textarea
+  autoPreview: boolean;     // return to preview on blur
+  mobileDefault: boolean;   // default to live mode on phones
+  showButton: boolean;      // show floating edit/preview button
+};
+const DEFAULT_LIVE: LiveConfig = {
+  alwaysEditing: false,
+  autoPreview: true,
+  mobileDefault: true,
+  showButton: true,
 };
 
 function Index() {
