@@ -35,7 +35,7 @@ const LANG_ALIAS: Record<string, string> = {
   md: "markdown",
 };
 
-export function CodeBlock({ className, children, runnable = true, mermaidEnabled = true }: Props) {
+export function CodeBlock({ className, children, runnable = true, mermaidEnabled = true, highlight = true }: Props) {
   const lang = ((className ?? "").match(/language-([\w+-]+)/)?.[1] ?? "").toLowerCase();
   const code = useMemo(() => nodeToText(children).replace(/\n$/, ""), [children]);
   const [out, setOut] = useState<{ stdout: string; result: string; error?: string } | null>(null);
