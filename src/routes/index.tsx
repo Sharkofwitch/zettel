@@ -7,6 +7,7 @@ import { useCollab } from "@/lib/use-collab";
 import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
 import { pdfToMarkdown } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
+import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
 
 
 
@@ -94,7 +95,7 @@ const TEMPLATES: { id: string; name: string; hint: string; body: string }[] = [
 ];
 
 
-type Mode = "write" | "read" | "split";
+type Mode = "write" | "read" | "split" | "live";
 type Theme = "light" | "dark" | "auto";
 type Version = { id: string; at: number; text: string; name: string; label?: string };
 
@@ -129,6 +130,7 @@ function Index() {
   const [userName, setUserName] = useState<string>("");
   const [editingImage, setEditingImage] = useState<File | null>(null);
   const [showToolbar, setShowToolbar] = useState(true);
+  const [liveEditing, setLiveEditing] = useState(false);
 
 
 
@@ -173,6 +175,7 @@ function Index() {
       const fts = localStorage.getItem(LS.features);
       const un = localStorage.getItem(LS.user);
       if (m) setMode(m);
+      else if (typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
       if (t) setTheme(t);
       if (fs && fs >= 12 && fs <= 22) setFontSize(fs);
       if (se) setSerifEditor(se === "1");
@@ -529,7 +532,7 @@ ${EXPORT_HEAD}
       const k = e.key.toLowerCase();
       if (k === "s") { e.preventDefault(); downloadMd(); }
       else if (e.shiftKey && k === "p") { e.preventDefault(); downloadPdf(); }
-      else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : "write")); }
+      else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : m === "read" ? "live" : "write")); }
       else if (k === "b") { e.preventDefault(); wrap("**"); }
       else if (k === "i") { e.preventDefault(); wrap("*"); }
       else if (k === "k") { e.preventDefault(); shareLink(); }
@@ -653,7 +656,7 @@ ${EXPORT_HEAD}
 
             {/* Mode segmented */}
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
-              {(["write", "split", "read"] as Mode[]).map((m) => (
+              {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -692,7 +695,7 @@ ${EXPORT_HEAD}
           {/* Mobile mode tabs */}
           <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-between px-1 sm:hidden">
             <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
-              {(["write", "split", "read"] as Mode[]).map((m) => (
+              {(["write", "split", "live", "read"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -765,6 +768,12 @@ ${EXPORT_HEAD}
                   {t.name}
                 </MenuItem>
               ))}
+
+              <Sep />
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Learn</div>
+              <MenuItem hint="5 min" onClick={() => { snapshot("before guide"); setText(GUIDE_BEGINNER); setFilename("getting-started.md"); setMenu(null); flash("Loaded · Beginner guide"); }}>Beginner guide</MenuItem>
+              <MenuItem hint="math · code · collab" onClick={() => { snapshot("before guide"); setText(GUIDE_ADVANCED); setFilename("advanced.md"); setMenu(null); flash("Loaded · Advanced guide"); }}>Advanced guide</MenuItem>
+              <MenuItem hint="reference" onClick={() => { snapshot("before guide"); setText(GUIDE_CHEATSHEET); setFilename("cheatsheet.md"); setMenu(null); flash("Loaded · Cheatsheet"); }}>Markdown cheatsheet</MenuItem>
 
               <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
@@ -881,8 +890,48 @@ ${EXPORT_HEAD}
       )}
 
       {/* Page */}
-      <section className={`mx-auto w-full max-w-[1100px] px-3 sm:px-5 ${focus ? "pt-6" : "pt-20 sm:pt-20"} pb-14`}>
+      <section className={`mx-auto w-full max-w-[1100px] px-3 sm:px-5 ${focus ? "pt-6" : "pt-24 sm:pt-20"} pb-14`}>
         <div className={`grid gap-4 ${showSplit ? "md:grid-cols-2" : "grid-cols-1"}`}>
+          {mode === "live" && (
+            <div className="relative">
+              {liveEditing ? (
+                <textarea
+                  ref={editorRef}
+                  autoFocus
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={onKey}
+                  onPaste={onPaste}
+                  onBlur={() => setLiveEditing(false)}
+                  spellCheck={false}
+                  placeholder="Tap and start writing…"
+                  style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
+                  className="scroll-clean h-[calc(100dvh-10rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+                />
+              ) : (
+                <div
+                  onClick={() => setLiveEditing(true)}
+                  className="scroll-clean h-[calc(100dvh-10rem)] cursor-text overflow-y-auto pr-1"
+                  role="textbox"
+                  aria-label="Tap to edit"
+                >
+                  {text.trim() ? (
+                    <MarkdownPreview source={text} features={features} />
+                  ) : (
+                    <p className="pt-12 text-center text-muted-foreground/70">Tap to start writing…</p>
+                  )}
+                </div>
+              )}
+              <button
+                onMouseDown={(e) => { e.preventDefault(); setLiveEditing((v) => !v); }}
+                aria-label={liveEditing ? "Preview" : "Edit"}
+                className="glass-strong fixed bottom-16 right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-[13px] font-medium shadow-pop"
+              >
+                {liveEditing ? <><EyeIcon /> Preview</> : <><PencilIcon /> Edit</>}
+              </button>
+            </div>
+          )}
+
           {(mode === "write" || mode === "split") && (
             <div className="relative">
               {showToolbar && !focus && (
@@ -1122,6 +1171,8 @@ function ShareIcon() { return <svg width="12" height="12" viewBox="0 0 24 24" fi
 function ClockIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>; }
 function GearIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>; }
 function DotsIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>; }
+function EyeIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>; }
+function PencilIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>; }
 
 function timeAgo(ts: number) {
   const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
