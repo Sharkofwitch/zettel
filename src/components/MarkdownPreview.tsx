@@ -110,6 +110,7 @@ export function MarkdownPreview({
                 className={lang ? `language-${lang}` : undefined}
                 runnable={features.runnable}
                 mermaidEnabled={features.mermaid}
+                highlight={features.highlight}
               >
                 {code}
               </CodeBlock>
