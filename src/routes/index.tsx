@@ -930,7 +930,7 @@ ${EXPORT_HEAD}
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={onKey}
                   onPaste={onPaste}
-                  onBlur={() => setLiveEditing(false)}
+                  onBlur={() => { if (liveConfig.autoPreview && !liveConfig.alwaysEditing) setLiveEditing(false); }}
                   spellCheck={false}
                   placeholder="Tap and start writing…"
                   style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
