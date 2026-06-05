@@ -666,6 +666,7 @@ ${EXPORT_HEAD}
                 className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
                 title={`Room: ${collab.state.room} · ${collab.state.status} · ${[
                   collab.state.transport.broadcast && "tabs",
+                  collab.state.transport.websocket && "hub",
                   collab.state.transport.webrtc && "p2p",
                 ].filter(Boolean).join(" + ") || "looking for peers"}`}
               >
