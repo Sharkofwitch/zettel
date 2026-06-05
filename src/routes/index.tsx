@@ -96,7 +96,7 @@ const TEMPLATES: { id: string; name: string; hint: string; body: string }[] = [
 ];
 
 
-type Mode = "write" | "read" | "split";
+type Mode = "write" | "read" | "split" | "live";
 type Theme = "light" | "dark" | "auto";
 type Version = { id: string; at: number; text: string; name: string; label?: string };
 
