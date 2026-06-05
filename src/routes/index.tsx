@@ -892,8 +892,48 @@ ${EXPORT_HEAD}
       )}
 
       {/* Page */}
-      <section className={`mx-auto w-full max-w-[1100px] px-3 sm:px-5 ${focus ? "pt-6" : "pt-20 sm:pt-20"} pb-14`}>
+      <section className={`mx-auto w-full max-w-[1100px] px-3 sm:px-5 ${focus ? "pt-6" : "pt-24 sm:pt-20"} pb-14`}>
         <div className={`grid gap-4 ${showSplit ? "md:grid-cols-2" : "grid-cols-1"}`}>
+          {mode === "live" && (
+            <div className="relative">
+              {liveEditing ? (
+                <textarea
+                  ref={editorRef}
+                  autoFocus
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={onKey}
+                  onPaste={onPaste}
+                  onBlur={() => setLiveEditing(false)}
+                  spellCheck={false}
+                  placeholder="Tap and start writing…"
+                  style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
+                  className="scroll-clean h-[calc(100dvh-10rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+                />
+              ) : (
+                <div
+                  onClick={() => setLiveEditing(true)}
+                  className="scroll-clean h-[calc(100dvh-10rem)] cursor-text overflow-y-auto pr-1"
+                  role="textbox"
+                  aria-label="Tap to edit"
+                >
+                  {text.trim() ? (
+                    <MarkdownPreview source={text} features={features} />
+                  ) : (
+                    <p className="pt-12 text-center text-muted-foreground/70">Tap to start writing…</p>
+                  )}
+                </div>
+              )}
+              <button
+                onMouseDown={(e) => { e.preventDefault(); setLiveEditing((v) => !v); }}
+                aria-label={liveEditing ? "Preview" : "Edit"}
+                className="glass-strong fixed bottom-16 right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-[13px] font-medium shadow-pop"
+              >
+                {liveEditing ? <><EyeIcon /> Preview</> : <><PencilIcon /> Edit</>}
+              </button>
+            </div>
+          )}
+
           {(mode === "write" || mode === "split") && (
             <div className="relative">
               {showToolbar && !focus && (
