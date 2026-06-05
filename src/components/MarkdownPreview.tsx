@@ -7,7 +7,7 @@ import rehypeKatex from "rehype-katex";
 import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeRaw from "rehype-raw";
-import rehypeHighlight from "rehype-highlight";
+
 import { CodeBlock } from "./CodeBlock";
 import { ZettelImage } from "./ZettelImage";
 import { isZettelImageUrl } from "@/lib/image-store";
