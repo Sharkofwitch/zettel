@@ -46,7 +46,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
   // Re-highlight whenever code/lang changes.
   useEffect(() => {
     let cancelled = false;
-    if (!code) { setHighlighted(""); return; }
+    if (!highlight || !code) { setHighlighted(highlight ? "" : null); return; }
     (async () => {
       try {
         const hljs = await getHljs();
