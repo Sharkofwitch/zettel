@@ -772,6 +772,12 @@ ${EXPORT_HEAD}
           {/* Dropdowns */}
           {menu === "more" && (
             <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Create</div>
+              <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); dismissWelcome(); setMenu(null); }}>New page</MenuItem>
+              <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn mode</MenuItem>
+              <MenuItem onClick={() => { setPresentation(true); setMenu(null); }} hint="slides">Presentation mode</MenuItem>
+
+              <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
               <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
               <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="or paste / drop">Insert image…</MenuItem>
@@ -793,32 +799,6 @@ ${EXPORT_HEAD}
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
 
               <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
-              <MenuItem
-                onClick={async () => {
-                  let room = collab.state.room;
-                  if (!collab.state.enabled) room = await collab.start();
-                  if (room) {
-                    const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
-                    try { await navigator.clipboard.writeText(url); flash("Collab link copied"); } catch { flash(url); }
-                  }
-                  setMenu(null);
-                }}
-              >
-                {collab.state.enabled ? "Copy collab link" : "Start collaboration…"}
-              </MenuItem>
-              {collab.state.enabled && (
-                <>
-                  <MenuItem onClick={() => { collab.stop(); setTimeout(() => collab.start(collab.state.room ?? undefined), 100); setMenu(null); flash("Reconnecting…"); }}>
-                    Reconnect
-                  </MenuItem>
-                  <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
-                    End collaboration
-                  </MenuItem>
-                </>
-              )}
-
-              <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Templates</div>
               {TEMPLATES.map((t) => (
                 <MenuItem key={t.id} hint={t.hint} onClick={() => { snapshot("before template"); setText(t.body); setFilename(`${t.id}.md`); setMenu(null); flash(`Loaded ${t.name}`); }}>
@@ -827,14 +807,7 @@ ${EXPORT_HEAD}
               ))}
 
               <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Learn</div>
-              <MenuItem hint="5 min" onClick={() => { snapshot("before guide"); setText(GUIDE_BEGINNER); setFilename("getting-started.md"); setMenu(null); flash("Loaded · Beginner guide"); }}>Beginner guide</MenuItem>
-              <MenuItem hint="math · code · collab" onClick={() => { snapshot("before guide"); setText(GUIDE_ADVANCED); setFilename("advanced.md"); setMenu(null); flash("Loaded · Advanced guide"); }}>Advanced guide</MenuItem>
-              <MenuItem hint="reference" onClick={() => { snapshot("before guide"); setText(GUIDE_CHEATSHEET); setFilename("cheatsheet.md"); setMenu(null); flash("Loaded · Cheatsheet"); }}>Markdown cheatsheet</MenuItem>
-
-              <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
-              <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setText(SAMPLE); setMenu(null); }}>Insert sample</MenuItem>
             </Popover>
           )}
