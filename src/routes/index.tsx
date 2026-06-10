@@ -552,6 +552,32 @@ ${EXPORT_HEAD}
     }
   };
 
+  const dismissWelcome = () => {
+    setWelcome(false);
+    try { localStorage.setItem(LS.welcomed, "1"); } catch {}
+  };
+
+  const startCollaboration = async () => {
+    let room = collab.state.room;
+    if (!collab.state.enabled) room = await collab.start();
+    if (room) {
+      const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
+      try { await navigator.clipboard.writeText(url); flash("Collaboration room copied"); } catch { flash(url); }
+    }
+    setMenu(null);
+  };
+
+  const openGuide = (kind: "beginner" | "advanced" | "cheatsheet") => {
+    const guide = kind === "beginner" ? GUIDE_BEGINNER : kind === "advanced" ? GUIDE_ADVANCED : GUIDE_CHEATSHEET;
+    snapshot("before guide");
+    setText(guide);
+    setFilename(kind === "beginner" ? "getting-started.md" : kind === "advanced" ? "advanced.md" : "cheatsheet.md");
+    setLearn(false);
+    setMenu(null);
+    dismissWelcome();
+    flash("Guide opened");
+  };
+
   // Keyboard
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
