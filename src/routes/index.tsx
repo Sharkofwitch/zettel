@@ -196,7 +196,9 @@ function Index() {
       const fts = localStorage.getItem(LS.features);
       const un = localStorage.getItem(LS.user);
       const lv = localStorage.getItem(LS.live);
+      const seenWelcome = localStorage.getItem(LS.welcomed);
       const liveCfg = lv ? { ...DEFAULT_LIVE, ...JSON.parse(lv) } : DEFAULT_LIVE;
+      if (!seenWelcome && !saved && !h.startsWith("#room=") && !h.startsWith("#s=")) setWelcome(true);
       if (lv) setLiveConfig(liveCfg);
       if (m) setMode(m);
       else if (liveCfg.mobileDefault && typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
