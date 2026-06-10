@@ -1135,6 +1135,46 @@ ${EXPORT_HEAD}
 
 /* ---------- small UI helpers ---------- */
 
+function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose: () => void; onNew: () => void; onLearn: () => void; onOpen: () => void; onPresent: () => void }) {
+  return (
+    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background/96 px-4 py-6 backdrop-blur-md">
+      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-5xl flex-col justify-center">
+        <div className="mb-8 flex items-center justify-between">
+          <div className="text-lg font-semibold tracking-tight">zettel</div>
+          <button onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted">Continue</button>
+        </div>
+        <div className="grid gap-6 md:grid-cols-[1.1fr_0.9fr] md:items-end">
+          <div>
+            <p className="mb-3 text-xs font-medium uppercase tracking-[0.16em] text-primary">Markdown workspace</p>
+            <h1 className="max-w-3xl text-4xl font-semibold leading-[1.03] tracking-tight sm:text-6xl">A clean page that becomes notes, docs, diagrams and presentations.</h1>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground">Write naturally, preview instantly, collaborate through a live Cloud room, and turn your document into slides whenever the story needs a stage.</p>
+            <div className="mt-7 flex flex-wrap gap-2">
+              <button onClick={onNew} className="rounded-md bg-foreground px-4 py-2.5 text-sm font-medium text-background hover:opacity-90">Start writing</button>
+              <button onClick={onLearn} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Learn markdown</button>
+              <button onClick={onPresent} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Try presentation</button>
+              <button onClick={onOpen} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Open file</button>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface p-4 shadow-soft">
+            <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground"><span>live preview</span><span>zettel.md</span></div>
+            <div className="space-y-3 rounded-xl bg-muted/45 p-4">
+              <div className="h-4 w-3/4 rounded bg-foreground/80" />
+              <div className="h-2.5 w-full rounded bg-foreground/18" />
+              <div className="h-2.5 w-5/6 rounded bg-foreground/18" />
+              <div className="grid grid-cols-3 gap-2 pt-2">
+                <div className="h-16 rounded-lg bg-primary/20" />
+                <div className="h-16 rounded-lg bg-emerald-500/20" />
+                <div className="h-16 rounded-lg bg-amber-500/20" />
+              </div>
+              <div className="rounded-lg bg-[oklch(0.17_0.018_265)] p-3 font-mono text-[11px] text-[oklch(0.9_0.004_250)]">```mermaid<br />Idea --&gt; Slide<br />```</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function IconBtn({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
   return (
     <button
