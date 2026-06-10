@@ -109,6 +109,12 @@ export function useCollab(text: string, setText: (v: string) => void) {
         }
         refreshRemotes();
       })
+      .on("broadcast", { event: "doc:request" }, ({ payload }: any) => {
+        if (!payload || payload.clientId === clientIdRef.current) return;
+        lastSeenRef.current[payload.clientId] = Date.now();
+        publishText(textRef.current);
+        refreshRemotes();
+      })
       .on("broadcast", { event: "presence" }, ({ payload }: any) => {
         if (!payload || payload.clientId === clientIdRef.current) return;
         lastSeenRef.current[payload.clientId] = Date.now();
@@ -137,7 +143,10 @@ export function useCollab(text: string, setText: (v: string) => void) {
         if (status === "SUBSCRIBED") {
           setState((s) => ({ ...s, status: "connected", transport: { broadcast: false, webrtc: false, websocket: true } }));
           announcePresence();
-          window.setTimeout(() => publishText(textRef.current), 250);
+          channel.send({ type: "broadcast", event: "doc:request", payload: { clientId: clientIdRef.current } });
+          window.setTimeout(() => {
+            if (!requestedRoom || revisionRef.current === 0) publishText(textRef.current);
+          }, requestedRoom ? 1400 : 250);
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           setState((s) => ({ ...s, status: "error" }));
         }
