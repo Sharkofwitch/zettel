@@ -738,7 +738,7 @@ ${EXPORT_HEAD}
 
             <IconBtn label="Share" onClick={() => setMenu(menu === "share" ? null : "share")}><ShareIcon /></IconBtn>
             <IconBtn label="Document menu" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
-            <IconBtn label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}><GearIcon /></IconBtn>
+            <IconBtn className="hidden sm:flex" label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}><GearIcon /></IconBtn>
 
             <input
               ref={fileInputRef}
@@ -750,7 +750,7 @@ ${EXPORT_HEAD}
           </div>
 
           {/* Mobile mode tabs */}
-          <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-between px-1 sm:hidden">
+          <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-center px-1 sm:hidden">
             <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
               {(["write", "live", "read"] as Mode[]).map((m) => (
                 <button
@@ -764,9 +764,6 @@ ${EXPORT_HEAD}
                 </button>
               ))}
             </div>
-            <button onClick={() => setPresentation(true)} className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-medium text-background">
-              <PresentIcon /> Present
-            </button>
           </div>
 
           {/* Dropdowns */}
@@ -776,6 +773,7 @@ ${EXPORT_HEAD}
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); dismissWelcome(); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn mode</MenuItem>
               <MenuItem onClick={() => { setPresentation(true); setMenu(null); }} hint="slides">Presentation mode</MenuItem>
+              <MenuItem onClick={() => setMenu("settings")}>Settings</MenuItem>
 
               <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
