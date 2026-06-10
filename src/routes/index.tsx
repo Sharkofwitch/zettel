@@ -1173,13 +1173,13 @@ function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose
   );
 }
 
-function IconBtn({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
+function IconBtn({ children, onClick, label, className = "" }: { children: React.ReactNode; onClick: () => void; label: string; className?: string }) {
   return (
     <button
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+      className={`h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground ${className || "flex"}`}
     >
       {children}
     </button>
