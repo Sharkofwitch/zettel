@@ -677,9 +677,12 @@ ${EXPORT_HEAD}
       {!focus && (
         <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
           <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-2 rounded-2xl px-2.5 sm:px-3">
-            {/* (brand removed) */}
-
-            {/* Filename */}
+            <button
+              onClick={() => { setWelcome(true); setMenu(null); }}
+              className="hidden rounded-lg px-2 py-1 text-sm font-semibold tracking-tight hover:bg-muted sm:block"
+            >
+              zettel
+            </button>
             <input
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
@@ -694,24 +697,18 @@ ${EXPORT_HEAD}
               {hydrated && saved ? `Saved ${timeAgo(saved)}` : "Autosave"}
             </span>
 
-            {/* Collab chip */}
             {collab.state.enabled && (
               <span
                 className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
-                title={`Room: ${collab.state.room} · ${collab.state.status} · ${[
-                  collab.state.transport.broadcast && "tabs",
-                  collab.state.transport.websocket && "hub",
-                  collab.state.transport.webrtc && "p2p",
-                ].filter(Boolean).join(" + ") || "looking for peers"}`}
+                title={`Cloud room: ${collab.state.room} · ${collab.state.status}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
                 Live · {collab.state.peers}
               </span>
             )}
 
-            {/* Mode segmented */}
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
-              {(["write", "split", "read", "live"] as Mode[]).map((m) => (
+              {(["write", "live", "read"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -724,19 +721,24 @@ ${EXPORT_HEAD}
               ))}
             </div>
 
-            {/* Share */}
             <button
-              onClick={shareLink}
-              title="Copy share link  ⌘K"
+              onClick={() => setPresentation(true)}
+              title="Present as slides"
               className="hidden h-7 items-center gap-1 rounded-full bg-foreground px-2.5 text-[11px] font-medium text-background transition hover:opacity-90 sm:inline-flex"
             >
-              <ShareIcon /> Share
+              <PresentIcon /> Present
+            </button>
+            <button
+              onClick={() => setLearn(true)}
+              title="Learn markdown"
+              className="hidden h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-[11px] font-medium text-foreground transition hover:bg-accent sm:inline-flex"
+            >
+              Learn
             </button>
 
-            {/* Icon buttons */}
-            <IconBtn label="Versions" onClick={() => setMenu(menu === "versions" ? null : "versions")}><ClockIcon /></IconBtn>
+            <IconBtn label="Share" onClick={() => setMenu(menu === "share" ? null : "share")}><ShareIcon /></IconBtn>
+            <IconBtn label="Document menu" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
             <IconBtn label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}><GearIcon /></IconBtn>
-            <IconBtn label="More" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
 
             <input
               ref={fileInputRef}
