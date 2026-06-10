@@ -8,6 +8,8 @@ import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
 import { pdfToMarkdown } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
+import { PresentationMode } from "@/components/PresentationMode";
+import { LearnMode } from "@/components/LearnMode";
 
 
 
@@ -111,6 +113,7 @@ const LS = {
   features: "zet.tel:features",
   user: "zet.tel:user",
   live: "zet.tel:live",
+  welcomed: "zet.tel:welcomed",
 };
 
 type LiveConfig = {
