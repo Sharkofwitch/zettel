@@ -98,10 +98,7 @@
   * { border-color: var(--color-border); }
   html, body, #root { height: 100%; }
   body {
-    background:
-      radial-gradient(1200px 600px at 10% -10%, color-mix(in oklab, var(--primary) 14%, transparent), transparent 60%),
-      radial-gradient(900px 500px at 110% 10%, color-mix(in oklab, var(--accent) 35%, transparent), transparent 60%),
-      var(--color-background);
+    background: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -185,3 +182,67 @@
 .prose-zet th, .prose-zet td { border: 1px solid var(--color-border); padding: 0.5em 0.75em; text-align: left; }
 .prose-zet th { background: var(--color-muted); font-family: var(--font-sans); font-weight: 600; }
 .prose-zet img { border-radius: 10px; max-width: 100%; }
+
+.present-frame {
+  position: relative;
+  width: min(100%, 1120px);
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+.present-slide {
+  height: 100%;
+  padding: clamp(26px, 5vw, 72px);
+}
+.present-slide .prose-zet {
+  font-size: clamp(16px, 1.7vw, 28px);
+  line-height: 1.45;
+}
+.present-slide .prose-zet h1 {
+  font-size: clamp(34px, 5.3vw, 78px);
+  line-height: 1.02;
+  margin-top: 0;
+}
+.present-slide .prose-zet h2 {
+  font-size: clamp(26px, 3.2vw, 48px);
+  line-height: 1.08;
+}
+.present-slide .prose-zet pre {
+  font-size: clamp(11px, 1.1vw, 18px);
+}
+.present-count {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  padding: 5px 9px;
+  font-size: 11px;
+  font-family: var(--font-sans);
+}
+.learn-preview .prose-zet {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.learn-preview .prose-zet h1,
+.learn-preview .prose-zet h2,
+.learn-preview .prose-zet h3 {
+  margin-top: 0.4em;
+}
+
+@media print {
+  body { background: white; }
+  header, aside, button, .present-count { display: none !important; }
+  .present-frame {
+    width: 100vw;
+    height: 100vh;
+    aspect-ratio: auto;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

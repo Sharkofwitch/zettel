@@ -8,6 +8,8 @@ import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
 import { pdfToMarkdown } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
+import { PresentationMode } from "@/components/PresentationMode";
+import { LearnMode } from "@/components/LearnMode";
 
 
 
@@ -111,6 +113,7 @@ const LS = {
   features: "zet.tel:features",
   user: "zet.tel:user",
   live: "zet.tel:live",
+  welcomed: "zet.tel:welcomed",
 };
 
 type LiveConfig = {
@@ -143,9 +146,12 @@ function Index() {
   const [features, setFeatures] = useState<MdFeatures>(DEFAULT_FEATURES);
   const [userName, setUserName] = useState<string>("");
   const [editingImage, setEditingImage] = useState<File | null>(null);
-  const [showToolbar, setShowToolbar] = useState(true);
+  const [showToolbar, setShowToolbar] = useState(false);
   const [liveEditing, setLiveEditing] = useState(false);
   const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
+  const [presentation, setPresentation] = useState(false);
+  const [learn, setLearn] = useState(false);
+  const [welcome, setWelcome] = useState(false);
 
 
 
@@ -190,7 +196,9 @@ function Index() {
       const fts = localStorage.getItem(LS.features);
       const un = localStorage.getItem(LS.user);
       const lv = localStorage.getItem(LS.live);
+      const seenWelcome = localStorage.getItem(LS.welcomed);
       const liveCfg = lv ? { ...DEFAULT_LIVE, ...JSON.parse(lv) } : DEFAULT_LIVE;
+      if (!seenWelcome && !saved && !h.startsWith("#room=") && !h.startsWith("#s=")) setWelcome(true);
       if (lv) setLiveConfig(liveCfg);
       if (m) setMode(m);
       else if (liveCfg.mobileDefault && typeof window !== "undefined" && window.innerWidth < 768) setMode("live");
@@ -544,6 +552,32 @@ ${EXPORT_HEAD}
     }
   };
 
+  const dismissWelcome = () => {
+    setWelcome(false);
+    try { localStorage.setItem(LS.welcomed, "1"); } catch {}
+  };
+
+  const startCollaboration = async () => {
+    let room = collab.state.room;
+    if (!collab.state.enabled) room = await collab.start();
+    if (room) {
+      const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
+      try { await navigator.clipboard.writeText(url); flash("Collaboration room copied"); } catch { flash(url); }
+    }
+    setMenu(null);
+  };
+
+  const openGuide = (kind: "beginner" | "advanced" | "cheatsheet") => {
+    const guide = kind === "beginner" ? GUIDE_BEGINNER : kind === "advanced" ? GUIDE_ADVANCED : GUIDE_CHEATSHEET;
+    snapshot("before guide");
+    setText(guide);
+    setFilename(kind === "beginner" ? "getting-started.md" : kind === "advanced" ? "advanced.md" : "cheatsheet.md");
+    setLearn(false);
+    setMenu(null);
+    dismissWelcome();
+    flash("Guide opened");
+  };
+
   // Keyboard
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -643,9 +677,12 @@ ${EXPORT_HEAD}
       {!focus && (
         <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
           <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-2 rounded-2xl px-2.5 sm:px-3">
-            {/* (brand removed) */}
-
-            {/* Filename */}
+            <button
+              onClick={() => { setWelcome(true); setMenu(null); }}
+              className="hidden rounded-lg px-2 py-1 text-sm font-semibold tracking-tight hover:bg-muted sm:block"
+            >
+              zettel
+            </button>
             <input
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
@@ -660,24 +697,18 @@ ${EXPORT_HEAD}
               {hydrated && saved ? `Saved ${timeAgo(saved)}` : "Autosave"}
             </span>
 
-            {/* Collab chip */}
             {collab.state.enabled && (
               <span
                 className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
-                title={`Room: ${collab.state.room} · ${collab.state.status} · ${[
-                  collab.state.transport.broadcast && "tabs",
-                  collab.state.transport.websocket && "hub",
-                  collab.state.transport.webrtc && "p2p",
-                ].filter(Boolean).join(" + ") || "looking for peers"}`}
+                title={`Cloud room: ${collab.state.room} · ${collab.state.status}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
                 Live · {collab.state.peers}
               </span>
             )}
 
-            {/* Mode segmented */}
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
-              {(["write", "split", "read", "live"] as Mode[]).map((m) => (
+              {(["write", "live", "read"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -690,19 +721,24 @@ ${EXPORT_HEAD}
               ))}
             </div>
 
-            {/* Share */}
             <button
-              onClick={shareLink}
-              title="Copy share link  ⌘K"
+              onClick={() => setPresentation(true)}
+              title="Present as slides"
               className="hidden h-7 items-center gap-1 rounded-full bg-foreground px-2.5 text-[11px] font-medium text-background transition hover:opacity-90 sm:inline-flex"
             >
-              <ShareIcon /> Share
+              <PresentIcon /> Present
+            </button>
+            <button
+              onClick={() => setLearn(true)}
+              title="Learn markdown"
+              className="hidden h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-[11px] font-medium text-foreground transition hover:bg-accent sm:inline-flex"
+            >
+              Learn
             </button>
 
-            {/* Icon buttons */}
-            <IconBtn label="Versions" onClick={() => setMenu(menu === "versions" ? null : "versions")}><ClockIcon /></IconBtn>
-            <IconBtn label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}><GearIcon /></IconBtn>
-            <IconBtn label="More" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
+            <IconBtn label="Share" onClick={() => setMenu(menu === "share" ? null : "share")}><ShareIcon /></IconBtn>
+            <IconBtn label="Document menu" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
+            <IconBtn className="hidden sm:flex" label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}><GearIcon /></IconBtn>
 
             <input
               ref={fileInputRef}
@@ -714,9 +750,9 @@ ${EXPORT_HEAD}
           </div>
 
           {/* Mobile mode tabs */}
-          <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-between px-1 sm:hidden">
+          <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-center px-1 sm:hidden">
             <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
-              {(["write", "split", "live", "read"] as Mode[]).map((m) => (
+              {(["write", "live", "read"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -728,14 +764,18 @@ ${EXPORT_HEAD}
                 </button>
               ))}
             </div>
-            <button onClick={shareLink} className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-medium text-background">
-              <ShareIcon /> Share
-            </button>
           </div>
 
           {/* Dropdowns */}
           {menu === "more" && (
             <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Create</div>
+              <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); dismissWelcome(); setMenu(null); }}>New page</MenuItem>
+              <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn mode</MenuItem>
+              <MenuItem onClick={() => { setPresentation(true); setMenu(null); }} hint="slides">Presentation mode</MenuItem>
+              <MenuItem onClick={() => setMenu("settings")}>Settings</MenuItem>
+
+              <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
               <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
               <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="or paste / drop">Insert image…</MenuItem>
@@ -757,32 +797,6 @@ ${EXPORT_HEAD}
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
 
               <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
-              <MenuItem
-                onClick={async () => {
-                  let room = collab.state.room;
-                  if (!collab.state.enabled) room = await collab.start();
-                  if (room) {
-                    const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
-                    try { await navigator.clipboard.writeText(url); flash("Collab link copied"); } catch { flash(url); }
-                  }
-                  setMenu(null);
-                }}
-              >
-                {collab.state.enabled ? "Copy collab link" : "Start collaboration…"}
-              </MenuItem>
-              {collab.state.enabled && (
-                <>
-                  <MenuItem onClick={() => { collab.stop(); setTimeout(() => collab.start(collab.state.room ?? undefined), 100); setMenu(null); flash("Reconnecting…"); }}>
-                    Reconnect
-                  </MenuItem>
-                  <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>
-                    End collaboration
-                  </MenuItem>
-                </>
-              )}
-
-              <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Templates</div>
               {TEMPLATES.map((t) => (
                 <MenuItem key={t.id} hint={t.hint} onClick={() => { snapshot("before template"); setText(t.body); setFilename(`${t.id}.md`); setMenu(null); flash(`Loaded ${t.name}`); }}>
@@ -791,15 +805,24 @@ ${EXPORT_HEAD}
               ))}
 
               <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Learn</div>
-              <MenuItem hint="5 min" onClick={() => { snapshot("before guide"); setText(GUIDE_BEGINNER); setFilename("getting-started.md"); setMenu(null); flash("Loaded · Beginner guide"); }}>Beginner guide</MenuItem>
-              <MenuItem hint="math · code · collab" onClick={() => { snapshot("before guide"); setText(GUIDE_ADVANCED); setFilename("advanced.md"); setMenu(null); flash("Loaded · Advanced guide"); }}>Advanced guide</MenuItem>
-              <MenuItem hint="reference" onClick={() => { snapshot("before guide"); setText(GUIDE_CHEATSHEET); setFilename("cheatsheet.md"); setMenu(null); flash("Loaded · Cheatsheet"); }}>Markdown cheatsheet</MenuItem>
-
-              <Sep />
               <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
-              <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setText(SAMPLE); setMenu(null); }}>Insert sample</MenuItem>
+            </Popover>
+          )}
+
+          {menu === "share" && (
+            <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Share & collaborate</div>
+              <MenuItem onClick={startCollaboration} hint="multi-device">{collab.state.enabled ? "Copy room link" : "Start room"}</MenuItem>
+              <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="snapshot">Copy read-only link</MenuItem>
+              <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
+              {collab.state.enabled && (
+                <>
+                  <Sep />
+                  <MenuItem onClick={() => { const room = collab.state.room; collab.stop(); setTimeout(() => collab.start(room ?? undefined), 120); setMenu(null); flash("Reconnecting…"); }}>Reconnect room</MenuItem>
+                  <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>End room</MenuItem>
+                </>
+              )}
             </Popover>
           )}
 
@@ -993,7 +1016,7 @@ ${EXPORT_HEAD}
                 </div>
               )}
               {!showToolbar && !focus && (
-                <button onClick={() => setShowToolbar(true)} className="absolute -top-1 right-0 z-10 rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground">
+                <button onClick={() => setShowToolbar(true)} className="absolute -top-1 right-0 z-10 hidden rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground sm:block">
                   Show toolbar
                 </button>
               )}
@@ -1070,6 +1093,28 @@ ${EXPORT_HEAD}
       )}
 
       {/* Image editor modal */}
+      {welcome && (
+        <WelcomeScreen
+          onClose={dismissWelcome}
+          onNew={() => { setText("# Untitled\n\n"); setFilename("untitled.md"); dismissWelcome(); }}
+          onLearn={() => { setLearn(true); dismissWelcome(); }}
+          onOpen={() => { fileInputRef.current?.click(); dismissWelcome(); }}
+          onPresent={() => { setPresentation(true); dismissWelcome(); }}
+        />
+      )}
+
+      {presentation && (
+        <PresentationMode source={text} filename={filename} features={features} onClose={() => setPresentation(false)} />
+      )}
+
+      {learn && (
+        <LearnMode
+          onClose={() => setLearn(false)}
+          onOpenGuide={openGuide}
+          onInsert={(snippet) => { insertBlock(snippet); setLearn(false); flash("Inserted example"); }}
+        />
+      )}
+
       {editingImage && (
         <ImageEditor
           file={editingImage}
@@ -1088,13 +1133,53 @@ ${EXPORT_HEAD}
 
 /* ---------- small UI helpers ---------- */
 
-function IconBtn({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
+function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose: () => void; onNew: () => void; onLearn: () => void; onOpen: () => void; onPresent: () => void }) {
+  return (
+    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background/96 px-4 py-6 backdrop-blur-md">
+      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-5xl flex-col justify-center">
+        <div className="mb-8 flex items-center justify-between">
+          <div className="text-lg font-semibold tracking-tight">zettel</div>
+          <button onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted">Continue</button>
+        </div>
+        <div className="grid gap-6 md:grid-cols-[1.1fr_0.9fr] md:items-end">
+          <div>
+            <p className="mb-3 text-xs font-medium uppercase tracking-[0.16em] text-primary">Markdown workspace</p>
+            <h1 className="max-w-3xl text-4xl font-semibold leading-[1.03] tracking-tight sm:text-6xl">A clean page that becomes notes, docs, diagrams and presentations.</h1>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground">Write naturally, preview instantly, collaborate through a live Cloud room, and turn your document into slides whenever the story needs a stage.</p>
+            <div className="mt-7 flex flex-wrap gap-2">
+              <button onClick={onNew} className="rounded-md bg-foreground px-4 py-2.5 text-sm font-medium text-background hover:opacity-90">Start writing</button>
+              <button onClick={onLearn} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Learn markdown</button>
+              <button onClick={onPresent} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Try presentation</button>
+              <button onClick={onOpen} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Open file</button>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface p-4 shadow-soft">
+            <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground"><span>live preview</span><span>zettel.md</span></div>
+            <div className="space-y-3 rounded-xl bg-muted/45 p-4">
+              <div className="h-4 w-3/4 rounded bg-foreground/80" />
+              <div className="h-2.5 w-full rounded bg-foreground/18" />
+              <div className="h-2.5 w-5/6 rounded bg-foreground/18" />
+              <div className="grid grid-cols-3 gap-2 pt-2">
+                <div className="h-16 rounded-lg bg-primary/20" />
+                <div className="h-16 rounded-lg bg-emerald-500/20" />
+                <div className="h-16 rounded-lg bg-amber-500/20" />
+              </div>
+              <div className="rounded-lg bg-[oklch(0.17_0.018_265)] p-3 font-mono text-[11px] text-[oklch(0.9_0.004_250)]">```mermaid<br />Idea --&gt; Slide<br />```</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function IconBtn({ children, onClick, label, className = "" }: { children: React.ReactNode; onClick: () => void; label: string; className?: string }) {
   return (
     <button
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+      className={`h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground ${className || "flex"}`}
     >
       {children}
     </button>
@@ -1201,6 +1286,7 @@ function ShareIcon() { return <svg width="12" height="12" viewBox="0 0 24 24" fi
 function ClockIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>; }
 function GearIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>; }
 function DotsIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>; }
+function PresentIcon() { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4"/><path d="m8 20 4-4 4 4"/></svg>; }
 function EyeIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>; }
 function PencilIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>; }
 
