@@ -1016,7 +1016,7 @@ ${EXPORT_HEAD}
                 </div>
               )}
               {!showToolbar && !focus && (
-                <button onClick={() => setShowToolbar(true)} className="absolute -top-1 right-0 z-10 rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground">
+                <button onClick={() => setShowToolbar(true)} className="absolute -top-1 right-0 z-10 hidden rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground sm:block">
                   Show toolbar
                 </button>
               )}
