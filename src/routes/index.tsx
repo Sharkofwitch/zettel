@@ -752,7 +752,7 @@ ${EXPORT_HEAD}
           {/* Mobile mode tabs */}
           <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-between px-1 sm:hidden">
             <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
-              {(["write", "split", "live", "read"] as Mode[]).map((m) => (
+              {(["write", "live", "read"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -764,8 +764,8 @@ ${EXPORT_HEAD}
                 </button>
               ))}
             </div>
-            <button onClick={shareLink} className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-medium text-background">
-              <ShareIcon /> Share
+            <button onClick={() => setPresentation(true)} className="inline-flex h-7 items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-medium text-background">
+              <PresentIcon /> Present
             </button>
           </div>
 
