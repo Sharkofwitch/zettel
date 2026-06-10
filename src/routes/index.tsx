@@ -812,6 +812,22 @@ ${EXPORT_HEAD}
             </Popover>
           )}
 
+          {menu === "share" && (
+            <Popover onClose={() => setMenu(null)} alignRight wide>
+              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Share & collaborate</div>
+              <MenuItem onClick={startCollaboration} hint="multi-device">{collab.state.enabled ? "Copy room link" : "Start room"}</MenuItem>
+              <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="snapshot">Copy read-only link</MenuItem>
+              <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
+              {collab.state.enabled && (
+                <>
+                  <Sep />
+                  <MenuItem onClick={() => { const room = collab.state.room; collab.stop(); setTimeout(() => collab.start(room ?? undefined), 120); setMenu(null); flash("Reconnecting…"); }}>Reconnect room</MenuItem>
+                  <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>End room</MenuItem>
+                </>
+              )}
+            </Popover>
+          )}
+
 
           {menu === "settings" && (
             <Popover onClose={() => setMenu(null)} alignRight wide>
