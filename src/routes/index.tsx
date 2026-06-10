@@ -146,7 +146,7 @@ function Index() {
   const [features, setFeatures] = useState<MdFeatures>(DEFAULT_FEATURES);
   const [userName, setUserName] = useState<string>("");
   const [editingImage, setEditingImage] = useState<File | null>(null);
-  const [showToolbar, setShowToolbar] = useState(true);
+  const [showToolbar, setShowToolbar] = useState(false);
   const [liveEditing, setLiveEditing] = useState(false);
   const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
   const [presentation, setPresentation] = useState(false);
@@ -1095,6 +1095,28 @@ ${EXPORT_HEAD}
       )}
 
       {/* Image editor modal */}
+      {welcome && (
+        <WelcomeScreen
+          onClose={dismissWelcome}
+          onNew={() => { setText("# Untitled\n\n"); setFilename("untitled.md"); dismissWelcome(); }}
+          onLearn={() => { setLearn(true); dismissWelcome(); }}
+          onOpen={() => { fileInputRef.current?.click(); dismissWelcome(); }}
+          onPresent={() => { setPresentation(true); dismissWelcome(); }}
+        />
+      )}
+
+      {presentation && (
+        <PresentationMode source={text} filename={filename} features={features} onClose={() => setPresentation(false)} />
+      )}
+
+      {learn && (
+        <LearnMode
+          onClose={() => setLearn(false)}
+          onOpenGuide={openGuide}
+          onInsert={(snippet) => { insertBlock(snippet); setLearn(false); flash("Inserted example"); }}
+        />
+      )}
+
       {editingImage && (
         <ImageEditor
           file={editingImage}
