@@ -149,6 +149,9 @@ function Index() {
   const [showToolbar, setShowToolbar] = useState(true);
   const [liveEditing, setLiveEditing] = useState(false);
   const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
+  const [presentation, setPresentation] = useState(false);
+  const [learn, setLearn] = useState(false);
+  const [welcome, setWelcome] = useState(false);
 
 
 
