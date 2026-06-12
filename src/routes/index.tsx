@@ -5,11 +5,13 @@ import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
 import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
-import { pdfToMarkdown } from "@/lib/pdf-import";
+import { pdfToMarkdownRich } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
 import { PresentationMode } from "@/components/PresentationMode";
 import { LearnMode } from "@/components/LearnMode";
+import { SettingsPanel } from "@/components/SettingsPanel";
+import { ExportPanel } from "@/components/ExportPanel";
 
 
 
