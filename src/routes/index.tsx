@@ -433,25 +433,68 @@ function Index() {
   const EXPORT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css">`;
 
-  const downloadHtml = async () => {
-    const body = await inlineZettelImagesInHtml(renderHtml());
+  const downloadHtml = async (opts: { selfContained: boolean; theme: "light" | "dark" } = { selfContained: true, theme: "light" }) => {
+    let body = renderHtml();
+    if (opts.selfContained) body = await inlineZettelImagesInHtml(body);
+    const dark = opts.theme === "dark";
+    const colors = dark
+      ? "background:#0f1116;color:#e6e8ee"
+      : "background:#fff;color:#1a1a1a";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#f6f8fa;color:#24292f;padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:#eef0f3;padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e1e1e4;padding:6px 10px;text-align:left}</style>
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:${dark ? "#171a21" : "#f6f8fa"};color:${dark ? "#e6e8ee" : "#24292f"};padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#222630" : "#eef0f3"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid ${dark ? "#666" : "#888"};padding:.2em 1em;color:${dark ? "#9aa3b2" : "#555"};font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid ${dark ? "#2a2f3a" : "#e1e1e4"};padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    triggerDownload(html, "text/html;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.html`);
+    flash("HTML exported");
+  };
+
+  const downloadTxt = () => {
+    const stripped = text
+      .replace(/```[\s\S]*?```/g, "")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/[*_~]+/g, "")
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/^#+\s*/gm, "");
+    triggerDownload(stripped, "text/plain;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.txt`);
+    flash("Plain text exported");
+  };
+
+  const copyRich = async () => {
+    try {
+      const body = await inlineZettelImagesInHtml(renderHtml());
+      const html = `<div>${body}</div>`;
+      const blob = new Blob([html], { type: "text/html" });
+      const textBlob = new Blob([text], { type: "text/plain" });
+      // @ts-ignore
+      const item = new ClipboardItem({ "text/html": blob, "text/plain": textBlob });
+      // @ts-ignore
+      await navigator.clipboard.write([item]);
+      flash("Rich text copied — paste into email or docs");
+    } catch (e: any) {
+      flash(`Couldn't copy: ${e?.message ?? e}`);
+    }
+  };
+
+  function triggerDownload(content: string, type: string, name: string) {
+    const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = (filename.replace(/\.md$/, "") || "zettel") + ".html";
+    a.download = name;
     a.click();
     URL.revokeObjectURL(url);
-  };
+  }
 
-  const downloadPdf = async () => {
+  const downloadPdf = async (opts: { cover: boolean } = { cover: true }) => {
     const body = await inlineZettelImagesInHtml(renderHtml());
     const title = filename.replace(/\.md$/, "") || "Zettel";
     const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    const cover = opts.cover ? `<section class="cover">
+  <div class="top">zet.tel · zettel</div>
+  <div class="title">${escapeHtml(title)}</div>
+  <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
+</section>` : "";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 ${EXPORT_HEAD}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -488,28 +531,16 @@ ${EXPORT_HEAD}
   hr { border: none; border-top: 1px solid #e6e6e6; margin: 1.6em 0; }
   .katex-display { margin: 1em 0; }
   h1 a, h2 a, h3 a, h4 a { color: inherit; text-decoration: none; }
-  /* hide CodeBlock chrome (header bar with lang label + buttons) */
   .not-prose > div:first-child { display: none !important; }
   .not-prose { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; color: inherit !important; }
 </style>
 </head><body>
-<section class="cover">
-  <div class="top">zet.tel · zettel</div>
-  <div class="title">${escapeHtml(title)}</div>
-  <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
-</section>
+${cover}
 <article class="doc">${body}</article>
 </body></html>`;
 
-    // Hidden iframe — no popup blocker, no extra tab.
     const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    iframe.style.opacity = "0";
+    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
     document.body.appendChild(iframe);
 
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
@@ -518,11 +549,9 @@ ${EXPORT_HEAD}
     doc.write(html);
     doc.close();
 
-    // Wait for fonts + stylesheets to load before printing.
     const win = iframe.contentWindow!;
     const trigger = async () => {
       try { await (doc as any).fonts?.ready; } catch {}
-      // Give Mermaid/KaTeX a beat to settle.
       setTimeout(() => {
         try { win.focus(); win.print(); } catch {}
         setTimeout(() => { try { document.body.removeChild(iframe); } catch {} }, 1000);
