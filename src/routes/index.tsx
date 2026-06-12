@@ -1133,37 +1133,98 @@ ${cover}
 /* ---------- small UI helpers ---------- */
 
 function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose: () => void; onNew: () => void; onLearn: () => void; onOpen: () => void; onPresent: () => void }) {
+  const features = [
+    { title: "Markdown that breathes", desc: "GFM, KaTeX math, Mermaid diagrams and runnable Python." },
+    { title: "Single-pane Live mode", desc: "WYSIWYG-style writing — tap to edit, blur to preview." },
+    { title: "Presentation built in", desc: "Headings or — split a draft into A4/16:9 slides instantly." },
+    { title: "Polished exports", desc: "PDF with cover & page numbers, HTML, rich-text clipboard." },
+  ];
   return (
-    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background/96 px-4 py-6 backdrop-blur-md">
-      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-5xl flex-col justify-center">
-        <div className="mb-8 flex items-center justify-between">
-          <div className="text-lg font-semibold tracking-tight">zettel</div>
-          <button onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted">Continue</button>
+    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background/96 px-4 py-8 backdrop-blur-md">
+      {/* ambient gradient */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[60vh] overflow-hidden">
+        <div className="absolute left-1/2 top-[-20%] h-[60vh] w-[120vw] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/15 via-transparent to-emerald-400/10 blur-3xl" />
+      </div>
+
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-6xl flex-col">
+        <div className="mb-10 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-2 w-2 rounded-full bg-primary" />
+            <div className="text-lg font-semibold tracking-tight">zettel</div>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">v1</span>
+          </div>
+          <button onClick={onClose} className="rounded-md border border-border bg-background/40 px-3 py-1.5 text-xs hover:bg-muted">Skip intro</button>
         </div>
-        <div className="grid gap-6 md:grid-cols-[1.1fr_0.9fr] md:items-end">
+
+        <div className="grid flex-1 items-start gap-10 md:grid-cols-[1.15fr_0.85fr]">
           <div>
-            <p className="mb-3 text-xs font-medium uppercase tracking-[0.16em] text-primary">Markdown workspace</p>
-            <h1 className="max-w-3xl text-4xl font-semibold leading-[1.03] tracking-tight sm:text-6xl">A clean page that becomes notes, docs, diagrams and presentations.</h1>
-            <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground">Write naturally, preview instantly, collaborate through a live Cloud room, and turn your document into slides whenever the story needs a stage.</p>
-            <div className="mt-7 flex flex-wrap gap-2">
-              <button onClick={onNew} className="rounded-md bg-foreground px-4 py-2.5 text-sm font-medium text-background hover:opacity-90">Start writing</button>
-              <button onClick={onLearn} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Learn markdown</button>
-              <button onClick={onPresent} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Try presentation</button>
-              <button onClick={onOpen} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Open file</button>
+            <p className="mb-3 text-xs font-medium uppercase tracking-[0.18em] text-primary">A single page that becomes everything</p>
+            <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.02] tracking-tight sm:text-7xl">
+              Write a thought.<br /><span className="text-muted-foreground">Watch it become</span> a document.
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
+              Markdown, math, diagrams, runnable code, slides and live collaboration — all in one quiet page. No accounts. No sidebars. Just writing.
+            </p>
+
+            <div className="mt-8 flex flex-wrap gap-2">
+              <button onClick={onNew} className="rounded-lg bg-foreground px-5 py-3 text-sm font-medium text-background shadow-pop hover:opacity-90">Start writing</button>
+              <button onClick={onLearn} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Learn markdown</button>
+              <button onClick={onPresent} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Try presentation</button>
+              <button onClick={onOpen} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Open file</button>
+            </div>
+
+            <div className="mt-8 grid gap-2 sm:grid-cols-2">
+              {features.map((f) => (
+                <div key={f.title} className="rounded-xl border border-border bg-surface/70 p-3">
+                  <div className="text-[12.5px] font-medium">{f.title}</div>
+                  <div className="text-[11.5px] text-muted-foreground">{f.desc}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              <span>Quick keys</span>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘P</kbd>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘S</kbd>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘⇧P</kbd>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘K</kbd>
+              <span>· cycle · save · pdf · share</span>
             </div>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-soft">
-            <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground"><span>live preview</span><span>zettel.md</span></div>
-            <div className="space-y-3 rounded-xl bg-muted/45 p-4">
-              <div className="h-4 w-3/4 rounded bg-foreground/80" />
-              <div className="h-2.5 w-full rounded bg-foreground/18" />
-              <div className="h-2.5 w-5/6 rounded bg-foreground/18" />
-              <div className="grid grid-cols-3 gap-2 pt-2">
-                <div className="h-16 rounded-lg bg-primary/20" />
-                <div className="h-16 rounded-lg bg-emerald-500/20" />
-                <div className="h-16 rounded-lg bg-amber-500/20" />
+
+          {/* Mock preview card */}
+          <div className="relative rounded-3xl border border-border bg-surface/80 p-5 shadow-pop backdrop-blur">
+            <div className="absolute -inset-px -z-10 rounded-3xl bg-gradient-to-br from-primary/15 via-transparent to-emerald-400/10 blur-xl" />
+            <div className="mb-4 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <div className="flex gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
               </div>
-              <div className="rounded-lg bg-[oklch(0.17_0.018_265)] p-3 font-mono text-[11px] text-[oklch(0.9_0.004_250)]">```mermaid<br />Idea --&gt; Slide<br />```</div>
+              <span>zettel.md</span>
+            </div>
+            <div className="space-y-3 rounded-2xl bg-background/60 p-4">
+              <div className="h-5 w-3/4 rounded bg-foreground/85" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-full rounded bg-foreground/15" />
+                <div className="h-2 w-5/6 rounded bg-foreground/15" />
+                <div className="h-2 w-2/3 rounded bg-foreground/15" />
+              </div>
+              <div className="rounded-lg border border-border bg-muted/40 p-2 font-mono text-[10.5px] text-muted-foreground">
+                $$ E = mc^2 $$
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="h-14 rounded-lg bg-gradient-to-br from-primary/30 to-primary/5" />
+                <div className="h-14 rounded-lg bg-gradient-to-br from-emerald-400/30 to-emerald-400/5" />
+                <div className="h-14 rounded-lg bg-gradient-to-br from-amber-400/30 to-amber-400/5" />
+              </div>
+              <div className="rounded-lg bg-[oklch(0.16_0.012_260)] p-3 font-mono text-[10.5px] text-[oklch(0.9_0.004_250)]">
+                <span className="text-emerald-400">```mermaid</span><br />flowchart LR<br />&nbsp;&nbsp;Idea --&gt; Draft --&gt; Slide<br /><span className="text-emerald-400">```</span>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between text-[10.5px] text-muted-foreground">
+              <span>· live preview ·</span>
+              <span>Saved just now</span>
             </div>
           </div>
         </div>
