@@ -5,11 +5,13 @@ import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
 import { storeImage, inlineZettelImagesInHtml } from "@/lib/image-store";
-import { pdfToMarkdown } from "@/lib/pdf-import";
+import { pdfToMarkdownRich } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
 import { PresentationMode } from "@/components/PresentationMode";
 import { LearnMode } from "@/components/LearnMode";
+import { SettingsPanel } from "@/components/SettingsPanel";
+import { ExportPanel } from "@/components/ExportPanel";
 
 
 
@@ -139,7 +141,7 @@ function Index() {
   const [focus, setFocus] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
   const [dragOver, setDragOver] = useState(false);
-  const [menu, setMenu] = useState<null | "more" | "settings" | "versions" | "share">(null);
+  const [menu, setMenu] = useState<null | "more" | "versions" | "share">(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -152,6 +154,8 @@ function Index() {
   const [presentation, setPresentation] = useState(false);
   const [learn, setLearn] = useState(false);
   const [welcome, setWelcome] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
 
 
@@ -304,12 +308,12 @@ function Index() {
     // PDF → extract text into markdown.
     if (name.endsWith(".pdf") || file.type === "application/pdf") {
       flash("Importing PDF…");
-      pdfToMarkdown(file).then((md) => {
+      pdfToMarkdownRich(file).then((res) => {
         snapshot("before pdf import");
-        setText(md);
+        setText(res.markdown);
         setFilename(file.name.replace(/\.pdf$/i, ".md"));
-        flash("PDF imported");
-      }).catch((e) => flash(`PDF failed: ${e?.message ?? e}`));
+        flash(`PDF imported — ${res.pages} pages, ${res.images} image${res.images === 1 ? "" : "s"}`);
+      }).catch((e: any) => flash(`PDF failed: ${e?.message ?? e}`));
       return;
     }
     // JSON bundle (exported from zet.tel) restores text + versions + features.
@@ -429,25 +433,68 @@ function Index() {
   const EXPORT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css">`;
 
-  const downloadHtml = async () => {
-    const body = await inlineZettelImagesInHtml(renderHtml());
+  const downloadHtml = async (opts: { selfContained: boolean; theme: "light" | "dark" } = { selfContained: true, theme: "light" }) => {
+    let body = renderHtml();
+    if (opts.selfContained) body = await inlineZettelImagesInHtml(body);
+    const dark = opts.theme === "dark";
+    const colors = dark
+      ? "background:#0f1116;color:#e6e8ee"
+      : "background:#fff;color:#1a1a1a";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;font-family:Newsreader,Georgia,serif;line-height:1.7;color:#1a1a1a}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:#f6f8fa;color:#24292f;padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:#eef0f3;padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #888;padding:.2em 1em;color:#555;font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e1e1e4;padding:6px 10px;text-align:left}</style>
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:${dark ? "#171a21" : "#f6f8fa"};color:${dark ? "#e6e8ee" : "#24292f"};padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#222630" : "#eef0f3"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid ${dark ? "#666" : "#888"};padding:.2em 1em;color:${dark ? "#9aa3b2" : "#555"};font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid ${dark ? "#2a2f3a" : "#e1e1e4"};padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    triggerDownload(html, "text/html;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.html`);
+    flash("HTML exported");
+  };
+
+  const downloadTxt = () => {
+    const stripped = text
+      .replace(/```[\s\S]*?```/g, "")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/[*_~]+/g, "")
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/^#+\s*/gm, "");
+    triggerDownload(stripped, "text/plain;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.txt`);
+    flash("Plain text exported");
+  };
+
+  const copyRich = async () => {
+    try {
+      const body = await inlineZettelImagesInHtml(renderHtml());
+      const html = `<div>${body}</div>`;
+      const blob = new Blob([html], { type: "text/html" });
+      const textBlob = new Blob([text], { type: "text/plain" });
+      // @ts-ignore
+      const item = new ClipboardItem({ "text/html": blob, "text/plain": textBlob });
+      // @ts-ignore
+      await navigator.clipboard.write([item]);
+      flash("Rich text copied — paste into email or docs");
+    } catch (e: any) {
+      flash(`Couldn't copy: ${e?.message ?? e}`);
+    }
+  };
+
+  function triggerDownload(content: string, type: string, name: string) {
+    const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = (filename.replace(/\.md$/, "") || "zettel") + ".html";
+    a.download = name;
     a.click();
     URL.revokeObjectURL(url);
-  };
+  }
 
-  const downloadPdf = async () => {
+  const downloadPdf = async (opts: { cover: boolean } = { cover: true }) => {
     const body = await inlineZettelImagesInHtml(renderHtml());
     const title = filename.replace(/\.md$/, "") || "Zettel";
     const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    const cover = opts.cover ? `<section class="cover">
+  <div class="top">zet.tel · zettel</div>
+  <div class="title">${escapeHtml(title)}</div>
+  <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
+</section>` : "";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 ${EXPORT_HEAD}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -484,28 +531,16 @@ ${EXPORT_HEAD}
   hr { border: none; border-top: 1px solid #e6e6e6; margin: 1.6em 0; }
   .katex-display { margin: 1em 0; }
   h1 a, h2 a, h3 a, h4 a { color: inherit; text-decoration: none; }
-  /* hide CodeBlock chrome (header bar with lang label + buttons) */
   .not-prose > div:first-child { display: none !important; }
   .not-prose { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; color: inherit !important; }
 </style>
 </head><body>
-<section class="cover">
-  <div class="top">zet.tel · zettel</div>
-  <div class="title">${escapeHtml(title)}</div>
-  <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
-</section>
+${cover}
 <article class="doc">${body}</article>
 </body></html>`;
 
-    // Hidden iframe — no popup blocker, no extra tab.
     const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    iframe.style.opacity = "0";
+    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
     document.body.appendChild(iframe);
 
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
@@ -514,11 +549,9 @@ ${EXPORT_HEAD}
     doc.write(html);
     doc.close();
 
-    // Wait for fonts + stylesheets to load before printing.
     const win = iframe.contentWindow!;
     const trigger = async () => {
       try { await (doc as any).fonts?.ready; } catch {}
-      // Give Mermaid/KaTeX a beat to settle.
       setTimeout(() => {
         try { win.focus(); win.print(); } catch {}
         setTimeout(() => { try { document.body.removeChild(iframe); } catch {} }, 1000);
@@ -738,7 +771,7 @@ ${EXPORT_HEAD}
 
             <IconBtn label="Share" onClick={() => setMenu(menu === "share" ? null : "share")}><ShareIcon /></IconBtn>
             <IconBtn label="Document menu" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
-            <IconBtn className="hidden sm:flex" label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}><GearIcon /></IconBtn>
+            <IconBtn className="hidden sm:flex" label="Settings" onClick={() => setSettingsOpen(true)}><GearIcon /></IconBtn>
 
             <input
               ref={fileInputRef}
@@ -773,11 +806,11 @@ ${EXPORT_HEAD}
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); dismissWelcome(); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn mode</MenuItem>
               <MenuItem onClick={() => { setPresentation(true); setMenu(null); }} hint="slides">Presentation mode</MenuItem>
-              <MenuItem onClick={() => setMenu("settings")}>Settings</MenuItem>
+              <MenuItem onClick={() => { setSettingsOpen(true); setMenu(null); }}>Settings…</MenuItem>
 
               <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
-              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
+              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .pdf .html .json .img">Open file…</MenuItem>
               <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="or paste / drop">Insert image…</MenuItem>
               <MenuItem onClick={async () => {
                 try {
@@ -789,12 +822,9 @@ ${EXPORT_HEAD}
 
               <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Export</div>
-              <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
-              <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
-              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Export .pdf</MenuItem>
-              <MenuItem onClick={() => { downloadBundle(); setMenu(null); }} hint=".zet.json">Export bundle</MenuItem>
-              <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
-              <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+              <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }} hint="all formats">Export…</MenuItem>
+              <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Quick .md</MenuItem>
+              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Quick .pdf</MenuItem>
 
               <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Templates</div>
@@ -816,6 +846,7 @@ ${EXPORT_HEAD}
               <MenuItem onClick={startCollaboration} hint="multi-device">{collab.state.enabled ? "Copy room link" : "Start room"}</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="snapshot">Copy read-only link</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
+              <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }}>Open export panel…</MenuItem>
               {collab.state.enabled && (
                 <>
                   <Sep />
@@ -823,86 +854,6 @@ ${EXPORT_HEAD}
                   <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>End room</MenuItem>
                 </>
               )}
-            </Popover>
-          )}
-
-
-          {menu === "settings" && (
-            <Popover onClose={() => setMenu(null)} alignRight wide>
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Appearance</div>
-              <Row label="Theme">
-                <Segmented
-                  value={theme}
-                  onChange={(v) => setTheme(v as Theme)}
-                  options={[["light", "Light"], ["auto", "Auto"], ["dark", "Dark"]]}
-                />
-              </Row>
-              <Row label="Editor font">
-                <Segmented
-                  value={serifEditor ? "serif" : "mono"}
-                  onChange={(v) => setSerifEditor(v === "serif")}
-                  options={[["mono", "Mono"], ["serif", "Serif"]]}
-                />
-              </Row>
-              <Row label={`Size  ${fontSize}px`}>
-                <input
-                  type="range" min={12} max={22} value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                  className="w-full accent-foreground"
-                />
-              </Row>
-              <Sep />
-              <Row label="Focus mode">
-                <Toggle on={focus} onChange={setFocus} />
-              </Row>
-
-              <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Markdown · LaTeX</div>
-              <Row label="GFM (tables, task lists)"><Toggle on={features.gfm} onChange={(v) => setFeatures((f) => ({ ...f, gfm: v }))} /></Row>
-              <Row label="Math ($…$, $$…$$)"><Toggle on={features.math} onChange={(v) => setFeatures((f) => ({ ...f, math: v }))} /></Row>
-              <Row label="Line breaks"><Toggle on={features.breaks} onChange={(v) => setFeatures((f) => ({ ...f, breaks: v }))} /></Row>
-              <Row label="Emoji shortcodes"><Toggle on={features.emoji} onChange={(v) => setFeatures((f) => ({ ...f, emoji: v }))} /></Row>
-              <Row label="Heading IDs"><Toggle on={features.slugs} onChange={(v) => setFeatures((f) => ({ ...f, slugs: v }))} /></Row>
-              <Row label="Autolink headings"><Toggle on={features.autolink} onChange={(v) => setFeatures((f) => ({ ...f, autolink: v }))} /></Row>
-              <Row label="Runnable Python"><Toggle on={features.runnable} onChange={(v) => setFeatures((f) => ({ ...f, runnable: v }))} /></Row>
-              <Row label="Inline HTML"><Toggle on={features.html} onChange={(v) => setFeatures((f) => ({ ...f, html: v }))} /></Row>
-              <Row label="Syntax highlight"><Toggle on={features.highlight} onChange={(v) => setFeatures((f) => ({ ...f, highlight: v }))} /></Row>
-              <Row label="Mermaid diagrams"><Toggle on={features.mermaid} onChange={(v) => setFeatures((f) => ({ ...f, mermaid: v }))} /></Row>
-              <div className="px-2.5 pb-1 pt-1 text-right">
-                <button
-                  onMouseDown={(e) => { e.preventDefault(); setFeatures(DEFAULT_FEATURES); }}
-                  className="text-[10.5px] text-muted-foreground hover:text-foreground"
-                >Reset to defaults</button>
-              </div>
-
-              <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Live mode</div>
-              <Row label="Always editing"><Toggle on={liveConfig.alwaysEditing} onChange={(v) => { setLiveConfig((c) => ({ ...c, alwaysEditing: v })); setLiveEditing(v); }} /></Row>
-              <Row label="Auto-preview on blur"><Toggle on={liveConfig.autoPreview} onChange={(v) => setLiveConfig((c) => ({ ...c, autoPreview: v }))} /></Row>
-              <Row label="Default on mobile"><Toggle on={liveConfig.mobileDefault} onChange={(v) => setLiveConfig((c) => ({ ...c, mobileDefault: v }))} /></Row>
-              <Row label="Floating toggle button"><Toggle on={liveConfig.showButton} onChange={(v) => setLiveConfig((c) => ({ ...c, showButton: v }))} /></Row>
-
-              <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
-              <Row label="Display name">
-                <input
-                  value={userName || collab.state.me.name}
-                  onChange={(e) => setUserName(e.target.value)}
-                  placeholder={collab.state.me.name}
-                  className="w-full rounded-md bg-muted/60 px-2 py-1 text-[12px] outline-none focus:bg-muted"
-                />
-              </Row>
-              <div className="px-2.5 pb-1 text-[10.5px] text-muted-foreground">
-                Live cursors appear in the editor while a room is active.
-              </div>
-
-              <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Shortcuts</div>
-              <div className="px-2.5 pb-2 text-[11px] text-muted-foreground space-y-0.5">
-                <KBLine k="⌘P">Cycle write · split · read</KBLine>
-                <KBLine k="⌘S">Export .md</KBLine>
-                <KBLine k="⌘K">Copy share link</KBLine>
-                <KBLine k="⇧⌘S">Snapshot version</KBLine>
-                <KBLine k="⌘.">Toggle focus mode</KBLine>
-              </div>
             </Popover>
           )}
 
@@ -1126,6 +1077,54 @@ ${EXPORT_HEAD}
           }}
         />
       )}
+
+      {settingsOpen && (
+        <SettingsPanel
+          onClose={() => setSettingsOpen(false)}
+          theme={theme}
+          setTheme={setTheme}
+          fontSize={fontSize}
+          setFontSize={setFontSize}
+          serifEditor={serifEditor}
+          setSerifEditor={setSerifEditor}
+          focus={focus}
+          setFocus={setFocus}
+          features={features}
+          setFeatures={setFeatures}
+          liveConfig={liveConfig}
+          setLiveConfig={(c) => {
+            const next = typeof c === "function" ? (c as any)(liveConfig) : c;
+            setLiveConfig(next);
+            if (next.alwaysEditing) setLiveEditing(true);
+          }}
+          userName={userName}
+          setUserName={setUserName}
+          collabName={collab.state.me.name}
+          collabEnabled={collab.state.enabled}
+          collabRoom={collab.state.room ?? null}
+          collabStatus={collab.state.status}
+          collabPeers={collab.state.peers}
+        />
+      )}
+
+      {exportOpen && (
+        <ExportPanel
+          onClose={() => setExportOpen(false)}
+          filename={filename}
+          wordCount={stats.words}
+          minutes={stats.minutes}
+          charCount={stats.chars}
+          previewHtml={async () => inlineZettelImagesInHtml(renderHtml())}
+          downloadMd={downloadMd}
+          downloadHtml={downloadHtml}
+          downloadPdf={downloadPdf}
+          downloadBundle={downloadBundle}
+          downloadTxt={downloadTxt}
+          copyMarkdown={copyMarkdown}
+          copyRich={copyRich}
+          shareLink={shareLink}
+        />
+      )}
     </main>
   );
 }
@@ -1134,37 +1133,98 @@ ${EXPORT_HEAD}
 /* ---------- small UI helpers ---------- */
 
 function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose: () => void; onNew: () => void; onLearn: () => void; onOpen: () => void; onPresent: () => void }) {
+  const features = [
+    { title: "Markdown that breathes", desc: "GFM, KaTeX math, Mermaid diagrams and runnable Python." },
+    { title: "Single-pane Live mode", desc: "WYSIWYG-style writing — tap to edit, blur to preview." },
+    { title: "Presentation built in", desc: "Headings or — split a draft into A4/16:9 slides instantly." },
+    { title: "Polished exports", desc: "PDF with cover & page numbers, HTML, rich-text clipboard." },
+  ];
   return (
-    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background/96 px-4 py-6 backdrop-blur-md">
-      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-5xl flex-col justify-center">
-        <div className="mb-8 flex items-center justify-between">
-          <div className="text-lg font-semibold tracking-tight">zettel</div>
-          <button onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted">Continue</button>
+    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background/96 px-4 py-8 backdrop-blur-md">
+      {/* ambient gradient */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[60vh] overflow-hidden">
+        <div className="absolute left-1/2 top-[-20%] h-[60vh] w-[120vw] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/15 via-transparent to-emerald-400/10 blur-3xl" />
+      </div>
+
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-6xl flex-col">
+        <div className="mb-10 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-2 w-2 rounded-full bg-primary" />
+            <div className="text-lg font-semibold tracking-tight">zettel</div>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">v1</span>
+          </div>
+          <button onClick={onClose} className="rounded-md border border-border bg-background/40 px-3 py-1.5 text-xs hover:bg-muted">Skip intro</button>
         </div>
-        <div className="grid gap-6 md:grid-cols-[1.1fr_0.9fr] md:items-end">
+
+        <div className="grid flex-1 items-start gap-10 md:grid-cols-[1.15fr_0.85fr]">
           <div>
-            <p className="mb-3 text-xs font-medium uppercase tracking-[0.16em] text-primary">Markdown workspace</p>
-            <h1 className="max-w-3xl text-4xl font-semibold leading-[1.03] tracking-tight sm:text-6xl">A clean page that becomes notes, docs, diagrams and presentations.</h1>
-            <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground">Write naturally, preview instantly, collaborate through a live Cloud room, and turn your document into slides whenever the story needs a stage.</p>
-            <div className="mt-7 flex flex-wrap gap-2">
-              <button onClick={onNew} className="rounded-md bg-foreground px-4 py-2.5 text-sm font-medium text-background hover:opacity-90">Start writing</button>
-              <button onClick={onLearn} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Learn markdown</button>
-              <button onClick={onPresent} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Try presentation</button>
-              <button onClick={onOpen} className="rounded-md border border-border px-4 py-2.5 text-sm hover:bg-muted">Open file</button>
+            <p className="mb-3 text-xs font-medium uppercase tracking-[0.18em] text-primary">A single page that becomes everything</p>
+            <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.02] tracking-tight sm:text-7xl">
+              Write a thought.<br /><span className="text-muted-foreground">Watch it become</span> a document.
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
+              Markdown, math, diagrams, runnable code, slides and live collaboration — all in one quiet page. No accounts. No sidebars. Just writing.
+            </p>
+
+            <div className="mt-8 flex flex-wrap gap-2">
+              <button onClick={onNew} className="rounded-lg bg-foreground px-5 py-3 text-sm font-medium text-background shadow-pop hover:opacity-90">Start writing</button>
+              <button onClick={onLearn} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Learn markdown</button>
+              <button onClick={onPresent} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Try presentation</button>
+              <button onClick={onOpen} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Open file</button>
+            </div>
+
+            <div className="mt-8 grid gap-2 sm:grid-cols-2">
+              {features.map((f) => (
+                <div key={f.title} className="rounded-xl border border-border bg-surface/70 p-3">
+                  <div className="text-[12.5px] font-medium">{f.title}</div>
+                  <div className="text-[11.5px] text-muted-foreground">{f.desc}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              <span>Quick keys</span>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘P</kbd>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘S</kbd>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘⇧P</kbd>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘K</kbd>
+              <span>· cycle · save · pdf · share</span>
             </div>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-soft">
-            <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground"><span>live preview</span><span>zettel.md</span></div>
-            <div className="space-y-3 rounded-xl bg-muted/45 p-4">
-              <div className="h-4 w-3/4 rounded bg-foreground/80" />
-              <div className="h-2.5 w-full rounded bg-foreground/18" />
-              <div className="h-2.5 w-5/6 rounded bg-foreground/18" />
-              <div className="grid grid-cols-3 gap-2 pt-2">
-                <div className="h-16 rounded-lg bg-primary/20" />
-                <div className="h-16 rounded-lg bg-emerald-500/20" />
-                <div className="h-16 rounded-lg bg-amber-500/20" />
+
+          {/* Mock preview card */}
+          <div className="relative rounded-3xl border border-border bg-surface/80 p-5 shadow-pop backdrop-blur">
+            <div className="absolute -inset-px -z-10 rounded-3xl bg-gradient-to-br from-primary/15 via-transparent to-emerald-400/10 blur-xl" />
+            <div className="mb-4 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <div className="flex gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
               </div>
-              <div className="rounded-lg bg-[oklch(0.17_0.018_265)] p-3 font-mono text-[11px] text-[oklch(0.9_0.004_250)]">```mermaid<br />Idea --&gt; Slide<br />```</div>
+              <span>zettel.md</span>
+            </div>
+            <div className="space-y-3 rounded-2xl bg-background/60 p-4">
+              <div className="h-5 w-3/4 rounded bg-foreground/85" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-full rounded bg-foreground/15" />
+                <div className="h-2 w-5/6 rounded bg-foreground/15" />
+                <div className="h-2 w-2/3 rounded bg-foreground/15" />
+              </div>
+              <div className="rounded-lg border border-border bg-muted/40 p-2 font-mono text-[10.5px] text-muted-foreground">
+                $$ E = mc^2 $$
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="h-14 rounded-lg bg-gradient-to-br from-primary/30 to-primary/5" />
+                <div className="h-14 rounded-lg bg-gradient-to-br from-emerald-400/30 to-emerald-400/5" />
+                <div className="h-14 rounded-lg bg-gradient-to-br from-amber-400/30 to-amber-400/5" />
+              </div>
+              <div className="rounded-lg bg-[oklch(0.16_0.012_260)] p-3 font-mono text-[10.5px] text-[oklch(0.9_0.004_250)]">
+                <span className="text-emerald-400">```mermaid</span><br />flowchart LR<br />&nbsp;&nbsp;Idea --&gt; Draft --&gt; Slide<br /><span className="text-emerald-400">```</span>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between text-[10.5px] text-muted-foreground">
+              <span>· live preview ·</span>
+              <span>Saved just now</span>
             </div>
           </div>
         </div>

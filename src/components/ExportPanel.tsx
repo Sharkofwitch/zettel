@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+type Format = "md" | "html" | "pdf" | "bundle" | "txt" | "copy-md" | "copy-rich" | "link";
+
+type Props = {
+  onClose: () => void;
+  filename: string;
+  wordCount: number;
+  minutes: number;
+  charCount: number;
+  previewHtml: () => Promise<string>; // already inlined images
+  downloadMd: () => void;
+  downloadHtml: (opts: { selfContained: boolean; theme: "light" | "dark" }) => Promise<void> | void;
+  downloadPdf: (opts: { cover: boolean }) => Promise<void> | void;
+  downloadBundle: () => void;
+  downloadTxt: () => void;
+  copyMarkdown: () => Promise<void> | void;
+  copyRich: () => Promise<void> | void;
+  shareLink: () => Promise<string | void>;
+};
+
+const FORMATS: { id: Format; title: string; desc: string; tag: string }[] = [
+  { id: "pdf", title: "PDF", desc: "Typeset A4 with cover page, page numbers and serif body.", tag: "Print-ready" },
+  { id: "html", title: "HTML", desc: "Self-contained web page with KaTeX & code styles inlined.", tag: "Web" },
+  { id: "md", title: "Markdown", desc: "Plain .md — perfect for git and other tools.", tag: "Portable" },
+  { id: "bundle", title: "Zettel bundle", desc: ".zet.json — text, features and versions in one file.", tag: "Workspace" },
+  { id: "txt", title: "Plain text", desc: "Just the words, no syntax.", tag: "Minimal" },
+  { id: "copy-md", title: "Copy markdown", desc: "Send the raw text to your clipboard.", tag: "Clipboard" },
+  { id: "copy-rich", title: "Copy as rich text", desc: "Paste into email, Notion, Google Docs with formatting.", tag: "Clipboard" },
+  { id: "link", title: "Share link", desc: "URL that re-opens this document anywhere.", tag: "Link" },
+];
+
+export function ExportPanel(p: Props) {
+  const [pdfCover, setPdfCover] = useState(true);
+  const [htmlSelfContained, setHtmlSelfContained] = useState(true);
+  const [htmlTheme, setHtmlTheme] = useState<"light" | "dark">("light");
+  const [busy, setBusy] = useState<Format | null>(null);
+  const [preview, setPreview] = useState<string>("");
+
+  useEffect(() => { p.previewHtml().then(setPreview).catch(() => setPreview("")); }, [p]);
+
+  const stats = useMemo(() => ({
+    words: p.wordCount.toLocaleString(),
+    minutes: `${p.minutes} min`,
+    chars: `${(p.charCount / 1000).toFixed(1)}k`,
+  }), [p.wordCount, p.minutes, p.charCount]);
+
+  const run = async (id: Format) => {
+    setBusy(id);
+    try {
+      if (id === "pdf") await p.downloadPdf({ cover: pdfCover });
+      else if (id === "html") await p.downloadHtml({ selfContained: htmlSelfContained, theme: htmlTheme });
+      else if (id === "md") p.downloadMd();
+      else if (id === "bundle") p.downloadBundle();
+      else if (id === "txt") p.downloadTxt();
+      else if (id === "copy-md") await p.copyMarkdown();
+      else if (id === "copy-rich") await p.copyRich();
+      else if (id === "link") await p.shareLink();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section className="fixed inset-0 z-[70] flex flex-col bg-background/95 backdrop-blur-xl">
+      <header className="flex items-center justify-between border-b border-border/60 px-4 py-3 sm:px-6">
+        <div>
+          <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Export</div>
+          <div className="truncate text-base font-semibold tracking-tight">{p.filename}</div>
+        </div>
+        <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
+      </header>
+
+      <div className="grid flex-1 overflow-hidden md:grid-cols-[1fr_440px]">
+        {/* left — choices */}
+        <div className="scroll-clean overflow-y-auto px-4 py-6 sm:px-8">
+          <div className="mx-auto max-w-3xl">
+            <div className="mb-6 flex flex-wrap gap-2 text-[11px]">
+              <Chip>{stats.words} words</Chip>
+              <Chip>{stats.chars} characters</Chip>
+              <Chip>~{stats.minutes} read</Chip>
+            </div>
+
+            {/* Featured */}
+            <h2 className="mb-3 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Document</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {FORMATS.slice(0, 5).map((f) => (
+                <Card key={f.id} f={f} onRun={() => run(f.id)} busy={busy === f.id}>
+                  {f.id === "pdf" && (
+                    <Option label="Cover page" value={pdfCover} onChange={setPdfCover} />
+                  )}
+                  {f.id === "html" && (
+                    <div className="space-y-2">
+                      <Option label="Self-contained (inline images)" value={htmlSelfContained} onChange={setHtmlSelfContained} />
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-muted-foreground">Theme</span>
+                        <div className="flex gap-1">
+                          {(["light", "dark"] as const).map((t) => (
+                            <button key={t} onClick={() => setHtmlTheme(t)} className={`rounded-md border px-2 py-0.5 capitalize ${htmlTheme === t ? "border-primary/60 bg-primary/5" : "border-border"}`}>{t}</button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              ))}
+            </div>
+
+            <h2 className="mb-3 mt-6 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Clipboard & link</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {FORMATS.slice(5).map((f) => (
+                <Card key={f.id} f={f} onRun={() => run(f.id)} busy={busy === f.id} />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* right — preview */}
+        <aside className="hidden border-l border-border/60 bg-muted/20 p-4 md:flex md:flex-col">
+          <div className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Preview</div>
+          <div className="scroll-clean flex-1 overflow-y-auto rounded-2xl border border-border bg-background p-5 shadow-soft">
+            {preview ? (
+              <div className="prose-zet text-[14px]" dangerouslySetInnerHTML={{ __html: preview }} />
+            ) : (
+              <div className="text-xs text-muted-foreground">Rendering preview…</div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function Card({
+  f,
+  onRun,
+  busy,
+  children,
+}: {
+  f: { id: Format; title: string; desc: string; tag: string };
+  onRun: () => void;
+  busy: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="group flex flex-col rounded-2xl border border-border bg-surface p-4 shadow-soft transition hover:border-primary/40">
+      <div className="mb-1 flex items-start justify-between gap-3">
+        <div>
+          <div className="text-[13px] font-semibold tracking-tight">{f.title}</div>
+          <div className="mt-0.5 text-[11.5px] leading-5 text-muted-foreground">{f.desc}</div>
+        </div>
+        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9.5px] uppercase tracking-wider text-muted-foreground">{f.tag}</span>
+      </div>
+      {children && <div className="mt-3 rounded-lg bg-muted/40 p-2.5">{children}</div>}
+      <button
+        onClick={onRun}
+        disabled={busy}
+        className="mt-3 rounded-md bg-foreground px-3 py-2 text-[12px] font-medium text-background transition hover:opacity-90 disabled:opacity-50"
+      >
+        {busy ? "Working…" : "Export"}
+      </button>
+    </div>
+  );
+}
+
+function Option({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between text-[11.5px]">
+      <span className="text-foreground/80">{label}</span>
+      <button
+        onClick={() => onChange(!value)}
+        className={`relative h-5 w-9 rounded-full transition ${value ? "bg-foreground" : "bg-muted"}`}
+        type="button"
+      >
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition ${value ? "left-[18px]" : "left-0.5"}`} />
+      </button>
+    </label>
+  );
+}
+
+function Chip({ children }: { children: ReactNode }) {
+  return <span className="rounded-full bg-muted/60 px-2.5 py-1 text-muted-foreground">{children}</span>;
+}
