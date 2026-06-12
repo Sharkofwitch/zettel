@@ -306,12 +306,12 @@ function Index() {
     // PDF → extract text into markdown.
     if (name.endsWith(".pdf") || file.type === "application/pdf") {
       flash("Importing PDF…");
-      pdfToMarkdown(file).then((md) => {
+      pdfToMarkdownRich(file).then((res) => {
         snapshot("before pdf import");
-        setText(md);
+        setText(res.markdown);
         setFilename(file.name.replace(/\.pdf$/i, ".md"));
-        flash("PDF imported");
-      }).catch((e) => flash(`PDF failed: ${e?.message ?? e}`));
+        flash(`PDF imported — ${res.pages} pages, ${res.images} image${res.images === 1 ? "" : "s"}`);
+      }).catch((e: any) => flash(`PDF failed: ${e?.message ?? e}`));
       return;
     }
     // JSON bundle (exported from zet.tel) restores text + versions + features.
