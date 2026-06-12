@@ -806,11 +806,11 @@ ${cover}
               <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); dismissWelcome(); setMenu(null); }}>New page</MenuItem>
               <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn mode</MenuItem>
               <MenuItem onClick={() => { setPresentation(true); setMenu(null); }} hint="slides">Presentation mode</MenuItem>
-              <MenuItem onClick={() => setMenu("settings")}>Settings</MenuItem>
+              <MenuItem onClick={() => { setSettingsOpen(true); setMenu(null); }}>Settings…</MenuItem>
 
               <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
-              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .html .json .img">Open file…</MenuItem>
+              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .pdf .html .json .img">Open file…</MenuItem>
               <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="or paste / drop">Insert image…</MenuItem>
               <MenuItem onClick={async () => {
                 try {
@@ -822,12 +822,9 @@ ${cover}
 
               <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Export</div>
-              <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Export .md</MenuItem>
-              <MenuItem onClick={() => { downloadHtml(); setMenu(null); }}>Export .html</MenuItem>
-              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Export .pdf</MenuItem>
-              <MenuItem onClick={() => { downloadBundle(); setMenu(null); }} hint=".zet.json">Export bundle</MenuItem>
-              <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
-              <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy share link</MenuItem>
+              <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }} hint="all formats">Export…</MenuItem>
+              <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Quick .md</MenuItem>
+              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Quick .pdf</MenuItem>
 
               <Sep />
               <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Templates</div>
@@ -849,6 +846,7 @@ ${cover}
               <MenuItem onClick={startCollaboration} hint="multi-device">{collab.state.enabled ? "Copy room link" : "Start room"}</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="snapshot">Copy read-only link</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
+              <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }}>Open export panel…</MenuItem>
               {collab.state.enabled && (
                 <>
                   <Sep />
@@ -856,86 +854,6 @@ ${cover}
                   <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>End room</MenuItem>
                 </>
               )}
-            </Popover>
-          )}
-
-
-          {menu === "settings" && (
-            <Popover onClose={() => setMenu(null)} alignRight wide>
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Appearance</div>
-              <Row label="Theme">
-                <Segmented
-                  value={theme}
-                  onChange={(v) => setTheme(v as Theme)}
-                  options={[["light", "Light"], ["auto", "Auto"], ["dark", "Dark"]]}
-                />
-              </Row>
-              <Row label="Editor font">
-                <Segmented
-                  value={serifEditor ? "serif" : "mono"}
-                  onChange={(v) => setSerifEditor(v === "serif")}
-                  options={[["mono", "Mono"], ["serif", "Serif"]]}
-                />
-              </Row>
-              <Row label={`Size  ${fontSize}px`}>
-                <input
-                  type="range" min={12} max={22} value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                  className="w-full accent-foreground"
-                />
-              </Row>
-              <Sep />
-              <Row label="Focus mode">
-                <Toggle on={focus} onChange={setFocus} />
-              </Row>
-
-              <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Markdown · LaTeX</div>
-              <Row label="GFM (tables, task lists)"><Toggle on={features.gfm} onChange={(v) => setFeatures((f) => ({ ...f, gfm: v }))} /></Row>
-              <Row label="Math ($…$, $$…$$)"><Toggle on={features.math} onChange={(v) => setFeatures((f) => ({ ...f, math: v }))} /></Row>
-              <Row label="Line breaks"><Toggle on={features.breaks} onChange={(v) => setFeatures((f) => ({ ...f, breaks: v }))} /></Row>
-              <Row label="Emoji shortcodes"><Toggle on={features.emoji} onChange={(v) => setFeatures((f) => ({ ...f, emoji: v }))} /></Row>
-              <Row label="Heading IDs"><Toggle on={features.slugs} onChange={(v) => setFeatures((f) => ({ ...f, slugs: v }))} /></Row>
-              <Row label="Autolink headings"><Toggle on={features.autolink} onChange={(v) => setFeatures((f) => ({ ...f, autolink: v }))} /></Row>
-              <Row label="Runnable Python"><Toggle on={features.runnable} onChange={(v) => setFeatures((f) => ({ ...f, runnable: v }))} /></Row>
-              <Row label="Inline HTML"><Toggle on={features.html} onChange={(v) => setFeatures((f) => ({ ...f, html: v }))} /></Row>
-              <Row label="Syntax highlight"><Toggle on={features.highlight} onChange={(v) => setFeatures((f) => ({ ...f, highlight: v }))} /></Row>
-              <Row label="Mermaid diagrams"><Toggle on={features.mermaid} onChange={(v) => setFeatures((f) => ({ ...f, mermaid: v }))} /></Row>
-              <div className="px-2.5 pb-1 pt-1 text-right">
-                <button
-                  onMouseDown={(e) => { e.preventDefault(); setFeatures(DEFAULT_FEATURES); }}
-                  className="text-[10.5px] text-muted-foreground hover:text-foreground"
-                >Reset to defaults</button>
-              </div>
-
-              <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Live mode</div>
-              <Row label="Always editing"><Toggle on={liveConfig.alwaysEditing} onChange={(v) => { setLiveConfig((c) => ({ ...c, alwaysEditing: v })); setLiveEditing(v); }} /></Row>
-              <Row label="Auto-preview on blur"><Toggle on={liveConfig.autoPreview} onChange={(v) => setLiveConfig((c) => ({ ...c, autoPreview: v }))} /></Row>
-              <Row label="Default on mobile"><Toggle on={liveConfig.mobileDefault} onChange={(v) => setLiveConfig((c) => ({ ...c, mobileDefault: v }))} /></Row>
-              <Row label="Floating toggle button"><Toggle on={liveConfig.showButton} onChange={(v) => setLiveConfig((c) => ({ ...c, showButton: v }))} /></Row>
-
-              <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Collaboration</div>
-              <Row label="Display name">
-                <input
-                  value={userName || collab.state.me.name}
-                  onChange={(e) => setUserName(e.target.value)}
-                  placeholder={collab.state.me.name}
-                  className="w-full rounded-md bg-muted/60 px-2 py-1 text-[12px] outline-none focus:bg-muted"
-                />
-              </Row>
-              <div className="px-2.5 pb-1 text-[10.5px] text-muted-foreground">
-                Live cursors appear in the editor while a room is active.
-              </div>
-
-              <div className="px-2.5 pb-1 pt-2 text-[10.5px] uppercase tracking-wider text-muted-foreground">Shortcuts</div>
-              <div className="px-2.5 pb-2 text-[11px] text-muted-foreground space-y-0.5">
-                <KBLine k="⌘P">Cycle write · split · read</KBLine>
-                <KBLine k="⌘S">Export .md</KBLine>
-                <KBLine k="⌘K">Copy share link</KBLine>
-                <KBLine k="⇧⌘S">Snapshot version</KBLine>
-                <KBLine k="⌘.">Toggle focus mode</KBLine>
-              </div>
             </Popover>
           )}
 
