@@ -1077,6 +1077,54 @@ ${cover}
           }}
         />
       )}
+
+      {settingsOpen && (
+        <SettingsPanel
+          onClose={() => setSettingsOpen(false)}
+          theme={theme}
+          setTheme={setTheme}
+          fontSize={fontSize}
+          setFontSize={setFontSize}
+          serifEditor={serifEditor}
+          setSerifEditor={setSerifEditor}
+          focus={focus}
+          setFocus={setFocus}
+          features={features}
+          setFeatures={setFeatures}
+          liveConfig={liveConfig}
+          setLiveConfig={(c) => {
+            const next = typeof c === "function" ? (c as any)(liveConfig) : c;
+            setLiveConfig(next);
+            if (next.alwaysEditing) setLiveEditing(true);
+          }}
+          userName={userName}
+          setUserName={setUserName}
+          collabName={collab.state.me.name}
+          collabEnabled={collab.state.enabled}
+          collabRoom={collab.state.room ?? null}
+          collabStatus={collab.state.status}
+          collabPeers={collab.state.peers}
+        />
+      )}
+
+      {exportOpen && (
+        <ExportPanel
+          onClose={() => setExportOpen(false)}
+          filename={filename}
+          wordCount={stats.words}
+          minutes={stats.minutes}
+          charCount={stats.chars}
+          previewHtml={async () => inlineZettelImagesInHtml(renderHtml())}
+          downloadMd={downloadMd}
+          downloadHtml={downloadHtml}
+          downloadPdf={downloadPdf}
+          downloadBundle={downloadBundle}
+          downloadTxt={downloadTxt}
+          copyMarkdown={copyMarkdown}
+          copyRich={copyRich}
+          shareLink={shareLink}
+        />
+      )}
     </main>
   );
 }
