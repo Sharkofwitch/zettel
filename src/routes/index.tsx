@@ -141,7 +141,7 @@ function Index() {
   const [focus, setFocus] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
   const [dragOver, setDragOver] = useState(false);
-  const [menu, setMenu] = useState<null | "more" | "settings" | "versions" | "share">(null);
+  const [menu, setMenu] = useState<null | "more" | "versions" | "share">(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -154,6 +154,8 @@ function Index() {
   const [presentation, setPresentation] = useState(false);
   const [learn, setLearn] = useState(false);
   const [welcome, setWelcome] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
 
 
