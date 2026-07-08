@@ -1117,6 +1117,7 @@ ${cover}
           downloadMd={downloadMd}
           downloadHtml={downloadHtml}
           downloadPdf={downloadPdf}
+          downloadPptx={downloadPptx}
           downloadBundle={downloadBundle}
           downloadTxt={downloadTxt}
           copyMarkdown={copyMarkdown}
