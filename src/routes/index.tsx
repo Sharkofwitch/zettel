@@ -12,6 +12,7 @@ import { PresentationMode } from "@/components/PresentationMode";
 import { LearnMode } from "@/components/LearnMode";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { ExportPanel } from "@/components/ExportPanel";
+import { DocumentPanel } from "@/components/DocumentPanel";
 
 
 
