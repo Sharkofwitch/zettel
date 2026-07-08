@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-type Format = "md" | "html" | "pdf" | "bundle" | "txt" | "copy-md" | "copy-rich" | "link";
+type Format = "md" | "html" | "pdf" | "pptx" | "bundle" | "txt" | "copy-md" | "copy-rich" | "link";
 
 type Props = {
   onClose: () => void;
