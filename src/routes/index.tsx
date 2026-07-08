@@ -428,8 +428,41 @@ function Index() {
     flash("Bundle exported");
   };
 
-
-  // Render markdown to HTML string regardless of current view mode.
+  const downloadPptx = async () => {
+    try {
+      const mod = await import("pptxgenjs");
+      const PptxGenJS = (mod as any).default ?? mod;
+      const pptx = new PptxGenJS();
+      pptx.title = filename.replace(/\.md$/i, "");
+      pptx.author = "zettel";
+      pptx.layout = "LAYOUT_WIDE";
+      const explicit = text.split(/\n\s*---\s*\n/g).map((s) => s.trim()).filter(Boolean);
+      const chunks = explicit.length > 1 ? explicit : text.split(/\n(?=#{1,2}\s+)/g).map((s) => s.trim()).filter(Boolean);
+      const slides = (chunks.length ? chunks : [text]).map((body, i) => ({
+        title: body.match(/^#{1,3}\s+(.+)$/m)?.[1]?.trim() || `Slide ${i + 1}`,
+        body,
+      }));
+      slides.forEach((s) => {
+        const slide = pptx.addSlide();
+        const body = s.body
+          .replace(/^#{1,6}\s+.*$/m, "")
+          .replace(/```[\s\S]*?```/g, (m) => m.replace(/```/g, "").trim())
+          .replace(/^\s*[-*]\s+/gm, "• ")
+          .replace(/\*\*(.+?)\*\*/g, "$1")
+          .replace(/\*(.+?)\*/g, "$1")
+          .replace(/`([^`]+)`/g, "$1")
+          .replace(/!\[[^\]]*]\([^)]+\)/g, "")
+          .replace(/\[([^\]]+)]\(([^)]+)\)/g, "$1")
+          .trim();
+        slide.addText(s.title, { x: 0.5, y: 0.4, w: 12.3, h: 1.0, fontSize: 36, bold: true, fontFace: "Calibri", color: "0D0D0D" });
+        slide.addText(body || " ", { x: 0.5, y: 1.6, w: 12.3, h: 5.4, fontSize: 20, fontFace: "Calibri", color: "1F2937", valign: "top", paraSpaceAfter: 8 });
+      });
+      await pptx.writeFile({ fileName: `${filename.replace(/\.md$/i, "") || "presentation"}.pptx` });
+      flash("PowerPoint exported");
+    } catch (e: any) {
+      flash(`PPTX failed: ${e?.message ?? e}`);
+    }
+  };
   const renderHtml = () => renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
 
   const EXPORT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
