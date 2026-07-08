@@ -12,6 +12,7 @@ type Props = {
   downloadMd: () => void;
   downloadHtml: (opts: { selfContained: boolean; theme: "light" | "dark" }) => Promise<void> | void;
   downloadPdf: (opts: { cover: boolean }) => Promise<void> | void;
+  downloadPptx: () => Promise<void> | void;
   downloadBundle: () => void;
   downloadTxt: () => void;
   copyMarkdown: () => Promise<void> | void;
