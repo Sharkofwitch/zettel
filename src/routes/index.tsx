@@ -1091,6 +1091,42 @@ ${cover}
           shareLink={shareLink}
         />
       )}
+
+      {docPanelOpen && (
+        <DocumentPanel
+          onClose={() => setDocPanelOpen(false)}
+          filename={filename}
+          wordCount={stats.words}
+          minutes={stats.minutes}
+          templates={TEMPLATES}
+          versions={versions}
+          onNewPage={() => { snapshot("before new"); setText(""); setFilename("untitled.md"); setDocPanelOpen(false); dismissWelcome(); flash("New page"); }}
+          onOpenSample={() => { snapshot("before sample"); setText(SAMPLE); setDocPanelOpen(false); flash("Sample loaded"); }}
+          onOpenLearn={() => { setLearn(true); setDocPanelOpen(false); }}
+          onOpenPresentation={() => { setPresentation(true); setDocPanelOpen(false); }}
+          onOpenSettings={() => { setSettingsOpen(true); setDocPanelOpen(false); }}
+          onOpenFile={() => { fileInputRef.current?.click(); setDocPanelOpen(false); }}
+          onPickImage={() => { pickImage(); setDocPanelOpen(false); }}
+          onPasteFromClipboard={async () => {
+            try {
+              const t = await navigator.clipboard.readText();
+              if (t) { snapshot("before paste"); setText(t); flash("Pasted from clipboard"); }
+            } catch { flash("Clipboard blocked"); }
+            setDocPanelOpen(false);
+          }}
+          onOpenExport={() => { setExportOpen(true); setDocPanelOpen(false); }}
+          onQuickMd={() => { downloadMd(); setDocPanelOpen(false); }}
+          onQuickPdf={() => { downloadPdf(); setDocPanelOpen(false); }}
+          onCopyMarkdown={() => { copyMarkdown(); setDocPanelOpen(false); }}
+          onCopyRich={() => { copyRich(); setDocPanelOpen(false); }}
+          onCopyShareLink={() => { shareLink(); setDocPanelOpen(false); }}
+          onLoadTemplate={(t) => { snapshot("before template"); setText(t.body); setFilename(`${t.id}.md`); setDocPanelOpen(false); flash(`Loaded ${t.name}`); }}
+          onRestoreVersion={(v) => { restore(v); setDocPanelOpen(false); }}
+          onDeleteVersion={(id) => setVersions((p) => p.filter((x) => x.id !== id))}
+          onSnapshot={() => snapshot("manual")}
+          onInsertBlock={(snippet) => { insertBlock(snippet); setDocPanelOpen(false); flash("Inserted"); }}
+        />
+      )}
     </main>
   );
 }
