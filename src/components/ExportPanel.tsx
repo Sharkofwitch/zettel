@@ -51,6 +51,7 @@ export function ExportPanel(p: Props) {
     setBusy(id);
     try {
       if (id === "pdf") await p.downloadPdf({ cover: pdfCover });
+      else if (id === "pptx") await p.downloadPptx();
       else if (id === "html") await p.downloadHtml({ selfContained: htmlSelfContained, theme: htmlTheme });
       else if (id === "md") p.downloadMd();
       else if (id === "bundle") p.downloadBundle();
