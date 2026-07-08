@@ -802,45 +802,7 @@ ${cover}
           </div>
 
           {/* Dropdowns */}
-          {menu === "more" && (
-            <Popover onClose={() => setMenu(null)} alignRight wide>
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Create</div>
-              <MenuItem onClick={() => { setText(""); setFilename("untitled.md"); dismissWelcome(); setMenu(null); }}>New page</MenuItem>
-              <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn mode</MenuItem>
-              <MenuItem onClick={() => { setPresentation(true); setMenu(null); }} hint="slides">Presentation mode</MenuItem>
-              <MenuItem onClick={() => { setSettingsOpen(true); setMenu(null); }}>Settings…</MenuItem>
 
-              <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Import</div>
-              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }} hint=".md .pdf .html .json .img">Open file…</MenuItem>
-              <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="or paste / drop">Insert image…</MenuItem>
-              <MenuItem onClick={async () => {
-                try {
-                  const t = await navigator.clipboard.readText();
-                  if (t) { snapshot("before paste"); setText(t); flash("Pasted from clipboard"); }
-                } catch { flash("Clipboard blocked"); }
-                setMenu(null);
-              }}>Paste from clipboard</MenuItem>
-
-              <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Export</div>
-              <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }} hint="all formats">Export…</MenuItem>
-              <MenuItem onClick={() => { downloadMd(); setMenu(null); }} hint="⌘S">Quick .md</MenuItem>
-              <MenuItem onClick={() => { downloadPdf(); setMenu(null); }} hint="⌘⇧P">Quick .pdf</MenuItem>
-
-              <Sep />
-              <div className="px-2.5 pb-1 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Templates</div>
-              {TEMPLATES.map((t) => (
-                <MenuItem key={t.id} hint={t.hint} onClick={() => { snapshot("before template"); setText(t.body); setFilename(`${t.id}.md`); setMenu(null); flash(`Loaded ${t.name}`); }}>
-                  {t.name}
-                </MenuItem>
-              ))}
-
-              <Sep />
-              <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
-              <MenuItem onClick={() => { setText(SAMPLE); setMenu(null); }}>Insert sample</MenuItem>
-            </Popover>
-          )}
 
           {menu === "share" && (
             <Popover onClose={() => setMenu(null)} alignRight wide>
