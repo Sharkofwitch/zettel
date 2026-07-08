@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-type Format = "md" | "html" | "pdf" | "bundle" | "txt" | "copy-md" | "copy-rich" | "link";
+type Format = "md" | "html" | "pdf" | "pptx" | "bundle" | "txt" | "copy-md" | "copy-rich" | "link";
 
 type Props = {
   onClose: () => void;
@@ -12,6 +12,7 @@ type Props = {
   downloadMd: () => void;
   downloadHtml: (opts: { selfContained: boolean; theme: "light" | "dark" }) => Promise<void> | void;
   downloadPdf: (opts: { cover: boolean }) => Promise<void> | void;
+  downloadPptx: () => Promise<void> | void;
   downloadBundle: () => void;
   downloadTxt: () => void;
   copyMarkdown: () => Promise<void> | void;
@@ -21,6 +22,7 @@ type Props = {
 
 const FORMATS: { id: Format; title: string; desc: string; tag: string }[] = [
   { id: "pdf", title: "PDF", desc: "Typeset A4 with cover page, page numbers and serif body.", tag: "Print-ready" },
+  { id: "pptx", title: "PowerPoint", desc: "Editable .pptx — one slide per heading or ­--- separator.", tag: "Slides" },
   { id: "html", title: "HTML", desc: "Self-contained web page with KaTeX & code styles inlined.", tag: "Web" },
   { id: "md", title: "Markdown", desc: "Plain .md — perfect for git and other tools.", tag: "Portable" },
   { id: "bundle", title: "Zettel bundle", desc: ".zet.json — text, features and versions in one file.", tag: "Workspace" },
@@ -49,6 +51,7 @@ export function ExportPanel(p: Props) {
     setBusy(id);
     try {
       if (id === "pdf") await p.downloadPdf({ cover: pdfCover });
+      else if (id === "pptx") await p.downloadPptx();
       else if (id === "html") await p.downloadHtml({ selfContained: htmlSelfContained, theme: htmlTheme });
       else if (id === "md") p.downloadMd();
       else if (id === "bundle") p.downloadBundle();
