@@ -616,6 +616,24 @@ ${cover}
   // Keyboard
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      // F5 opens presentation regardless of modifiers
+      if (e.key === "F5") { e.preventDefault(); setPresentation(true); return; }
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const k = e.key.toLowerCase();
+      if (k === "s") { e.preventDefault(); downloadMd(); }
+      else if (e.shiftKey && k === "p") { e.preventDefault(); downloadPdf(); }
+      else if (k === "p") { e.preventDefault(); setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : m === "read" ? "live" : "write")); }
+      else if (k === "b") { e.preventDefault(); wrap("**"); }
+      else if (k === "i") { e.preventDefault(); wrap("*"); }
+      else if (k === "k") { e.preventDefault(); shareLink(); }
+      else if (k === "." ) { e.preventDefault(); setFocus((f) => !f); }
+      else if (e.shiftKey && k === "s") { e.preventDefault(); snapshot("manual"); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  });
+    const h = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
