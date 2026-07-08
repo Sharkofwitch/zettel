@@ -22,6 +22,7 @@ type Props = {
 
 const FORMATS: { id: Format; title: string; desc: string; tag: string }[] = [
   { id: "pdf", title: "PDF", desc: "Typeset A4 with cover page, page numbers and serif body.", tag: "Print-ready" },
+  { id: "pptx", title: "PowerPoint", desc: "Editable .pptx — one slide per heading or ­--- separator.", tag: "Slides" },
   { id: "html", title: "HTML", desc: "Self-contained web page with KaTeX & code styles inlined.", tag: "Web" },
   { id: "md", title: "Markdown", desc: "Plain .md — perfect for git and other tools.", tag: "Portable" },
   { id: "bundle", title: "Zettel bundle", desc: ".zet.json — text, features and versions in one file.", tag: "Workspace" },
