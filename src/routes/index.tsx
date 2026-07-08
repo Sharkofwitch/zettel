@@ -772,7 +772,7 @@ ${cover}
             </button>
 
             <IconBtn label="Share" onClick={() => setMenu(menu === "share" ? null : "share")}><ShareIcon /></IconBtn>
-            <IconBtn label="Document menu" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
+            <IconBtn label="Document menu" onClick={() => setDocPanelOpen(true)}><DotsIcon /></IconBtn>
             <IconBtn className="hidden sm:flex" label="Settings" onClick={() => setSettingsOpen(true)}><GearIcon /></IconBtn>
 
             <input
