@@ -157,6 +157,7 @@ function Index() {
   const [welcome, setWelcome] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [docPanelOpen, setDocPanelOpen] = useState(false);
 
 
 
