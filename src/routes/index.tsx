@@ -136,14 +136,14 @@ function Index() {
   const [focus, setFocus] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
   const [dragOver, setDragOver] = useState(false);
-  const [menu, setMenu] = useState<null | "more" | "versions" | "share">(null);
+  const [menu, setMenu] = useState<null | "more" | "versions" | "share" | "insert">(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [features, setFeatures] = useState<MdFeatures>(DEFAULT_FEATURES);
   const [userName, setUserName] = useState<string>("");
   const [editingImage, setEditingImage] = useState<File | null>(null);
-  const [showToolbar, setShowToolbar] = useState(false);
+  const [showToolbar, setShowToolbar] = useState(true);
   const [liveEditing, setLiveEditing] = useState(false);
   const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
   const [presentation, setPresentation] = useState(false);
@@ -756,10 +756,11 @@ ${cover}
       {/* Header — floating glass pill */}
       {!focus && (
         <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
-          <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-2 rounded-2xl px-2.5 sm:px-3">
+          <div className="glass mx-auto flex h-12 w-full max-w-[1100px] items-center gap-1.5 rounded-full py-1.5 pl-4 pr-1.5 sm:gap-2 sm:pl-5">
             <button
               onClick={() => { setWelcome(true); setMenu(null); }}
-              className="hidden rounded-lg px-2 py-1 text-sm font-semibold tracking-tight hover:bg-muted sm:block"
+              className="shrink-0 font-serif text-[17px] font-semibold tracking-tight transition hover:text-primary"
+              title="About zet-tel"
             >
               zet-tel
             </button>
@@ -767,32 +768,17 @@ ${cover}
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
               spellCheck={false}
-              className="min-w-0 flex-1 truncate bg-transparent text-[13px] text-foreground/90 outline-none placeholder:text-muted-foreground"
+              aria-label="Document name"
+              className="hidden w-32 min-w-0 truncate bg-transparent text-[12.5px] text-muted-foreground outline-none transition placeholder:text-muted-foreground/60 focus:text-foreground lg:block"
               placeholder="untitled.md"
             />
 
-            {/* Saved chip */}
-            <span className="hidden items-center gap-1.5 rounded-full bg-muted/60 px-2 py-0.5 text-[10.5px] text-muted-foreground md:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
-              {hydrated && saved ? `Saved ${timeAgo(saved)}` : "Autosave"}
-            </span>
-
-            {collab.state.enabled && (
-              <span
-                className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary md:inline-flex"
-                title={`Cloud room: ${collab.state.room} · ${collab.state.status}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
-                Live · {collab.state.peers}
-              </span>
-            )}
-
-            <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
+            <div className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11.5px] sm:flex">
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
-                  className={`rounded-full px-2.5 py-1 capitalize transition ${
+                  className={`rounded-full px-3 py-1 capitalize transition ${
                     mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -801,26 +787,38 @@ ${cover}
               ))}
             </div>
 
+            {collab.state.enabled && (
+              <span
+                className="hidden items-center gap-1.5 text-[11px] font-medium text-primary md:inline-flex"
+                title={`Cloud room: ${collab.state.room} · ${collab.state.status}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
+                {collab.state.peers}
+              </span>
+            )}
+
             <button
               onClick={() => setPresentation(true)}
-              title="Present as slides"
-              className="hidden h-7 items-center gap-1 rounded-full bg-foreground px-2.5 text-[11px] font-medium text-background transition hover:opacity-90 sm:inline-flex"
+              title="Present as slides (F5)"
+              className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background transition hover:opacity-90 sm:ml-0"
             >
               <PresentIcon /> Present
             </button>
             <button
-              onClick={() => setLearn(true)}
-              title="Learn markdown"
-              className="hidden h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-[11px] font-medium text-foreground transition hover:bg-accent sm:inline-flex"
+              onClick={() => setMenu(menu === "share" ? null : "share")}
+              title="Share"
+              className="hidden h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-foreground/85 transition hover:bg-muted sm:inline-flex"
             >
-              Learn
+              <ShareIcon /> Share
             </button>
-
-            <IconBtn label="Search all local texts (⇧⌘F)" onClick={() => setSearchOpen(true)}><SearchIcon /></IconBtn>
-            <IconBtn className="hidden sm:flex" label="Typewriter mode (⌥⌘T)" onClick={() => { setTypewriter((v) => !v); flash(typewriter ? "Typewriter off" : "Typewriter on — caret stays centred"); }}><TypewriterIcon active={typewriter} /></IconBtn>
-            <IconBtn label="Share" onClick={() => setMenu(menu === "share" ? null : "share")}><ShareIcon /></IconBtn>
-            <IconBtn label="Document menu" onClick={() => setDocPanelOpen(true)}><DotsIcon /></IconBtn>
-            <IconBtn className="hidden sm:flex" label="Settings" onClick={() => setSettingsOpen(true)}><GearIcon /></IconBtn>
+            <button
+              onClick={() => setExportOpen(true)}
+              title="Export (⌘S saves markdown)"
+              className="hidden h-8 shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-foreground/85 transition hover:bg-muted sm:inline-flex"
+            >
+              Export
+            </button>
+            <IconBtn label="More — document, writing, settings" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
 
             <input
               ref={fileInputRef}
@@ -831,14 +829,14 @@ ${cover}
             />
           </div>
 
-          {/* Mobile mode tabs */}
-          <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-center px-1 sm:hidden">
-            <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
+          {/* Mobile mode tabs — one floating glass capsule */}
+          <div className="mt-1.5 flex justify-center sm:hidden">
+            <div className="glass flex items-center gap-0.5 rounded-full p-0.5 text-[11.5px]">
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
-                  className={`rounded-full px-3 py-1 capitalize transition ${
+                  className={`rounded-full px-3.5 py-1 capitalize transition ${
                     mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground"
                   }`}
                 >
@@ -857,7 +855,6 @@ ${cover}
               <MenuItem onClick={startCollaboration} hint="multi-device">{collab.state.enabled ? "Copy room link" : "Start room"}</MenuItem>
               <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="snapshot">Copy read-only link</MenuItem>
               <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
-              <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }}>Open export panel…</MenuItem>
               {collab.state.enabled && (
                 <>
                   <Sep />
@@ -865,6 +862,49 @@ ${cover}
                   <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Collaboration ended"); }}>End room</MenuItem>
                 </>
               )}
+            </Popover>
+          )}
+
+          {menu === "more" && (
+            <Popover onClose={() => setMenu(null)} alignRight wide tall>
+              <div className="px-2.5 pb-1 pt-1.5">
+                <input
+                  value={filename}
+                  onChange={(e) => setFilename(e.target.value)}
+                  spellCheck={false}
+                  aria-label="Document name"
+                  className="w-full truncate bg-transparent font-serif text-[15px] font-semibold outline-none placeholder:text-muted-foreground/60"
+                  placeholder="untitled.md"
+                />
+                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
+                  {hydrated && saved ? `Saved ${timeAgo(saved)} · on this device` : "Autosaves on this device"}
+                  <span className="ml-auto">{stats.words} words · {stats.minutes} min</span>
+                </div>
+              </div>
+              <Sep />
+              <div className="px-2.5 pb-0.5 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Document</div>
+              <MenuItem onClick={() => { snapshot("before new"); setText(""); setFilename("untitled.md"); setMenu(null); flash("New page"); }}>New page</MenuItem>
+              <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open file…</MenuItem>
+              <MenuItem onClick={() => { setDocPanelOpen(true); setMenu(null); }} hint="templates">Templates & history…</MenuItem>
+              <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint="⇧⌘S">Snapshot now</MenuItem>
+              <MenuItem onClick={() => setMenu("versions")} hint={versions.length ? String(versions.length) : undefined}>History…</MenuItem>
+              <Sep />
+              <div className="px-2.5 pb-0.5 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Writing</div>
+              <MenuItem onClick={() => { setSearchOpen(true); setMenu(null); }} hint="⇧⌘F">Search all local texts</MenuItem>
+              <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn markdown</MenuItem>
+              <MenuItem onClick={() => { setTypewriter((v) => !v); setMenu(null); flash(typewriter ? "Typewriter off" : "Typewriter on — caret stays centred"); }} hint={typewriter ? "on · ⌥⌘T" : "⌥⌘T"}>Typewriter</MenuItem>
+              <MenuItem onClick={() => { setFocus(true); setMenu(null); }} hint="⌘.">Focus</MenuItem>
+              <MenuItem onClick={() => { setShowToolbar((v) => !v); setMenu(null); }} hint={showToolbar ? "on" : "off"}>Format bar</MenuItem>
+              <Sep />
+              <div className="px-2.5 pb-0.5 pt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Share</div>
+              <MenuItem onClick={startCollaboration} hint="multi-device">{collab.state.enabled ? "Copy room link" : "Start room"}</MenuItem>
+              <MenuItem onClick={() => { shareLink(); setMenu(null); }} hint="⌘K">Copy read-only link</MenuItem>
+              <MenuItem onClick={() => { copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
+              <Sep />
+              <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }}>Export…</MenuItem>
+              <MenuItem onClick={() => { setSettingsOpen(true); setMenu(null); }}>Settings…</MenuItem>
+              <MenuItem onClick={() => { setWelcome(true); setMenu(null); }}>About zet-tel</MenuItem>
             </Popover>
           )}
 
@@ -949,40 +989,6 @@ ${cover}
 
           {(mode === "write" || mode === "split") && (
             <div className="relative">
-              {showToolbar && !focus && (
-                <div className="mb-2 flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-muted/30 p-1 text-[12px]">
-                  <TB title="Heading" onClick={() => linePrefix("## ")}>H</TB>
-                  <TB title="Bold ⌘B" onClick={() => wrap("**")}><b>B</b></TB>
-                  <TB title="Italic ⌘I" onClick={() => wrap("*")}><i>I</i></TB>
-                  <TB title="Strike" onClick={() => wrap("~~")}><s>S</s></TB>
-                  <TB title="Inline code" onClick={() => wrap("`")}><code>{"<>"}</code></TB>
-                  <TBSep />
-                  <TB title="Bulleted list" onClick={() => linePrefix("- ")}>•</TB>
-                  <TB title="Numbered list" onClick={() => linePrefix((i) => `${i + 1}. `)}>1.</TB>
-                  <TB title="Task list" onClick={() => linePrefix("- [ ] ")}>☐</TB>
-                  <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
-                  <TBSep />
-                  <TB title="Link" onClick={insertLink}>Link</TB>
-                  <TB title="Image (edit, paste or drop)" onClick={pickImage}>Img</TB>
-                  <TB title="Table" onClick={() => insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |")}>Table</TB>
-                  <TB title="Slide break — new slide in Present mode" onClick={() => insertBlock("---")}>Slide</TB>
-                  <TB title="Horizontal rule" onClick={() => insertBlock("---")}>―</TB>
-                  <TBSep />
-                  <TB title="Code block" onClick={() => insertBlock("```ts\n\n```")}>{"{ }"}</TB>
-                  <TB title="Python (runnable)" onClick={() => insertBlock("```python\nprint('hello')\n```")}>py</TB>
-                  <TB title="Mermaid diagram" onClick={() => insertBlock("```mermaid\nflowchart LR\n  A --> B\n```")}>◇</TB>
-                  <TB title="Math block" onClick={() => insertBlock("$$\n\n$$")}>∑</TB>
-                  <TB title="Details / collapsible" onClick={() => insertBlock("<details>\n  <summary>Summary</summary>\n\n  Hidden content.\n\n</details>")}>▸</TB>
-                  <span className="ml-auto flex items-center gap-1 pr-1 text-muted-foreground">
-                    <button onClick={() => setShowToolbar(false)} title="Hide toolbar" className="rounded px-1.5 py-0.5 text-[11px] hover:bg-muted">×</button>
-                  </span>
-                </div>
-              )}
-              {!showToolbar && !focus && (
-                <button onClick={() => setShowToolbar(true)} className="absolute -top-1 right-0 z-10 hidden rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground sm:block">
-                  Show toolbar
-                </button>
-              )}
               <textarea
                 ref={editorRef}
                 value={text}
@@ -995,7 +1001,7 @@ ${cover}
                 spellCheck={false}
                 placeholder="Begin your zettel…"
                 style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)", paddingTop: typewriter ? "38vh" : undefined, paddingBottom: typewriter ? "38vh" : undefined }}
-                className={`scroll-clean ${showToolbar && !focus ? "h-[calc(100dvh-12rem)] sm:h-[calc(100dvh-11rem)]" : "h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)]"} w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60`}
+                className="scroll-clean h-[calc(100dvh-9.5rem)] sm:h-[calc(100dvh-8.5rem)] w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
               />
               {collab.state.enabled && collab.state.remotes.length > 0 && (
                 <RemoteCursors
@@ -1018,14 +1024,57 @@ ${cover}
 
       </section>
 
-      {/* Footer */}
-      {!focus && (
-        <footer className="fixed inset-x-0 bottom-0 z-20 pointer-events-none px-3">
-          <div className="mx-auto flex h-8 w-full max-w-[1100px] items-center justify-between text-[10.5px] text-muted-foreground">
-            <span>{stats.words} words · {stats.chars} chars · {stats.minutes} min</span>
-            <span className="hidden sm:inline">⌘P view · ⇧⌘F search · ⌘S export · ⌘K share · ⌘. focus · F5 present</span>
+      {/* Format dock — the few marks writing needs, floating in glass.
+          Everything else lives behind Insert. */}
+      {menu === "insert" && (
+        <div className="fixed inset-0 z-20" onMouseDown={() => setMenu(null)} aria-hidden="true" />
+      )}
+      {!focus && showToolbar && (mode === "write" || mode === "split") && (
+        <div className="fixed inset-x-0 bottom-3 z-30 flex justify-center px-2">
+          <div className="glass relative flex items-center gap-0.5 rounded-full px-1.5 py-1 text-[12.5px]">
+            <TB title="Heading" onClick={() => linePrefix("## ")}>H</TB>
+            <TB title="Bold ⌘B" onClick={() => wrap("**")}><b>B</b></TB>
+            <TB title="Italic ⌘I" onClick={() => wrap("*")}><i>I</i></TB>
+            <TBSep />
+            <TB title="Bulleted list" onClick={() => linePrefix("- ")}>•</TB>
+            <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
+            <TB title="Link" onClick={insertLink}>Link</TB>
+            <TBSep />
+            <TB title="Slide break — a new slide in Present mode" onClick={() => insertBlock("---")}>Slide</TB>
+            <button
+              onMouseDown={(e) => { e.preventDefault(); setMenu(menu === "insert" ? null : "insert"); }}
+              title="Insert table, image, code, math…"
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 transition ${menu === "insert" ? "bg-muted text-foreground" : "text-foreground/80 hover:bg-muted hover:text-foreground"}`}
+            >
+              Insert <span className="text-[9px] text-muted-foreground">▾</span>
+            </button>
+            <span className="hidden pl-2 pr-1.5 text-[10.5px] text-muted-foreground md:inline">{stats.words} words</span>
+            {menu === "insert" && (
+              <div data-pop className="glass-strong zet-pop absolute bottom-full right-0 mb-2 w-[230px] rounded-2xl p-1 text-[13px] shadow-pop">
+                <MenuItem onClick={() => { linePrefix((i) => `${i + 1}. `); setMenu(null); }}>Numbered list</MenuItem>
+                <MenuItem onClick={() => { linePrefix("- [ ] "); setMenu(null); }}>Task list</MenuItem>
+                <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="edit · paste · drop">Image</MenuItem>
+                <MenuItem onClick={() => { insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |"); setMenu(null); }}>Table</MenuItem>
+                <Sep />
+                <MenuItem onClick={() => { insertBlock("$$\n\n$$"); setMenu(null); }} hint="LaTeX">Math block</MenuItem>
+                <MenuItem onClick={() => { insertBlock("```ts\n\n```"); setMenu(null); }}>Code block</MenuItem>
+                <MenuItem onClick={() => { insertBlock("```python\nprint('hello')\n```"); setMenu(null); }} hint="runnable">Python</MenuItem>
+                <MenuItem onClick={() => { insertBlock("```mermaid\nflowchart LR\n  A --> B\n```"); setMenu(null); }}>Diagram</MenuItem>
+                <Sep />
+                <MenuItem onClick={() => { wrap("~~"); setMenu(null); }}>Strikethrough</MenuItem>
+                <MenuItem onClick={() => { wrap("`"); setMenu(null); }}>Inline code</MenuItem>
+                <MenuItem onClick={() => { insertBlock("<details>\n  <summary>Summary</summary>\n\n  Hidden content.\n\n</details>"); setMenu(null); }}>Collapsible</MenuItem>
+              </div>
+            )}
           </div>
-        </footer>
+        </div>
+      )}
+
+      {/* Quiet word count where there is no dock */}
+      {!focus && (mode === "read" || mode === "live" || !showToolbar) && (
+        <div className="glass pointer-events-none fixed bottom-3 left-3 z-20 rounded-full px-3 py-1 text-[10.5px] text-muted-foreground">
+          {stats.words} words · {stats.minutes} min
+        </div>
       )}
 
       {/* Drag overlay */}
@@ -1040,7 +1089,7 @@ ${cover}
 
       {/* Toast */}
       {toast && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-10 z-50 flex justify-center">
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center">
           <div className="glass-strong rounded-full px-4 py-1.5 text-[12px] text-foreground shadow-pop">{toast}</div>
         </div>
       )}
@@ -1199,96 +1248,280 @@ ${cover}
 
 /* ---------- small UI helpers ---------- */
 
+/* Product page — the first visit. Visual first, in the spirit of the
+   szark.org About page: large serif, gold line, plates that move with
+   scroll (parallax, gentle zoom, horizontal drift), almost no prose.
+   The product itself is the picture: editor and slide drawn in CSS. */
 function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose: () => void; onNew: () => void; onLearn: () => void; onOpen: () => void; onPresent: () => void }) {
-  const features = [
-    { title: "Write", desc: "A quiet markdown page — LaTeX, tables, diagrams, runnable Python, images. Focus and typewriter modes keep the line in front of you." },
-    { title: "Present", desc: "The same text becomes slides. A line of three dashes starts a new slide; speaker notes hide in comments. Fullscreen, overview, timer, PowerPoint export." },
-    { title: "Yours", desc: "No account, no upload. Texts live in your browser, autosaved, with snapshots — and a share link that carries the text itself." },
-    { title: "Publish", desc: "Typeset PDF with cover and page numbers, self-contained HTML, plain markdown — a real alternative to Word and PowerPoint, free for everyone." },
-  ];
+  const scroller = useRef<HTMLElement>(null);
+  const [y, setY] = useState(0);
+  const [still, setStill] = useState(false);
+
+  useEffect(() => {
+    setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const root = scroller.current;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add("zet-in"); }),
+      { root, threshold: 0.18 },
+    );
+    root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const onScroll = () => {
+    const el = scroller.current;
+    if (!el || still) return;
+    requestAnimationFrame(() => setY(el.scrollTop));
+  };
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  const heroP = clamp01(y / 560);            // hero plate zoom + lift
+  const slideP = clamp01((y - 520) / 640);   // slide plate drifts in
+  const stripP = clamp01((y - 1500) / 900);  // capability strip slides sideways
+
   return (
-    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background px-4 py-8">
-      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-6xl flex-col">
-        <div className="mb-12 flex items-center justify-between">
-          <div className="flex items-baseline gap-3">
-            <div className="font-serif text-2xl font-semibold tracking-tight">zet-tel</div>
-            <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">a single page</span>
-          </div>
-          <button onClick={onClose} className="glass rounded-full px-4 py-1.5 text-xs text-muted-foreground transition hover:text-foreground">Skip intro</button>
-        </div>
-
-        <div className="grid flex-1 items-start gap-12 md:grid-cols-[1.1fr_0.9fr]">
-          <div className="zet-rise">
-            <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em] text-primary">Write · Present · Publish</p>
-            <h1 className="font-serif text-balance text-[2.6rem] font-semibold leading-[1.04] sm:text-7xl">
-              One text.<br />A document,<br /><span className="text-muted-foreground">then the slides.</span>
-            </h1>
-            <div className="gold-line mt-7" />
-            <p className="mt-7 max-w-xl text-base leading-7 text-muted-foreground">
-              zet-tel is a markdown studio in your browser: the calm of a writing app, the stage of a
-              presentation tool. Write once — read it as a page, present it as slides, export it as a
-              finished document. Free, no account, your words never leave your device unless you share them.
-            </p>
-
-            <div className="mt-9 flex flex-wrap gap-2">
-              <button onClick={onNew} className="rounded-full bg-foreground px-6 py-3 text-sm font-medium text-background shadow-pop transition hover:opacity-90">Start writing</button>
-              <button onClick={onPresent} className="glass rounded-full px-6 py-3 text-sm transition hover:text-primary">Try presentation</button>
-              <button onClick={onLearn} className="glass rounded-full px-6 py-3 text-sm transition hover:text-primary">Learn markdown</button>
-              <button onClick={onOpen} className="glass rounded-full px-6 py-3 text-sm transition hover:text-primary">Open file</button>
-            </div>
-
-            <div className="mt-10 grid gap-3 sm:grid-cols-2">
-              {features.map((f, i) => (
-                <div key={f.title} className={`zet-rise zet-rise-${i + 1} glass rounded-2xl p-4`}>
-                  <div className="font-serif text-[15px] font-semibold">{f.title}</div>
-                  <div className="mt-1 text-[12.5px] leading-5 text-muted-foreground">{f.desc}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-7 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-              <span>Quick keys</span>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘P</kbd><span>view</span>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">F5</kbd><span>present</span>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⇧⌘F</kbd><span>search</span>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘K</kbd><span>share</span>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘.</kbd><span>focus</span>
-            </div>
-          </div>
-
-          {/* The plate: one text, shown as page and slide */}
-          <div className="zet-rise zet-rise-2 space-y-4">
-            <div className="glass rounded-3xl p-6">
-              <div className="mb-4 flex items-center justify-between text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground">
-                <span>The page</span><span>zettel.md</span>
-              </div>
-              <div className="font-serif text-[26px] font-semibold leading-tight">On quiet tools</div>
-              <div className="gold-line mt-3" />
-              <p className="mt-4 font-serif text-[15px] leading-6 text-foreground/85">
-                A page should hold a thought the way a plate holds a photograph — nothing in front of it,
-                everything in service of it. Mathematics sits in the same line as prose: $E = mc^2$.
-              </p>
-              <div className="mt-4 rounded-xl bg-muted/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
-                ---&nbsp;&nbsp;<span className="text-primary">← this line starts a slide</span>
-              </div>
-            </div>
-            <div className="glass rounded-3xl p-6">
-              <div className="mb-4 flex items-center justify-between text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground">
-                <span>The slide</span><span>2 / 5</span>
-              </div>
-              <div className="font-serif text-[30px] font-semibold leading-tight">Less interface.<br />More page.</div>
-              <div className="gold-line mt-4" />
-              <p className="mt-4 text-[13px] leading-6 text-muted-foreground">
-                Same words, larger stage — keyboard navigation, overview grid, speaker notes, fullscreen.
-              </p>
-            </div>
-            <p className="px-2 text-center text-[11px] text-muted-foreground">
-              Light like paper, dark like evening — follows your system, or your choice in Settings.
-            </p>
-          </div>
+    <section ref={scroller} onScroll={onScroll} className="zet-noscroll fixed inset-0 z-[60] overflow-y-auto bg-background">
+      {/* Floating glass nav */}
+      <div className="pointer-events-none sticky top-0 z-20 px-3 pt-3">
+        <div className="glass pointer-events-auto mx-auto flex h-12 max-w-5xl items-center gap-3 rounded-full py-1.5 pl-5 pr-1.5">
+          <span className="font-serif text-[17px] font-semibold tracking-tight">zet-tel</span>
+          <span className="hidden text-[10px] uppercase tracking-[0.18em] text-muted-foreground sm:inline">a single page</span>
+          <button onClick={onClose} className="ml-auto rounded-full px-3 py-1.5 text-xs text-muted-foreground transition hover:text-foreground">Open the editor</button>
+          <button onClick={onNew} className="h-8 rounded-full bg-foreground px-4 text-[12.5px] font-medium text-background transition hover:opacity-90">Start writing</button>
         </div>
       </div>
+
+      {/* Hero — one text */}
+      <div className="mx-auto max-w-5xl px-5 pb-10 pt-16 text-center sm:pt-24">
+        <p className="zet-rise text-[11px] font-medium uppercase tracking-[0.24em] text-primary">Write · Present · Publish</p>
+        <h1
+          className="zet-rise zet-rise-1 mt-5 font-serif text-[3.4rem] font-semibold leading-[1.0] tracking-tight sm:text-[6.5rem]"
+          style={still ? undefined : { transform: `translateY(${y * 0.12}px)`, opacity: 1 - heroP * 0.55 }}
+        >
+          One text.
+        </h1>
+        <p className="zet-rise zet-rise-2 mx-auto mt-6 max-w-md text-balance text-[15px] leading-6 text-muted-foreground">
+          A calm notes app with a serious writing surface. A document, then the slides — free in your browser, no account.
+        </p>
+        <div className="zet-rise zet-rise-3 mt-8 flex flex-wrap justify-center gap-2">
+          <button onClick={onNew} className="rounded-full bg-foreground px-7 py-3 text-sm font-medium text-background shadow-pop transition hover:opacity-90">Start writing</button>
+          <button onClick={onPresent} className="glass rounded-full px-7 py-3 text-sm transition hover:text-primary">See it present</button>
+        </div>
+      </div>
+
+      {/* The editor, as a plate — scroll zooms it in */}
+      <div className="mx-auto max-w-5xl px-5" style={still ? undefined : { transform: `translateY(${-heroP * 26}px) scale(${0.94 + heroP * 0.06})` }}>
+        <EditorPlate />
+      </div>
+
+      {/* Then the slides */}
+      <div className="mx-auto max-w-5xl px-5 pb-6 pt-28 text-center sm:pt-36">
+        <h2 data-reveal className="zet-reveal font-serif text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl">
+          Then the slides.
+        </h2>
+        <div data-reveal className="zet-reveal gold-line mx-auto mt-6" />
+        <p data-reveal className="zet-reveal mx-auto mt-6 max-w-md text-balance text-[15px] leading-6 text-muted-foreground">
+          One line of three dashes starts a new slide. Nothing to convert, nothing to rebuild.
+        </p>
+      </div>
+      <div
+        className="mx-auto max-w-5xl px-5"
+        style={still ? undefined : { transform: `translateX(${(1 - slideP) * 56}px) translateY(${(1 - slideP) * 30}px)`, opacity: 0.25 + slideP * 0.75 }}
+      >
+        <SlidePlate />
+      </div>
+
+      {/* Three steps, shown not told */}
+      <div className="mx-auto max-w-5xl px-5 pt-28 sm:pt-36">
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { n: "1", t: "Write", d: "Plain markdown on a quiet page.", visual: <MiniLines /> },
+            { n: "2", t: "Present", d: "Press Present. The page is the deck.", visual: <MiniSlide /> },
+            { n: "3", t: "Share", d: "A link that carries the text itself.", visual: <MiniLink /> },
+          ].map((step) => (
+            <div key={step.n} data-reveal className="zet-reveal glass rounded-[28px] p-6">
+              <div className="flex h-32 items-center justify-center">{step.visual}</div>
+              <div className="mt-5 flex items-baseline gap-2.5">
+                <span className="font-serif text-lg font-semibold text-primary">{step.n}</span>
+                <span className="font-serif text-xl font-semibold">{step.t}</span>
+              </div>
+              <p className="mt-1.5 text-[13.5px] leading-5 text-muted-foreground">{step.d}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Five minutes — the whole language on one plate */}
+      <div className="mx-auto max-w-5xl px-5 pt-28 sm:pt-36">
+        <h2 data-reveal className="zet-reveal text-center font-serif text-[2.2rem] font-semibold tracking-tight sm:text-5xl">Five minutes. That is the manual.</h2>
+        <div data-reveal className="zet-reveal glass mx-auto mt-10 max-w-2xl rounded-[28px] px-7 py-4 sm:px-10">
+          {[
+            { src: "# A heading", out: <span className="font-serif text-[22px] font-semibold">A heading</span> },
+            { src: "**bold**, *quiet*", out: <span className="font-serif text-[17px]"><b>bold</b>, <i>quiet</i></span> },
+            { src: "- a list", out: <span className="font-serif text-[17px]">•&nbsp; a list</span> },
+            { src: "$E = mc^2$", out: <span className="font-serif text-[17px] italic">E = mc²</span> },
+            { src: "---", out: <span className="text-[12px] font-medium uppercase tracking-[0.14em] text-primary">new slide</span> },
+          ].map((row, i) => (
+            <div key={row.src} className={`flex items-center gap-4 py-3.5 ${i > 0 ? "border-t border-border/60" : ""}`}>
+              <code className="w-36 shrink-0 font-mono text-[13px] text-muted-foreground sm:w-44">{row.src}</code>
+              <span className="text-primary">→</span>
+              <span>{row.out}</span>
+            </div>
+          ))}
+        </div>
+        <p data-reveal className="zet-reveal mt-6 text-center text-[13px] text-muted-foreground">
+          Tables, diagrams, code and runnable Python are there when you want them —{" "}
+          <button onClick={onLearn} className="font-medium text-primary underline-offset-4 hover:underline">learn markdown in the app</button>.
+        </p>
+      </div>
+
+      {/* Capability strip — drifts sideways with scroll */}
+      <div className="overflow-hidden pt-24 sm:pt-32" aria-hidden="true">
+        <div
+          className="flex w-max gap-4 px-5"
+          style={still ? undefined : { transform: `translateX(${-stripP * 340}px)` }}
+        >
+          {[
+            { t: "Math", v: <span className="font-serif text-3xl italic">∫ e<sup>−x²</sup> dx = √π</span> },
+            { t: "Diagrams", v: <span className="flex items-center gap-2 text-[12px]"><span className="rounded-lg bg-muted px-2.5 py-1.5">Write</span><span className="text-primary">→</span><span className="rounded-lg bg-muted px-2.5 py-1.5">Slides</span></span> },
+            { t: "Code", v: <code className="font-mono text-[13px]">const page = one(text)</code> },
+            { t: "Python", v: <code className="font-mono text-[13px]">print("hello") <span className="text-primary">▶ runs</span></code> },
+            { t: "Tables", v: <span className="grid grid-cols-3 gap-px overflow-hidden rounded-lg bg-border text-center text-[11px]">{["a", "b", "c", "1", "2", "3"].map((c) => <span key={c} className="bg-surface px-3 py-1.5">{c}</span>)}</span> },
+            { t: "Publish", v: <span className="flex gap-1.5 text-[11px] font-medium">{["PDF", "HTML", "PPTX", "MD"].map((f) => <span key={f} className="rounded-full bg-muted px-2.5 py-1">{f}</span>)}</span> },
+          ].map((card) => (
+            <div key={card.t} className="glass flex h-44 w-64 shrink-0 flex-col justify-between rounded-[28px] p-6">
+              <span className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{card.t}</span>
+              <div className="flex flex-1 items-center">{card.v}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Close */}
+      <div className="mx-auto max-w-5xl px-5 pb-24 pt-28 text-center sm:pt-36">
+        <h2 data-reveal className="zet-reveal font-serif text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl">
+          Less interface.<br /><span className="text-muted-foreground">More page.</span>
+        </h2>
+        <div data-reveal className="zet-reveal mt-10 flex flex-wrap justify-center gap-2">
+          <button onClick={onNew} className="rounded-full bg-foreground px-7 py-3 text-sm font-medium text-background shadow-pop transition hover:opacity-90">Start writing</button>
+          <button onClick={onOpen} className="glass rounded-full px-7 py-3 text-sm transition hover:text-primary">Open a file</button>
+        </div>
+        <p className="mt-10 text-[11.5px] text-muted-foreground">Light like paper, dark like evening. Autosaved on this device, always.</p>
+      </div>
     </section>
+  );
+}
+
+/* The editor drawn as it looks: source left, page right, glass chrome. */
+function EditorPlate() {
+  return (
+    <div className="glass overflow-hidden rounded-[28px] shadow-pop">
+      <div className="flex items-center gap-2 px-4 py-3 sm:px-5">
+        <span className="font-serif text-[15px] font-semibold">zet-tel</span>
+        <span className="hidden text-[11.5px] text-muted-foreground sm:inline">on-quiet-tools.md</span>
+        <span className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[10.5px] sm:flex">
+          {["Write", "Split", "Read", "Live"].map((m) => (
+            <span key={m} className={`rounded-full px-2.5 py-0.5 ${m === "Split" ? "bg-background shadow-soft" : "text-muted-foreground"}`}>{m}</span>
+          ))}
+        </span>
+        <span className="ml-auto rounded-full bg-foreground px-3 py-1 text-[11px] font-medium text-background sm:ml-0">Present</span>
+        <span className="hidden text-[11.5px] text-muted-foreground sm:inline">Share</span>
+        <span className="hidden text-[11.5px] text-muted-foreground sm:inline">Export</span>
+        <span className="text-muted-foreground">•••</span>
+      </div>
+      <div className="grid border-t border-border/60 md:grid-cols-2 lg:grid-cols-[200px_1fr_1fr]">
+        {/* Notes list — open it and write, nothing to learn */}
+        <div className="hidden border-r border-border/60 px-3 py-4 lg:block">
+          <div className="px-2 pb-2 text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Notes</div>
+          {[
+            { t: "On quiet tools", d: "Today", active: true },
+            { t: "Melencolia — draft", d: "Yesterday", active: false },
+            { t: "Lecture notes", d: "Tue", active: false },
+            { t: "Ideas, unsorted", d: "Mon", active: false },
+          ].map((note) => (
+            <div key={note.t} className={`rounded-xl px-2.5 py-2 ${note.active ? "bg-muted/70" : ""}`}>
+              <div className="truncate font-serif text-[13.5px] font-semibold">{note.t}</div>
+              <div className="text-[10.5px] text-muted-foreground">{note.d}</div>
+            </div>
+          ))}
+          <div className="px-2 pt-3 text-[11.5px] text-muted-foreground">+ New note</div>
+        </div>
+        <div className="px-6 py-7 font-mono text-[12.5px] leading-6 text-muted-foreground sm:px-8">
+          <div><span className="text-primary">#</span> <span className="text-foreground">On quiet tools</span></div>
+          <div className="mt-3">A page should hold a thought the</div>
+          <div>way a plate holds a photograph —</div>
+          <div>nothing in front of it.</div>
+          <div className="mt-3">Math sits in the same line:</div>
+          <div><span className="text-primary">$E = mc^2$</span> and code <span className="text-primary">`x = 42`</span>.</div>
+          <div className="mt-4 text-primary">---</div>
+          <div className="mt-3"><span className="text-primary">##</span> <span className="text-foreground">Less interface.</span></div>
+          <div>More page.<span className="zet-caret ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 bg-primary" /></div>
+        </div>
+        <div className="border-t border-border/60 px-6 py-7 sm:px-8 md:border-l md:border-t-0">
+          <div className="font-serif text-[30px] font-semibold leading-tight">On quiet tools</div>
+          <div className="gold-line mt-3" />
+          <p className="mt-4 font-serif text-[15.5px] leading-7 text-foreground/85">
+            A page should hold a thought the way a plate holds a photograph — nothing in front of it,
+            everything in service of it.
+          </p>
+          <p className="mt-3 font-serif text-[15.5px] leading-7 text-foreground/85">
+            Math sits in the same line: <i>E = mc²</i> and code <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12.5px]">x = 42</code>.
+          </p>
+        </div>
+      </div>
+      <div className="flex justify-center pb-4">
+        <span className="glass flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] text-muted-foreground">
+          <span className="px-1.5 font-medium text-foreground/80">H</span><b className="px-1.5 text-foreground/80">B</b><i className="px-1.5 text-foreground/80">I</i>
+          <span className="mx-1 h-4 w-px bg-border" /><span className="px-1.5">•</span><span className="px-1.5">Link</span>
+          <span className="mx-1 h-4 w-px bg-border" /><span className="px-1.5">Slide</span><span className="px-1.5">Insert ▾</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* The same words on stage. */
+function SlidePlate() {
+  return (
+    <div className="relative overflow-hidden rounded-[28px] bg-[#171410] px-7 py-12 text-[#f0e8d8] shadow-pop sm:px-14 sm:py-20">
+      <div className="text-[10.5px] uppercase tracking-[0.2em] text-[#a99c86]">The slide · same text</div>
+      <div className="mt-6 font-serif text-[2.4rem] font-semibold leading-[1.05] sm:text-6xl">Less interface.<br />More page.</div>
+      <div className="gold-line mt-7" />
+      <p className="mt-6 max-w-md text-[14px] leading-6 text-[#a99c86]">
+        Keyboard navigation, overview, speaker notes, fullscreen — and PowerPoint when you need it.
+      </p>
+      <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/10">
+        <div className="h-full w-2/5 bg-[#c9a45c]" />
+      </div>
+      <span className="absolute bottom-4 right-6 text-[11px] text-[#a99c86]">2 / 5</span>
+    </div>
+  );
+}
+
+function MiniLines() {
+  return (
+    <div className="w-36 space-y-2">
+      <div className="h-2.5 w-20 rounded-full bg-foreground/70" />
+      <div className="h-1.5 w-full rounded-full bg-muted-foreground/35" />
+      <div className="h-1.5 w-11/12 rounded-full bg-muted-foreground/35" />
+      <div className="h-1.5 w-3/5 rounded-full bg-muted-foreground/35" />
+      <div className="gold-line" style={{ width: 40 }} />
+    </div>
+  );
+}
+function MiniSlide() {
+  return (
+    <div className="flex h-24 w-40 flex-col justify-center rounded-2xl bg-[#171410] px-4 text-[#f0e8d8]">
+      <div className="font-serif text-[17px] font-semibold leading-tight">More page.</div>
+      <div className="gold-line mt-2" style={{ width: 32 }} />
+    </div>
+  );
+}
+function MiniLink() {
+  return (
+    <div className="glass max-w-full truncate rounded-full px-4 py-2 font-mono text-[11px] text-muted-foreground">
+      zet-tel<span className="text-primary">#s=…</span>
+    </div>
   );
 }
 
@@ -1382,7 +1615,7 @@ function IconBtn({ children, onClick, label, className = "" }: { children: React
   );
 }
 
-function Popover({ children, onClose, alignRight, wide }: { children: React.ReactNode; onClose: () => void; alignRight?: boolean; wide?: boolean }) {
+function Popover({ children, onClose, alignRight, wide, tall }: { children: React.ReactNode; onClose: () => void; alignRight?: boolean; wide?: boolean; tall?: boolean }) {
   useEffect(() => {
     const h = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
@@ -1395,7 +1628,7 @@ function Popover({ children, onClose, alignRight, wide }: { children: React.Reac
     <div className="mx-auto w-full max-w-[1100px] px-2 sm:px-0">
       <div
         data-pop
-        className={`glass-strong absolute mt-1.5 ${alignRight ? "right-2 sm:right-3" : "left-2 sm:left-3"} ${wide ? "w-[300px]" : "w-[220px]"} overflow-hidden rounded-2xl p-1 text-[13px] shadow-pop`}
+        className={`glass-strong zet-pop absolute mt-1.5 ${alignRight ? "right-2 sm:right-3" : "left-2 sm:left-3"} ${wide ? "w-[300px]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[82dvh] overflow-y-auto" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
       >
         {children}
       </div>
@@ -1407,7 +1640,7 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
   return (
     <button
       onMouseDown={(e) => { e.preventDefault(); onClick(); }}
-      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-foreground/90 hover:bg-accent"
+      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-foreground/90 transition hover:bg-accent"
     >
       <span>{children}</span>
       {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
@@ -1422,7 +1655,7 @@ function TB({ children, onClick, title }: { children: React.ReactNode; onClick: 
     <button
       onMouseDown={(e) => { e.preventDefault(); onClick(); }}
       title={title}
-      className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-md px-1.5 text-foreground/80 hover:bg-background hover:text-foreground"
+      className="inline-flex h-7 min-w-[30px] items-center justify-center rounded-full px-1.5 text-foreground/80 transition hover:bg-muted hover:text-foreground"
     >
       {children}
     </button>
@@ -1479,10 +1712,7 @@ function KBLine({ k, children }: { k: string; children: React.ReactNode }) {
 /* ---------- icons ---------- */
 
 function SearchIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>; }
-function TypewriterIcon({ active }: { active?: boolean }) { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={active ? "text-primary" : ""}><path d="M4 6h16M4 12h10M4 18h13"/></svg>; }
 function ShareIcon() { return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>; }
-function ClockIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>; }
-function GearIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>; }
 function DotsIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>; }
 function PresentIcon() { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4"/><path d="m8 20 4-4 4 4"/></svg>; }
 function EyeIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>; }

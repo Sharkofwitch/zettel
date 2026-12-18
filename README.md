@@ -1,10 +1,10 @@
 # zet-tel
 
-A single page that becomes everything: a browser-based markdown studio
-inspired by iA Writer and iA Presenter. Write a text like a document,
+A single page that becomes everything: a calm notes app in the
+browser with a serious writing surface. Write a text like a document,
 present the same text as slides (`---` starts a new slide), export it
-as a finished PDF, HTML page, PowerPoint or plain markdown — a real
-alternative to Word and PowerPoint, free for everyone, no account.
+as a finished PDF, HTML page, slide deck or plain markdown — free for
+everyone, no account, no learning curve.
 
 Your words stay on your device: texts live in the browser's
 localStorage (keys `zet.tel:*`, unchanged since the first version, so
