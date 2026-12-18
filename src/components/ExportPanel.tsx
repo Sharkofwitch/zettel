@@ -83,9 +83,9 @@ export function ExportPanel(p: Props) {
         </div>
       </header>
 
-      <div className="grid flex-1 overflow-hidden md:grid-cols-[1fr_440px]">
+      <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[1fr_440px]">
         {/* left — choices */}
-        <div className="scroll-clean overflow-y-auto px-4 py-6 sm:px-8">
+        <div className="scroll-clean min-h-0 overflow-y-auto px-4 py-6 sm:px-8">
           <div className="mx-auto max-w-3xl">
             <div className="mb-6 flex flex-wrap gap-2 text-[11px]">
               <Chip>{stats.words} words</Chip>
@@ -124,9 +124,9 @@ export function ExportPanel(p: Props) {
         </div>
 
         {/* right — preview */}
-        <aside className="hidden border-l border-border/60 bg-muted/20 p-4 md:flex md:flex-col">
+        <aside className="hidden min-h-0 border-l border-border/60 bg-muted/20 p-4 md:flex md:flex-col">
           <div className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Preview</div>
-          <div className="scroll-clean flex-1 overflow-y-auto rounded-2xl border border-border bg-background p-5 shadow-soft">
+          <div className="scroll-clean min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-5 shadow-soft">
             {preview ? (
               <div className="prose-zet text-[14px]" dangerouslySetInnerHTML={{ __html: preview }} />
             ) : (

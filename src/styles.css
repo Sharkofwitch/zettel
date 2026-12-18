@@ -230,11 +230,11 @@
 .prose-zet a { color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; }
 .prose-zet blockquote {
   border-left: 3px solid var(--szark-gold);
-  background: color-mix(in oklab, var(--surface) 72%, transparent);
+  background: var(--code-bg);
   border-radius: 0 12px 12px 0;
   padding: 0.35em 1.1em;
   margin: 1em 0;
-  color: var(--color-muted-foreground);
+  color: color-mix(in oklab, var(--color-foreground) 82%, transparent);
   font-style: italic;
 }
 .prose-zet ul { list-style: disc; padding-left: 1.4em; margin: 0.8em 0; }
@@ -292,6 +292,13 @@
 .hljs-comment, .hljs-quote { color: var(--code-comment); font-style: italic; }
 .hljs-title, .hljs-section, .hljs-type, .hljs-class .hljs-title { color: var(--code-title); }
 .hljs-variable, .hljs-params, .hljs-property { color: var(--code-ink); }
+/* Diagram edge labels sit on the warm plate, never white chips. */
+.prose-zet .edgeLabel rect { fill: var(--code-bg); }
+.prose-zet .edgeLabel foreignObject div {
+  background: var(--code-bg) !important;
+  color: var(--code-ink) !important;
+}
+.prose-zet .edgeLabel span { background: transparent !important; color: var(--code-ink); }
 .prose-zet table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
 .prose-zet th, .prose-zet td { border-bottom: 1px solid color-mix(in oklab, var(--szark-gold) 35%, transparent); padding: 0.5em 0.75em; text-align: left; }
 .prose-zet th { font-family: var(--font-serif); color: var(--gold-text); font-weight: 600; }
@@ -315,6 +322,11 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+.present-slide-thumb {
+  height: 630px;
+  min-height: 630px;
+  overflow: hidden;
 }
 .present-slide .prose-zet {
   font-size: 27px;
@@ -392,10 +404,11 @@
 /* Scrolled text fades at the top edge instead of cutting hard
    against the header pill. Pair with top padding inside the scroller
    so the first line rests below the fade zone. */
-.zet-scroll-fade {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black 26px);
-  mask-image: linear-gradient(to bottom, transparent, black 26px);
-}
+/* No CSS masks on scroll containers: WebKit paints a masked
+   overflow container as a solid black block (the rendered preview
+   vanished on mobile in Split/Read/Live while Write, unmasked, was
+   clean). The top fade is a sticky gradient overlay in the markup
+   instead — same reading, no mask. */
 .zet-noscroll { scrollbar-width: none; }
 .zet-noscroll::-webkit-scrollbar { display: none; }
 
@@ -418,7 +431,4 @@
 .zet-source-backdrop .src-mark { color: var(--gold-text); }
 
 /* Capability strip: fade at both edges so the cut reads as scrollable. */
-.zet-fade-x {
-  -webkit-mask-image: linear-gradient(to right, transparent, black 48px, black calc(100% - 48px), transparent);
-  mask-image: linear-gradient(to right, transparent, black 48px, black calc(100% - 48px), transparent);
-}
+/* (zet-fade-x mask removed for the same WebKit reason; unused.) */

@@ -281,21 +281,21 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
               <div className="mx-auto max-w-5xl">
                 <div className="mb-5 flex items-center justify-between">
                   <div className="font-serif text-2xl font-semibold">All slides</div>
-                  <button onClick={() => setOverview(false)} className="sheet rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground">Close · G</button>
+                  <button onClick={() => setOverview(false)} className="sheet rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground">Back · G</button>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {slides.map((slide, i) => (
                     <button
                       key={`${slide.title}-${i}`}
                       onClick={() => { setIndex(i); setOverview(false); }}
-                      className={`sheet zet-rise relative aspect-video w-full overflow-hidden rounded-2xl text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
+                      style={{ aspectRatio: "16 / 9" }} className={`sheet zet-rise relative w-full overflow-hidden rounded-2xl p-0 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
                     >
                       {/* The card itself is exactly 16:9 and the slide
                           fills it edge to edge; the caption floats
                           inside instead of stretching the card to 3:2
                           with a void under the slide. */}
                       <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
-                        <ScaledSlide body={slide.body} features={features} />
+                        <ScaledSlide body={slide.body} features={features} thumb />
                       </div>
                       <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-baseline gap-2 rounded-full bg-background/85 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         <span className="shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")} / {slides.length}</span>
@@ -323,7 +323,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         )}
 
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
-        <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
+        <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${overview ? "hidden" : chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
           {more && <div className="scrim fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
           <div className="relative z-10 mx-auto w-full max-w-[560px]">
           <div className="sheet relative flex h-12 w-full items-center gap-1 overflow-hidden rounded-full border border-border px-1.5">
@@ -434,7 +434,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
 /* One design size (1120×630), scaled to fit its box — the whole
    slide is always visible, centred, never clipped by chrome.
    Used for the stage and for overview thumbnails alike. */
-function ScaledSlide({ body, features, animate }: { body: string; features: MdFeatures; animate?: boolean }) {
+function ScaledSlide({ body, features, animate, thumb }: { body: string; features: MdFeatures; animate?: boolean; thumb?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
@@ -447,6 +447,11 @@ function ScaledSlide({ body, features, animate }: { body: string; features: MdFe
       const bw = box.clientWidth;
       const bh = box.clientHeight;
       if (!bw || !bh) return;
+      // Thumbnails: the card is exactly 16:9, so scale by width
+      // alone and let the fixed 630px slide fill it edge to edge —
+      // fitting by content height left sparse slides top-anchored
+      // with a void under them.
+      if (thumb) { setScale(bw / 1120); return; }
       const contentH = Math.max(630, inner.offsetHeight);
       setScale(Math.min(bw / 1120, bh / contentH));
     };
@@ -457,7 +462,7 @@ function ScaledSlide({ body, features, animate }: { body: string; features: MdFe
     let cancelled = false;
     document.fonts?.ready.then(() => { if (!cancelled) fit(); }).catch(() => {});
     return () => { cancelled = true; ro.disconnect(); };
-  }, [body]);
+  }, [body, thumb]);
 
   return (
     <div ref={boxRef} className="absolute inset-0 overflow-hidden">
@@ -475,7 +480,7 @@ function ScaledSlide({ body, features, animate }: { body: string; features: MdFe
           transformOrigin: "center",
         }}
       >
-        <div ref={innerRef} className={`present-slide ${animate ? "zet-slide-in" : ""}`}>
+        <div ref={innerRef} className={`present-slide ${thumb ? "present-slide-thumb" : ""} ${animate ? "zet-slide-in" : ""}`}>
           <MarkdownPreview source={body} features={features} />
         </div>
       </div>

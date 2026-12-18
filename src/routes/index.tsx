@@ -499,7 +499,7 @@ function Index() {
       : "background:#f7f2e9;color:#2b2620";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#f5eddc"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;color:${dark ? "#a99c86" : "#7a6f5f"};font-style:italic}.not-prose>div:first-child{display:none}.not-prose{background:transparent;border:none;box-shadow:none;padding:0;margin:1.2em 0;color:inherit}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#f5eddc"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;background:${dark ? "#262019" : "#f5eddc"};border-radius:0 12px 12px 0;color:${dark ? "#d8cbb2" : "#4a4033"};font-style:italic}.edgeLabel rect{fill:${dark ? "#262019" : "#f5eddc"}}.edgeLabel foreignObject div{background:${dark ? "#262019" : "#f5eddc"} !important;color:${dark ? "#f0e8d8" : "#2b2620"} !important}.not-prose>div:first-child{display:none}.not-prose{background:transparent;border:none;box-shadow:none;padding:0;margin:1.2em 0;color:inherit}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
     triggerDownload(html, "text/html;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.html`);
     flash("HTML exported");
@@ -865,8 +865,9 @@ ${cover}
             />
           </div>
 
-          {/* Mobile mode tabs — second row of the same bar */}
-          {!menu && (
+          {/* Mobile mode tabs — second row of the same bar. Always
+              mounted: unmounting it while a menu is open shrank the
+              chrome and made the page jump. */}
           <div className="flex justify-center pb-0.5 pt-1 sm:hidden">
             <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11.5px]">
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
@@ -882,7 +883,6 @@ ${cover}
               ))}
             </div>
           </div>
-          )}
           </div>
 
           {/* Dropdowns */}
@@ -1017,10 +1017,11 @@ ${cover}
               ) : (
                 <div
                   onClick={() => setLiveEditing(true)}
-                  className="zet-noscroll zet-scroll-fade h-[calc(100dvh-15.75rem)] sm:h-[calc(100dvh-13.25rem)] cursor-text overflow-y-auto px-1 pb-10 pt-7"
+                  className="zet-noscroll h-[calc(100dvh-15.75rem)] sm:h-[calc(100dvh-13.25rem)] cursor-text overflow-y-auto bg-background px-1 pb-10 pt-7 text-foreground"
                   role="textbox"
                   aria-label="Tap to edit"
                 >
+                  <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 -mt-7 h-7 bg-gradient-to-b from-background to-transparent" />
                   {text.trim() ? (
                     <MarkdownPreview source={text} features={features} />
                   ) : (
@@ -1072,8 +1073,9 @@ ${cover}
             <div
               ref={showSplit ? previewRef : undefined}
               onScroll={showSplit ? (e) => syncSplit(e.currentTarget, editorRef.current) : undefined}
-              className={`zet-noscroll zet-scroll-fade overflow-y-auto px-1 pb-10 ${showSplit ? "h-[34dvh] border-t border-border pt-7 md:h-[calc(100dvh-11.5rem)] md:border-l md:border-t-0 md:pl-5" : "h-[calc(100dvh-14rem)] pt-7 sm:h-[calc(100dvh-11.5rem)] [&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]"}`}
+              className={`zet-noscroll overflow-y-auto bg-background px-1 pb-10 text-foreground ${showSplit ? "h-[34dvh] border-t border-border pt-7 md:h-[calc(100dvh-11.5rem)] md:border-l md:border-t-0 md:pl-5" : "h-[calc(100dvh-14rem)] pt-7 sm:h-[calc(100dvh-11.5rem)] [&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]"}`}
             >
+              <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 -mt-7 h-7 bg-gradient-to-b from-background to-transparent" />
               <MarkdownPreview source={text} features={features} />
             </div>
           )}
@@ -1734,7 +1736,7 @@ function Popover({ children, onClose, alignRight, wide, tall }: { children: Reac
     <div className="relative mx-auto w-full max-w-[1100px]">
       <div
         data-pop
-        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[82dvh] overflow-y-auto" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
+        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[calc(100dvh-9.75rem)] overflow-y-auto overscroll-contain" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
       >
         {children}
       </div>

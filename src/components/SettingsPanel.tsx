@@ -76,7 +76,7 @@ export function SettingsPanel(p: Props) {
 
       <div className="grid min-h-0 grid-cols-1 md:grid-cols-[220px_1fr] overflow-hidden">
         {/* Sidebar */}
-        <nav className="scroll-clean overflow-y-auto border-b border-border/60 p-2 md:border-b-0 md:border-r">
+        <nav className="scroll-clean relative overflow-y-auto border-b border-border/60 p-2 md:border-b-0 md:border-r">
           <div className="zet-noscroll flex gap-1 overflow-x-auto px-1 md:flex-col md:overflow-visible md:px-0">
             {NAV.map((n) => (
               <button
@@ -93,6 +93,8 @@ export function SettingsPanel(p: Props) {
               </button>
             ))}
           </div>
+          {/* Scroll affordance: the tab row continues past the edge. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--surface-elevated)] to-transparent md:hidden" />
         </nav>
 
         {/* Content */}
