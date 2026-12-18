@@ -40,6 +40,14 @@ export type EditorProps = {
   onTyping?: () => void;
   /** 1-based source line at the top of the viewport (split sync). */
   onTopLine?: (line: number) => void;
+  /** Staged inside a plate (product page): compact padding so the
+   *  text fits the plate, and wheel/touch scroll chains to the page
+   *  instead of being trapped by the textarea. Defaults preserve the
+   *  full-screen editor exactly. */
+  embedded?: boolean;
+  readOnly?: boolean;
+  /** Caret position the backdrop starts from (focus dimming). */
+  initialCaret?: number;
 };
 
 const LINE_HEIGHT = 1.75;
@@ -224,7 +232,7 @@ const PAIRS: Record<string, string> = {
 };
 
 export function Editor(p: EditorProps) {
-  const [caret, setCaret] = useState(0);
+  const [caret, setCaret] = useState(p.initialCaret ?? 0);
   const [innerWidth, setInnerWidth] = useState<number | undefined>(undefined);
   const backdropInnerRef = useRef<HTMLDivElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -245,8 +253,12 @@ export function Editor(p: EditorProps) {
     [p.focus, p.focusSentence, p.value, caret],
   );
 
-  const padTop = p.typewriter ? "42dvh" : `${PAD_TOP}px`;
-  const padBottom = p.typewriter ? "46dvh" : "38dvh";
+  const padTop = p.embedded
+    ? p.typewriter ? "176px" : "14px"
+    : p.typewriter ? "42dvh" : `${PAD_TOP}px`;
+  const padBottom = p.embedded
+    ? p.typewriter ? "176px" : "14px"
+    : p.typewriter ? "46dvh" : "38dvh";
   const fontFamily = p.serif ? "var(--font-serif)" : "var(--font-mono)";
   const sharedStyle: React.CSSProperties = {
     fontSize: `${p.fontSize}px`,
@@ -490,11 +502,12 @@ export function Editor(p: EditorProps) {
         onWheel={() => cancelAnimationFrame(animRef.current)}
         onTouchMove={() => cancelAnimationFrame(animRef.current)}
         autoFocus={p.autoFocus}
+        readOnly={p.readOnly}
         spellCheck
         autoCapitalize="sentences"
         placeholder={p.placeholder}
         aria-label="Note editor"
-        style={sharedStyle}
+        style={p.embedded ? { ...sharedStyle, overscrollBehavior: "auto" } : sharedStyle}
         className="zet-source scroll-clean relative h-full w-full resize-none overflow-y-auto overscroll-contain bg-transparent outline-none placeholder:text-muted-foreground/50"
       />
     </div>

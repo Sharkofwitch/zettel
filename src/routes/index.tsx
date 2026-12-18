@@ -1,11 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components/MarkdownPreview";
 import { Editor, applyEdit } from "@/components/Editor";
 import { LibraryPanel } from "@/components/LibraryPanel";
 import { RemoteCursors } from "@/components/RemoteCursors";
-import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { useCollab } from "@/lib/use-collab";
 import {
   storeImage, inlineZettelImagesInHtml, imageHashesIn, resolveToDataUrl, storeDataUrl,
@@ -130,6 +129,7 @@ function readJson<T>(key: string): T | null {
 }
 
 function Index() {
+  const navigate = useNavigate();
   const [notes, setNotes] = useState<Note[]>(() => [makeNote("zettel.md", SAMPLE)]);
   const [activeId, setActiveId] = useState(() => notes[0]?.id ?? "");
   const [mode, setMode] = useState<Mode>("write");
@@ -159,7 +159,6 @@ function Index() {
   const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
   const [presentation, setPresentation] = useState(false);
   const [learn, setLearn] = useState(false);
-  const [welcome, setWelcome] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [docPanelOpen, setDocPanelOpen] = useState(false);
@@ -260,6 +259,14 @@ function Index() {
   // never take the rest (or the text) down with it. ──────────────
   useEffect(() => {
     const hash = window.location.hash;
+    // Intents from the product page (/product): "Start writing",
+    // "See it present", "learn markdown". Consumed once and stripped
+    // from the URL immediately, so a reload never repeats them.
+    const intent = new URLSearchParams(window.location.search).get("intent");
+    if (intent) {
+      history.replaceState(null, "", window.location.pathname + hash);
+      try { localStorage.setItem(LS.welcomed, "1"); } catch {}
+    }
     const lib = readJson<Library>(LS.library);
     let initial: Note[] = [];
     let initialActive = "";
@@ -280,8 +287,9 @@ function Index() {
       const first = makeNote(savedName || "zettel.md", savedDoc ?? SAMPLE);
       initial = [first];
       initialActive = first.id;
-      if (!savedDoc && !localStorage.getItem(LS.welcomed) && !hash.startsWith("#s") && !hash.startsWith("#room=")) {
-        setWelcome(true);
+      if (!savedDoc && !intent && !localStorage.getItem(LS.welcomed) && !hash.startsWith("#s") && !hash.startsWith("#room=")) {
+        // First visit: the product page is its own route now.
+        void navigate({ to: "/product", replace: true });
       }
     }
     setNotes(initial);
@@ -316,6 +324,34 @@ function Index() {
     if (!m && liveCfg.mobileDefault && window.innerWidth < 768) setMode("live");
     if (liveCfg.alwaysEditing) setLiveEditing(true);
     setHydrated(true);
+
+    // Product-page intents. "Start writing" always creates a new
+    // note — words typed into the product page's live editor plate
+    // travel with it — and never touches an existing one.
+    if (intent === "new") {
+      let draft = "";
+      try {
+        draft = sessionStorage.getItem("zet.tel:product-draft") ?? "";
+        sessionStorage.removeItem("zet.tel:product-draft");
+      } catch {}
+      const note = makeNote("untitled.md", draft.trim() ? draft : "# Untitled\n\n");
+      setNotes((prev) => [note, ...prev]);
+      setActiveId(note.id);
+      stateRef.current = { ...stateRef.current, activeId: note.id };
+      if (m === "read") setMode("write");
+      setLiveEditing(true);
+      window.setTimeout(() => {
+        const ta = editorRef.current;
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        }
+      }, 80);
+    } else if (intent === "present") {
+      setPresentation(true);
+    } else if (intent === "learn") {
+      setLearn(true);
+    }
 
     // Shared text and rooms open as their own note. Your notes are
     // never overwritten by a link someone sent you.
@@ -790,9 +826,7 @@ ${EXPORT_HEAD}
     }
   };
 
-  const dismissWelcome = () => {
-    setWelcome(false);
-    setMenu(null);
+  const markWelcomed = () => {
     safeSet(LS.welcomed, "1");
   };
 
@@ -814,7 +848,7 @@ ${EXPORT_HEAD}
     createNote(kind === "beginner" ? "getting-started.md" : kind === "advanced" ? "advanced.md" : "cheatsheet.md", guide);
     setLearn(false);
     setMenu(null);
-    dismissWelcome();
+    markWelcomed();
     flash("Guide opened as a new note");
   };
 
@@ -992,7 +1026,7 @@ ${EXPORT_HEAD}
     return () => window.removeEventListener("mousemove", show);
   }, []);
 
-  const anyOverlay = presentation || welcome || settingsOpen || exportOpen || docPanelOpen || learn || searchOpen || quickOpen || editingImage !== null;
+  const anyOverlay = presentation || settingsOpen || exportOpen || docPanelOpen || learn || searchOpen || quickOpen || editingImage !== null;
 
   // ── Keyboard: one table, no conflicts, no firing behind panels ─
   useEffect(() => {
@@ -1043,8 +1077,8 @@ ${EXPORT_HEAD}
   });
 
   useEffect(() => {
-    if (settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen || welcome) setMenu(null);
-  }, [settingsOpen, exportOpen, searchOpen, docPanelOpen, learn, quickOpen, welcome]);
+    if (settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen) setMenu(null);
+  }, [settingsOpen, exportOpen, searchOpen, docPanelOpen, learn, quickOpen]);
 
   const overlayOpen = menu !== null || settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen;
   const showDock = !overlayOpen && showToolbar && (mode === "write" || mode === "split" || (mode === "live" && liveEditing));
@@ -1151,7 +1185,7 @@ ${EXPORT_HEAD}
               <LibraryIcon />
             </button>
             <button
-              onClick={() => { setWelcome(true); setMenu(null); }}
+              onClick={() => { setMenu(null); void navigate({ to: "/product" }); }}
               className="hidden shrink-0 font-serif text-[17px] font-semibold tracking-tight transition hover:text-primary min-[430px]:block"
               title="zet-tel product page"
             >
@@ -1274,7 +1308,7 @@ ${EXPORT_HEAD}
             <MenuGroup>App</MenuGroup>
             <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn markdown…</MenuItem>
             <MenuItem onClick={() => { setSettingsOpen(true); setMenu(null); }}>Settings…</MenuItem>
-            <MenuItem onClick={() => { setWelcome(true); setMenu(null); }}>Product page…</MenuItem>
+            <MenuItem onClick={() => { setMenu(null); void navigate({ to: "/product" }); }}>Product page…</MenuItem>
           </Popover>
         )}
 
@@ -1472,16 +1506,6 @@ ${EXPORT_HEAD}
         </button>
       )}
 
-      {welcome && (
-        <WelcomeScreen
-          onClose={dismissWelcome}
-          onNew={() => { createNote("untitled.md", "# Untitled\n\n"); dismissWelcome(); }}
-          onLearn={() => { setLearn(true); dismissWelcome(); }}
-          onOpen={() => { fileInputRef.current?.click(); dismissWelcome(); }}
-          onPresent={() => { setPresentation(true); dismissWelcome(); }}
-        />
-      )}
-
       {quickOpen && (
         <QuickOpen
           notes={notes}
@@ -1610,7 +1634,7 @@ ${EXPORT_HEAD}
           minutes={stats.minutes}
           templates={templates()}
           versions={versions}
-          onNewPage={() => { createNote("untitled.md", ""); setDocPanelOpen(false); dismissWelcome(); flash("New note"); }}
+          onNewPage={() => { createNote("untitled.md", ""); setDocPanelOpen(false); markWelcomed(); flash("New note"); }}
           onOpenSample={() => { createNote("zettel.md", SAMPLE); setDocPanelOpen(false); flash("Sample added as a new note"); }}
           onOpenLearn={() => { setLearn(true); setDocPanelOpen(false); }}
           onOpenPresentation={() => { setPresentation(true); setDocPanelOpen(false); }}

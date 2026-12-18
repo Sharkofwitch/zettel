@@ -462,8 +462,8 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
 
 /* One design size (1120×630), scaled to fit its box — the whole
    slide is always visible, centred, never clipped by chrome.
-   Used for the stage and for overview thumbnails alike. */
-function ScaledSlide({ body, features, animate, thumb }: { body: string; features: MdFeatures; animate?: boolean; thumb?: boolean }) {
+   Used for the stage, overview thumbnails and the product page. */
+export function ScaledSlide({ body, features, animate, thumb }: { body: string; features: MdFeatures; animate?: boolean; thumb?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);

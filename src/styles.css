@@ -530,3 +530,37 @@
 .prose-zet sup a { text-decoration: none; padding: 0 0.15em; }
 .prose-zet input[type="checkbox"] { width: 1em; height: 1em; cursor: pointer; }
 .prose-zet li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
+
+/* ── Product page (/product) ───────────────────────────────────
+   Pinned scenes over native document scroll. A single rAF-throttled
+   listener writes --p (scene progress 0–1) onto each sticky stage;
+   every movement below is transform/opacity from that variable, so
+   scrolling never re-renders React. No scroll hijacking: the page
+   scrolls exactly as far and as fast as the reader scrolls it, and
+   staged plates are inert so wheel/touch can never be trapped. */
+.pp-pin { position: relative; --p: 0; --travel: 0px; }
+.pp-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+}
+.pp-anim { will-change: transform, opacity; }
+.pp-track { will-change: transform; }
+.pp-caption { position: absolute; inset-inline: 0; }
+@media (prefers-reduced-motion: reduce) {
+  /* The same story, standing still: no pinning, no travel, every
+     caption readable, the horizontal sequence becomes a native
+     sideways scroll the reader controls. */
+  .pp-pin { height: auto !important; }
+  .pp-sticky {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding-block: 4.5rem;
+  }
+  .pp-anim, .pp-track { transform: none !important; opacity: 1 !important; }
+  .pp-caption { position: relative; margin-top: 1rem; }
+  .pp-hscroll { overflow-x: auto; overscroll-behavior-x: contain; }
+}

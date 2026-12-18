@@ -3,7 +3,9 @@
 Calm notes in the browser with a serious writing surface. Write a
 note like a document, present the same note as slides (`---` starts
 a new slide), export it as print/PDF, HTML, a slide deck or plain
-markdown — free for everyone, no account, no learning curve.
+markdown — free for everyone, no account, no learning curve. The
+product page lives at `/product`; the editor is `/`, and share and
+room links keep landing in the editor as before.
 
 Your notes stay on your device: they live in the browser's
 localStorage (keys `zet.tel:*`; the original single-document keys
