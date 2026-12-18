@@ -2,7 +2,6 @@
 @source "../src";
 @import "tw-animate-css";
 @import "katex/dist/katex.min.css";
-@import "highlight.js/styles/github-dark.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -75,6 +74,13 @@
   --border: rgba(176, 141, 79, 0.28);
   --input: rgba(176, 141, 79, 0.35);
   --ring: #b08d4f;
+  --code-bg: #fffcf5;
+  --code-ink: #2b2620;
+  --code-keyword: #85652c;
+  --code-string: #4f6b4a;
+  --code-number: #a63d2f;
+  --code-comment: #8a7c66;
+  --code-title: #6b4f2a;
 }
 
 .dark {
@@ -103,6 +109,13 @@
   --border: rgba(201, 164, 92, 0.22);
   --input: rgba(201, 164, 92, 0.3);
   --ring: #c9a45c;
+  --code-bg: #262019;
+  --code-ink: #f0e8d8;
+  --code-keyword: #d6b26e;
+  --code-string: #a8c09a;
+  --code-number: #e0a08e;
+  --code-comment: #a99c86;
+  --code-title: #e8cf9f;
   --shadow-glass: 0 1px 0 0 rgba(240, 232, 216, 0.08) inset, 0 0 0 1px rgba(0, 0, 0, 0.35), 0 10px 34px -10px rgba(0, 0, 0, 0.55);
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px -2px rgba(0, 0, 0, 0.35);
   --shadow-pop: 0 14px 44px -12px rgba(0, 0, 0, 0.65);
@@ -111,6 +124,7 @@
 @layer base {
   * { border-color: var(--color-border); }
   html, body, #root { height: 100%; }
+  html { scroll-padding-top: 92px; }
   body {
     background: var(--color-background);
     color: var(--color-foreground);
@@ -134,24 +148,17 @@
     background: var(--surface-elevated);
     box-shadow: var(--shadow-glass);
   }
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass {
-      background: color-mix(in oklab, var(--surface) 94%, transparent);
-      backdrop-filter: saturate(150%) blur(20px);
-      -webkit-backdrop-filter: saturate(150%) blur(20px);
-    }
-    /* Menus and sheets stay opaque — no content bleeding through. */
-    .glass-strong, .sheet {
-      background: var(--surface-elevated);
-    }
-  }
+  /* Chrome is opaque: document text must never ghost through the
+     header pill, dock or menus. The glass reading comes from the
+     radius, hairline and shadow, not from translucency. */
+  .glass { background: var(--surface); }
   .scrim {
-    background: color-mix(in oklab, var(--background) 55%, transparent);
+    background: color-mix(in oklab, var(--background) 30%, transparent);
   }
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .scrim {
-      backdrop-filter: blur(3px);
-      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
     }
   }
   .gold-line {
@@ -249,8 +256,8 @@
   font-size: 0.88em;
 }
 .prose-zet pre {
-  background: #2b2620;
-  color: #f0e8d8;
+  background: var(--code-bg);
+  color: var(--code-ink);
   padding: 1rem 1.1rem;
   border-radius: 14px;
   overflow-x: auto;
@@ -260,12 +267,24 @@
   border: 1px solid color-mix(in oklab, var(--szark-gold) 30%, transparent);
 }
 .prose-zet pre code { background: transparent; padding: 0; color: inherit; }
+/* Inline math keeps its breathing room — the space after $…$ must
+   never collapse into the next word. */
+.prose-zet .katex { margin-inline: 0.06em; }
+/* Warm syntax palette (no foreign dark theme plate inside the plate). */
+.hljs { background: transparent; color: var(--code-ink); }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name, .hljs-tag { color: var(--code-keyword); }
+.hljs-string, .hljs-attr, .hljs-template-variable { color: var(--code-string); }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: var(--code-number); }
+.hljs-comment, .hljs-quote { color: var(--code-comment); font-style: italic; }
+.hljs-title, .hljs-section, .hljs-type, .hljs-class .hljs-title { color: var(--code-title); }
+.hljs-variable, .hljs-params, .hljs-property { color: var(--code-ink); }
 .prose-zet table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
 .prose-zet th, .prose-zet td { border-bottom: 1px solid color-mix(in oklab, var(--szark-gold) 35%, transparent); padding: 0.5em 0.75em; text-align: left; }
 .prose-zet th { font-family: var(--font-serif); color: var(--gold-text); font-weight: 600; }
 .prose-zet img { border-radius: 12px; max-width: 100%; }
 
-/* Slides */
+/* Slides — one design size (1120×630), scaled to fit by the
+   component, so content never overflows or gets clipped. */
 .present-frame {
   position: relative;
   width: 100%;
@@ -276,24 +295,30 @@
 .present-slide .prose-zet a { text-decoration: none; }
 .present-slide .prose-zet a:hover { text-decoration: underline; }
 .present-slide {
-  height: 100%;
-  padding: clamp(26px, 5vw, 72px);
+  width: 1120px;
+  min-height: 630px;
+  padding: 64px 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 .present-slide .prose-zet {
-  font-size: clamp(16px, 1.7vw, 28px);
+  font-size: 27px;
   line-height: 1.45;
 }
+.present-slide .prose-zet > *:first-child { margin-top: 0; }
+.present-slide .prose-zet > *:last-child { margin-bottom: 0; }
 .present-slide .prose-zet h1 {
-  font-size: clamp(34px, 5.3vw, 78px);
+  font-size: 72px;
   line-height: 1.02;
   margin-top: 0;
 }
 .present-slide .prose-zet h2 {
-  font-size: clamp(26px, 3.2vw, 48px);
+  font-size: 46px;
   line-height: 1.08;
 }
 .present-slide .prose-zet pre {
-  font-size: clamp(11px, 1.1vw, 18px);
+  font-size: 17px;
 }
 .present-count {
   position: absolute;
@@ -362,7 +387,7 @@
    while the textarea itself stays transparent (exact same metrics). */
 .zet-source { color: transparent; caret-color: var(--color-foreground); }
 .zet-source::selection { background: color-mix(in oklab, var(--szark-gold) 38%, transparent); color: transparent; }
-.zet-source-backdrop { color: color-mix(in oklab, var(--color-foreground) 82%, transparent); }
+.zet-source-backdrop { color: var(--color-foreground); }
 .zet-source-backdrop .src-h { color: var(--color-foreground); font-weight: 700; }
 .zet-source-backdrop .src-break {
   color: var(--gold-text);

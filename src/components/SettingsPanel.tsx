@@ -59,8 +59,14 @@ export function SettingsPanel(p: Props) {
   }, [p]);
 
   return (
-    <section className="fixed inset-0 z-[70] flex flex-col bg-background">
-      <header className="flex items-center justify-between border-b border-border/60 px-4 py-3 sm:px-6">
+    <section className="scrim fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6" onMouseDown={p.onClose}>
+      <div
+        className="sheet zet-pop flex h-[min(760px,94dvh)] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] border border-border shadow-pop"
+        onMouseDown={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label="Settings"
+      >
+      <header className="flex items-center justify-between border-b border-border/60 px-5 py-3.5 sm:px-7">
         <div>
           <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Preferences</div>
           <div className="text-base font-semibold tracking-tight">Settings</div>
@@ -68,21 +74,21 @@ export function SettingsPanel(p: Props) {
         <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
       </header>
 
-      <div className="grid flex-1 grid-cols-1 md:grid-cols-[240px_1fr] overflow-hidden">
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[220px_1fr] overflow-hidden">
         {/* Sidebar */}
         <nav className="scroll-clean overflow-y-auto border-b border-border/60 p-2 md:border-b-0 md:border-r">
-          <div className="zet-fade-x zet-noscroll flex gap-2 overflow-x-auto px-1 md:flex-col md:overflow-visible md:px-0">
+          <div className="zet-noscroll flex gap-1 overflow-x-auto px-1 md:flex-col md:overflow-visible md:px-0">
             {NAV.map((n) => (
               <button
                 key={n.id}
                 onClick={() => setSection(n.id)}
                 className={`group flex w-full min-w-fit items-start gap-2 rounded-xl px-3 py-2 text-left text-[12.5px] transition ${
-                  section === n.id ? "bg-muted/80 text-foreground shadow-soft" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  section === n.id ? "bg-muted text-foreground shadow-soft" : "text-foreground/75 hover:bg-muted/60 hover:text-foreground"
                 }`}
               >
                 <span className="flex-1">
                   <span className="block font-medium">{n.label}</span>
-                  <span className="hidden text-[10.5px] text-muted-foreground md:block">{n.hint}</span>
+                  <span className="hidden text-[10.5px] leading-4 text-muted-foreground md:block">{n.hint}</span>
                 </span>
               </button>
             ))}
@@ -90,8 +96,8 @@ export function SettingsPanel(p: Props) {
         </nav>
 
         {/* Content */}
-        <div className="scroll-clean overflow-y-auto px-4 py-6 sm:px-10 sm:py-8">
-          <div className="mx-auto max-w-2xl">
+        <div className="scroll-clean overflow-y-auto px-5 py-6 sm:px-8">
+          <div className="max-w-xl">
             {section === "appearance" && <Appearance p={p} />}
             {section === "editor" && <Editor p={p} />}
             {section === "markdown" && <Markdown p={p} />}
@@ -101,6 +107,7 @@ export function SettingsPanel(p: Props) {
             {section === "about" && <About />}
           </div>
         </div>
+      </div>
       </div>
     </section>
   );
@@ -137,7 +144,7 @@ function Appearance({ p }: { p: Props }) {
               >
                 Aa
               </span>
-              <span className="block h-[2px] w-6 rounded-full" style={{ background: v === "dark" ? "#c9a45c" : "#b08d4f" }} />
+              <span className="block h-[3px] w-3/5 rounded-full" style={{ background: v === "dark" ? "rgba(240,232,216,0.55)" : "rgba(43,38,32,0.45)" }} />
               <span
                 className="block h-[3px] w-4/5 rounded-full"
                 style={{ background: v === "dark" ? "rgba(240,232,216,0.4)" : "rgba(43,38,32,0.35)" }}
@@ -151,9 +158,7 @@ function Appearance({ p }: { p: Props }) {
         ))}
       </div>
 
-      <Sub title="Focus mode" desc="Hide all chrome to clear the page.">
-        <Toggle on={p.focus} onChange={p.setFocus} />
-      </Sub>
+      <RowToggle title="Focus mode" desc="Hide all chrome to clear the page." value={p.focus} onChange={p.setFocus} />
     </Group>
   );
 }

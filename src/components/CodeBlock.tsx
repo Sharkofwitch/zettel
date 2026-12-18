@@ -83,14 +83,12 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
     try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch {}
   };
 
-  // Color-coded chip per language family.
-  const langChip = lang
-    ? `inline-flex items-center gap-1 rounded-md px-1.5 py-[1.5px] font-mono text-[10.5px] tracking-wide ${langChipColor(lang)}`
-    : "font-mono text-[10.5px] text-white/55";
+  // One quiet chip in the paper palette, whatever the language.
+  const langChip = "inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-[1.5px] font-mono text-[10.5px] tracking-wide text-muted-foreground";
 
   return (
-    <div className="not-prose group/code my-5 overflow-hidden rounded-2xl border border-white/[0.06] bg-[oklch(0.17_0.018_265)] text-[oklch(0.95_0.004_250)] shadow-soft ring-1 ring-black/5">
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3.5 py-2 text-xs">
+    <div className="not-prose group/code my-5 overflow-hidden rounded-2xl border border-border bg-[var(--code-bg)] text-[var(--code-ink)] shadow-soft">
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/40 px-3.5 py-2 text-xs">
         <span className={langChip}>
           <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
           {lang || "text"}
@@ -98,7 +96,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
         <div className="flex items-center gap-1 opacity-70 transition group-hover/code:opacity-100">
           <button
             onClick={copy}
-            className="rounded-md px-2 py-1 text-white/75 transition hover:bg-white/10 hover:text-white"
+            className="rounded-md px-2 py-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
           >
             {copied ? "Copied ✓" : "Copy"}
           </button>
@@ -106,7 +104,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
             <button
               onClick={run}
               disabled={running}
-              className="rounded-md bg-emerald-500/90 px-2.5 py-1 font-medium text-black transition hover:bg-emerald-400 disabled:opacity-50"
+              className="rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
             >
               {running ? "Running…" : "▸ Run"}
             </button>
@@ -124,14 +122,14 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
         )}
       </pre>
       {out && (
-        <div className="border-t border-white/[0.06] bg-black/30 px-4 py-3 font-mono text-xs">
+        <div className="border-t border-border/70 bg-muted/40 px-4 py-3 font-mono text-xs">
           {out.error ? (
-            <pre className="whitespace-pre-wrap text-red-400">{out.error}</pre>
+            <pre className="whitespace-pre-wrap text-destructive">{out.error}</pre>
           ) : (
             <>
-              {out.stdout && <pre className="whitespace-pre-wrap text-white/85">{out.stdout}</pre>}
-              {out.result && <pre className="whitespace-pre-wrap text-emerald-300">⇒ {out.result}</pre>}
-              {!out.stdout && !out.result && <span className="text-white/40">No output.</span>}
+              {out.stdout && <pre className="whitespace-pre-wrap text-foreground/90">{out.stdout}</pre>}
+              {out.result && <pre className="whitespace-pre-wrap text-primary">⇒ {out.result}</pre>}
+              {!out.stdout && !out.result && <span className="text-muted-foreground">No output.</span>}
             </>
           )}
         </div>
@@ -140,28 +138,6 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
   );
 }
 
-function langChipColor(lang: string) {
-  const map: Record<string, string> = {
-    python: "text-emerald-300 bg-emerald-400/10",
-    py: "text-emerald-300 bg-emerald-400/10",
-    js: "text-amber-300 bg-amber-400/10",
-    javascript: "text-amber-300 bg-amber-400/10",
-    ts: "text-sky-300 bg-sky-400/10",
-    typescript: "text-sky-300 bg-sky-400/10",
-    tsx: "text-sky-300 bg-sky-400/10",
-    jsx: "text-amber-300 bg-amber-400/10",
-    rust: "text-orange-300 bg-orange-400/10",
-    go: "text-cyan-300 bg-cyan-400/10",
-    bash: "text-zinc-300 bg-white/5",
-    sh: "text-zinc-300 bg-white/5",
-    html: "text-rose-300 bg-rose-400/10",
-    css: "text-indigo-300 bg-indigo-400/10",
-    json: "text-yellow-200 bg-yellow-400/10",
-    sql: "text-pink-300 bg-pink-400/10",
-    mermaid: "text-fuchsia-300 bg-fuchsia-400/10",
-  };
-  return map[lang] ?? "text-white/75 bg-white/5";
-}
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));

@@ -237,11 +237,18 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     return m?.[1]?.trim() ?? "";
   }, [active]);
 
+  // No page scrollbar behind the stage.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
   const atStart = index <= 0;
   const atEnd = index >= slides.length - 1;
 
   return (
-    <section ref={rootRef} className="fixed inset-0 z-[70] bg-background text-foreground">
+    <section ref={rootRef} className="fixed inset-0 z-[70] overflow-hidden bg-background text-foreground">
       <div className="flex h-full flex-col">
         {/* ─── stage: the slide fills the viewport ─── */}
         <div className="relative min-h-0 flex-1">
@@ -254,9 +261,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             className="present-frame relative"
             style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
           >
-            <article key={index} className="present-slide zet-slide-in scroll-clean mx-auto h-full w-full max-w-[1120px] overflow-y-auto">
-              <MarkdownPreview source={active.body} features={features} />
-            </article>
+            <ScaledSlide key={index} body={active.body} features={features} animate />
             <canvas ref={canvasRef} className="pointer-events-none absolute inset-0" />
             <div
               ref={laserRef}
@@ -288,10 +293,8 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                       onClick={() => { setIndex(i); setOverview(false); }}
                       className={`sheet zet-rise flex aspect-video flex-col rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
                     >
-                      <div className="relative min-h-0 flex-1 overflow-hidden" aria-hidden="true">
-                        <div className="pointer-events-none absolute left-0 top-0 w-[290%] origin-top-left scale-[0.345] [&_.prose-zet]:text-[15px]">
-                          <MarkdownPreview source={slide.body} features={features} />
-                        </div>
+                      <div className="pointer-events-none relative min-h-0 flex-1 overflow-hidden rounded-lg bg-surface" aria-hidden="true">
+                        <ScaledSlide body={slide.body} features={features} />
                       </div>
                       <div className="mt-2 flex items-baseline gap-2 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         <span>{String(i + 1).padStart(2, "0")} / {slides.length}</span>
@@ -321,7 +324,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
         <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
           {more && <div className="scrim fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
-          <div className="glass relative z-10 mx-auto flex h-12 w-full max-w-[560px] items-center gap-1 rounded-full px-1.5">
+          <div className="sheet relative z-10 mx-auto flex h-12 w-full max-w-[560px] items-center gap-1 rounded-full border border-border px-1.5">
             <button
               disabled={atStart}
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
@@ -416,6 +419,53 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         </div>
       )}
     </section>
+  );
+}
+
+/* One design size (1120×630), scaled to fit its box — the whole
+   slide is always visible, centred, never clipped by chrome.
+   Used for the stage and for overview thumbnails alike. */
+function ScaledSlide({ body, features, animate }: { body: string; features: MdFeatures; animate?: boolean }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    const inner = innerRef.current;
+    if (!box || !inner) return;
+    const fit = () => {
+      const bw = box.clientWidth;
+      const bh = box.clientHeight;
+      if (!bw || !bh) return;
+      const contentH = Math.max(630, inner.scrollHeight);
+      setScale(Math.min(bw / 1120, bh / contentH));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(inner);
+    let cancelled = false;
+    document.fonts?.ready.then(() => { if (!cancelled) fit(); }).catch(() => {});
+    return () => { cancelled = true; ro.disconnect(); };
+  }, [body]);
+
+  return (
+    <div ref={boxRef} className="absolute inset-0 overflow-hidden">
+      <div
+        ref={innerRef}
+        className={`present-slide ${animate ? "zet-slide-in" : ""}`}
+        style={{
+          position: "absolute",
+          left: "50%",
+          top: "50%",
+          transform: `translate(-50%, -50%) scale(${scale})`,
+          transformOrigin: "center",
+        }}
+      >
+        <MarkdownPreview source={body} features={features} />
+      </div>
+    </div>
   );
 }
 

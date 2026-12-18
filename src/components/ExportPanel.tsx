@@ -71,12 +71,16 @@ export function ExportPanel(p: Props) {
 
   return (
     <section className="fixed inset-0 z-[70] flex flex-col bg-background">
-      <header className="flex items-center justify-between border-b border-border/60 px-4 py-3 sm:px-6">
-        <div>
-          <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Export</div>
-          <div className="truncate text-base font-semibold tracking-tight">{p.filename}</div>
+      <header className="border-b border-border/60">
+        <div className="grid items-center md:grid-cols-[1fr_440px]">
+          <div className="mx-auto w-full max-w-3xl px-4 py-3 sm:px-8">
+            <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Export</div>
+            <div className="truncate text-base font-semibold tracking-tight">{p.filename}</div>
+          </div>
+          <div className="flex justify-end px-4 pb-3 sm:px-6 md:py-3">
+            <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
+          </div>
         </div>
-        <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
       </header>
 
       <div className="grid flex-1 overflow-hidden md:grid-cols-[1fr_440px]">
@@ -93,8 +97,7 @@ export function ExportPanel(p: Props) {
             <div className="sheet overflow-hidden rounded-3xl">
               {FORMATS.slice(0, 6).map((f, i) => (
                 <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id}>
-                  {f.id === "pdf" && <Option label="Cover page" value={pdfCover} onChange={setPdfCover} />}
-                  {f.id === "html" && (
+                  {f.id === "pdf" ? <Option label="Cover page" value={pdfCover} onChange={setPdfCover} /> : f.id === "html" ? (
                     <div className="space-y-2">
                       <Option label="Self-contained (inline images)" value={htmlSelfContained} onChange={setHtmlSelfContained} />
                       <div className="flex items-center justify-between text-[11px]">
@@ -106,7 +109,7 @@ export function ExportPanel(p: Props) {
                         </div>
                       </div>
                     </div>
-                  )}
+                  ) : undefined}
                 </Row>
               ))}
             </div>
