@@ -88,7 +88,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
 
   return (
     <div className="not-prose group/code my-5 overflow-hidden rounded-2xl border border-border bg-[var(--code-bg)] text-[var(--code-ink)] shadow-soft">
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/40 px-3.5 py-2 text-xs">
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3.5 py-2 text-xs">
         <span className={langChip}>
           <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
           {lang || "text"}
@@ -122,7 +122,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
         )}
       </pre>
       {out && (
-        <div className="border-t border-border/70 bg-muted/40 px-4 py-3 font-mono text-xs">
+        <div className="border-t border-border/70 px-4 py-3 font-mono text-xs">
           {out.error ? (
             <pre className="whitespace-pre-wrap text-destructive">{out.error}</pre>
           ) : (

@@ -273,9 +273,6 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                 display: tool === "laser" ? "block" : "none",
               }}
             />
-            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-muted/50">
-              <div className="h-full bg-primary transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
-            </div>
           </div>
 
           {/* ─── overview: 16:9 filmstrip grid ─── */}
@@ -291,13 +288,17 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                     <button
                       key={`${slide.title}-${i}`}
                       onClick={() => { setIndex(i); setOverview(false); }}
-                      className={`sheet zet-rise flex flex-col rounded-2xl p-2 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
+                      className={`sheet zet-rise relative aspect-video w-full overflow-hidden rounded-2xl text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
                     >
-                      <div className="pointer-events-none relative aspect-video w-full overflow-hidden rounded-xl bg-surface" aria-hidden="true">
+                      {/* The card itself is exactly 16:9 and the slide
+                          fills it edge to edge; the caption floats
+                          inside instead of stretching the card to 3:2
+                          with a void under the slide. */}
+                      <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
                         <ScaledSlide body={slide.body} features={features} />
                       </div>
-                      <div className="mt-2 flex items-baseline gap-2 px-2 pb-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                        <span>{String(i + 1).padStart(2, "0")} / {slides.length}</span>
+                      <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-baseline gap-2 rounded-full bg-background/85 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                        <span className="shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")} / {slides.length}</span>
                         <span className="truncate normal-case tracking-normal">{slide.title}</span>
                       </div>
                     </button>
@@ -324,7 +325,14 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
         <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
           {more && <div className="scrim fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
-          <div className="sheet relative z-10 mx-auto flex h-12 w-full max-w-[560px] items-center gap-1 rounded-full border border-border px-1.5">
+          <div className="relative z-10 mx-auto w-full max-w-[560px]">
+          <div className="sheet relative flex h-12 w-full items-center gap-1 overflow-hidden rounded-full border border-border px-1.5">
+            {/* Progress lives inside the pill — one element, one gold
+                line along its lower edge, not a second bar floating
+                under the slide. */}
+            <div className="pointer-events-none absolute inset-x-5 bottom-[5px] h-[2px] overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
+            </div>
             <button
               disabled={atStart}
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
@@ -354,6 +362,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             <button onClick={onClose} className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-medium text-foreground/85 transition hover:bg-muted">
               Close
             </button>
+          </div>
 
             {more && (
               <div data-pop className="sheet zet-pop absolute bottom-full right-0 z-20 mb-2 max-h-[76dvh] w-[260px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop">

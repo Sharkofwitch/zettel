@@ -9,6 +9,7 @@ import { pdfToMarkdownRich } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
 import { PresentationMode } from "@/components/PresentationMode";
+import { prerenderMermaid } from "@/components/Mermaid";
 import { LearnMode } from "@/components/LearnMode";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { ExportPanel } from "@/components/ExportPanel";
@@ -478,13 +479,19 @@ function Index() {
       flash(`PPTX failed: ${e?.message ?? e}`);
     }
   };
-  const renderHtml = () => renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
+  /* Diagrams render asynchronously in the app; static markup has no
+     effects, so warm the diagram cache first or the export preview
+     (and HTML/PDF) would contain empty diagram plates. */
+  const renderHtml = async () => {
+    if (features.mermaid) await prerenderMermaid(text);
+    return renderToStaticMarkup(<MarkdownPreview source={text} features={features} />);
+  };
 
   const EXPORT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css">`;
 
   const downloadHtml = async (opts: { selfContained: boolean; theme: "light" | "dark" } = { selfContained: true, theme: "light" }) => {
-    let body = renderHtml();
+    let body = await renderHtml();
     if (opts.selfContained) body = await inlineZettelImagesInHtml(body);
     const dark = opts.theme === "dark";
     const colors = dark
@@ -492,7 +499,7 @@ function Index() {
       : "background:#f7f2e9;color:#2b2620";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#fffcf5"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;color:${dark ? "#a99c86" : "#7a6f5f"};font-style:italic}.not-prose>div:first-child{display:none}.not-prose{background:transparent;border:none;box-shadow:none;padding:0;margin:1.2em 0;color:inherit}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#f5eddc"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;color:${dark ? "#a99c86" : "#7a6f5f"};font-style:italic}.not-prose>div:first-child{display:none}.not-prose{background:transparent;border:none;box-shadow:none;padding:0;margin:1.2em 0;color:inherit}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
     triggerDownload(html, "text/html;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.html`);
     flash("HTML exported");
@@ -512,7 +519,7 @@ ${EXPORT_HEAD}
 
   const copyRich = async () => {
     try {
-      const body = await inlineZettelImagesInHtml(renderHtml());
+      const body = await inlineZettelImagesInHtml(await renderHtml());
       const html = `<div>${body}</div>`;
       const blob = new Blob([html], { type: "text/html" });
       const textBlob = new Blob([text], { type: "text/plain" });
@@ -537,7 +544,7 @@ ${EXPORT_HEAD}
   }
 
   const downloadPdf = async (opts: { cover: boolean } = { cover: true }) => {
-    const body = await inlineZettelImagesInHtml(renderHtml());
+    const body = await inlineZettelImagesInHtml(await renderHtml());
     const title = filename.replace(/\.md$/, "") || "Zettel";
     const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     const cover = opts.cover ? `<section class="cover">
@@ -572,9 +579,9 @@ ${EXPORT_HEAD}
   blockquote { margin: 1em 0; padding: .35em 1.1em; border-left: 3px solid #b08d4f; color: #7a6f5f; font-style: italic; background: #fffcf5; }
   pre, table, blockquote, img, svg, .katex-display { break-inside: avoid; page-break-inside: avoid; }
   :not(pre) > code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #efe7d8; padding: .08em .35em; border-radius: 4px; font-size: .88em; }
-  pre { background: #fffcf5; color: #2b2620; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; border: 1px solid #ececec; }
+  pre { background: #f5eddc; color: #2b2620; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; border: 1px solid #ececec; }
   pre code { background: transparent !important; padding: 0; color: inherit; font-size: inherit; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-  img, svg { max-width: 100%; display: block; margin: 1em auto; }
+  img, svg { max-width: 100%; height: auto; display: block; margin: 1em auto; }
   table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 10pt; }
   th, td { border: 1px solid #e1e1e4; padding: 6px 10px; text-align: left; vertical-align: top; }
   th { background: #f6f6f8; font-family: Inter, sans-serif; font-weight: 600; }
@@ -987,9 +994,11 @@ ${cover}
           )}
           {mode === "live" && (
             <div className="relative">
-              <div className="pointer-events-none mb-2 flex h-5 items-center gap-1.5 pl-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                <span className={`h-1.5 w-1.5 rounded-full ${liveEditing ? "bg-primary" : "bg-muted-foreground/50"}`} />
-                {liveEditing ? "Live · editing — click away to preview" : "Live · tap the page to edit"}
+              <div className="pointer-events-none mb-2 flex h-6 items-center">
+                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-foreground/80 shadow-soft">
+                  <span className={`h-2 w-2 rounded-full ${liveEditing ? "bg-primary" : "bg-muted-foreground/60"}`} />
+                  {liveEditing ? "Live · editing — click away to preview" : "Live · tap the page to edit"}
+                </span>
               </div>
               {liveEditing ? (
                 <textarea
@@ -1233,7 +1242,7 @@ ${cover}
           wordCount={stats.words}
           minutes={stats.minutes}
           charCount={stats.chars}
-          previewHtml={async () => inlineZettelImagesInHtml(renderHtml())}
+          previewHtml={async () => inlineZettelImagesInHtml(await renderHtml())}
           downloadMd={downloadMd}
           downloadHtml={downloadHtml}
           downloadPdf={downloadPdf}
