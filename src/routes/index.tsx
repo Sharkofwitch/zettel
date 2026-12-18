@@ -578,7 +578,7 @@ ${EXPORT_HEAD}
   li { margin: .2em 0; }
   blockquote { margin: 1em 0; padding: .35em 1.1em; border-left: 3px solid #b08d4f; color: #7a6f5f; font-style: italic; background: #fffcf5; }
   pre, table, blockquote, img, svg, .katex-display { break-inside: avoid; page-break-inside: avoid; }
-  :not(pre) > code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #efe7d8; padding: .08em .35em; border-radius: 4px; font-size: .88em; }
+  :not(pre) > code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #efe7d8; padding: .08em .35em; border-radius: 4px; font-size: .88em; white-space: nowrap; }
   pre { background: #f5eddc; color: #2b2620; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; border: 1px solid #ececec; }
   pre code { background: transparent !important; padding: 0; color: inherit; font-size: inherit; font-family: 'JetBrains Mono', ui-monospace, monospace; }
   img, svg { max-width: 100%; height: auto; display: block; margin: 1em auto; }
@@ -798,7 +798,9 @@ ${cover}
     >
       {/* Header — floating glass pill */}
       {!focus && (
-        <header className="fixed inset-x-0 top-0 z-30 px-2 pt-2 sm:pt-3">
+        // Opaque gradient behind the floating pill: scrolled text
+        // must not ghost through the gaps around the chrome.
+        <header className="fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-background via-background/95 to-transparent px-2 pb-2 pt-2 sm:pt-3">
           {(menu === "share" || menu === "more" || menu === "versions") && (
             <div className="scrim fixed inset-0 -z-10" onMouseDown={() => setMenu(null)} aria-hidden="true" />
           )}
@@ -816,7 +818,7 @@ ${cover}
               onChange={(e) => setFilename(e.target.value)}
               spellCheck={false}
               aria-label="Document name"
-              className="hidden w-32 min-w-0 truncate bg-transparent text-[12.5px] text-muted-foreground outline-none transition placeholder:text-muted-foreground/60 focus:text-foreground lg:block"
+              className="block w-16 min-w-0 truncate bg-transparent text-[12.5px] text-muted-foreground outline-none transition placeholder:text-muted-foreground/60 focus:text-foreground min-[430px]:w-24 sm:hidden lg:block lg:w-32"
               placeholder="untitled.md"
             />
 
@@ -906,7 +908,7 @@ ${cover}
 
           {menu === "more" && (
             <Popover onClose={() => setMenu(null)} alignRight wide tall>
-              <div className="px-2.5 pb-1 pt-1.5">
+              <div className="px-2.5 pb-0.5 pt-1">
                 <input
                   value={filename}
                   onChange={(e) => setFilename(e.target.value)}
@@ -1089,7 +1091,7 @@ ${cover}
         <div className="scrim fixed inset-0 z-20" onMouseDown={() => setMenu(null)} aria-hidden="true" />
       )}
       {!focus && !overlayOpen && showToolbar && (mode === "write" || mode === "split") && (
-        <div className="fixed inset-x-0 bottom-3 z-30 flex justify-center px-2">
+        <div className="fixed inset-x-0 bottom-0 z-30 flex justify-center bg-gradient-to-t from-background via-background/95 to-transparent px-2 pb-3 pt-4">
           <div className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[12.5px]">
             <TB title="Heading" onClick={() => linePrefix("## ")}>H</TB>
             <TB title="Bold ⌘B" onClick={() => wrap("**")}><b>B</b></TB>
@@ -1337,7 +1339,7 @@ function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose
   return (
     <section ref={scroller} onScroll={onScroll} className="zet-noscroll fixed inset-0 z-[60] overflow-y-auto bg-background">
       {/* Floating glass nav */}
-      <div className="pointer-events-none sticky top-0 z-20 px-3 pt-3">
+      <div className="pointer-events-none sticky top-0 z-20 bg-gradient-to-b from-background via-background/95 to-transparent px-3 pb-2 pt-3">
         <div className="sheet pointer-events-auto mx-auto flex h-12 max-w-5xl items-center gap-3 rounded-full border border-border py-1.5 pl-5 pr-1.5">
           <span className="font-serif text-[17px] font-semibold tracking-tight">zet-tel</span>
           <span className="hidden text-[10px] uppercase tracking-[0.18em] text-muted-foreground sm:inline">a single page</span>
@@ -1736,9 +1738,13 @@ function Popover({ children, onClose, alignRight, wide, tall }: { children: Reac
     <div className="relative mx-auto w-full max-w-[1100px]">
       <div
         data-pop
-        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[calc(100dvh-9.75rem)] overflow-y-auto overscroll-contain" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
+        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px] max-w-[calc(100vw-1rem)]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
       >
         {children}
+        {tall && (
+          /* Scroll affordance: the menu continues past the fold. */
+          <div aria-hidden="true" className="pointer-events-none sticky bottom-0 -mb-1.5 -mt-7 h-7 bg-gradient-to-t from-[var(--surface-elevated)] to-transparent" />
+        )}
       </div>
     </div>
   );
@@ -1748,7 +1754,7 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
   return (
     <button
       onMouseDown={(e) => { e.preventDefault(); onClick(); }}
-      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-foreground/90 transition hover:bg-accent"
+      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1 text-left leading-5 text-foreground/90 transition hover:bg-accent"
     >
       <span>{children}</span>
       {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
@@ -1756,10 +1762,10 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
   );
 }
 
-function Sep() { return <div className="my-1 h-px bg-border" />; }
+function Sep() { return <div className="my-0.5 h-px bg-border" />; }
 
 function MenuGroup({ children }: { children: React.ReactNode }) {
-  return <div className="px-2.5 pb-0.5 pt-1 text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground">{children}</div>;
+  return <div className="px-2.5 pb-0 pt-1 text-[10.5px] font-medium uppercase leading-4 tracking-wider text-muted-foreground">{children}</div>;
 }
 
 function TB({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title: string }) {

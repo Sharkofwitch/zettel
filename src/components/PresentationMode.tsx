@@ -297,7 +297,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                       <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
                         <ScaledSlide body={slide.body} features={features} thumb />
                       </div>
-                      <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-baseline gap-2 rounded-full bg-background/85 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                      <div className="pointer-events-none absolute bottom-1.5 left-1.5 flex max-w-[calc(100%-0.75rem)] items-baseline gap-1.5 rounded-full bg-background px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-muted-foreground shadow-soft">
                         <span className="shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")} / {slides.length}</span>
                         <span className="truncate normal-case tracking-normal">{slide.title}</span>
                       </div>
@@ -330,7 +330,10 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             {/* Progress lives inside the pill — one element, one gold
                 line along its lower edge, not a second bar floating
                 under the slide. */}
-            <div className="pointer-events-none absolute inset-x-5 bottom-[5px] h-[2px] overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            {/* Centred under the counter, so it reads as progress —
+                spanning the pill made it look like an underline
+                under Prev on the first slide. */}
+            <div className="pointer-events-none absolute bottom-[5px] left-1/2 h-[2px] w-24 max-w-[30%] -translate-x-1/2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
               <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
             </div>
             <button
@@ -438,6 +441,7 @@ function ScaledSlide({ body, features, animate, thumb }: { body: string; feature
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
+  const [contentH, setContentH] = useState(630);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -447,13 +451,15 @@ function ScaledSlide({ body, features, animate, thumb }: { body: string; feature
       const bw = box.clientWidth;
       const bh = box.clientHeight;
       if (!bw || !bh) return;
-      // Thumbnails: the card is exactly 16:9, so scale by width
-      // alone and let the fixed 630px slide fill it edge to edge —
-      // fitting by content height left sparse slides top-anchored
-      // with a void under them.
-      if (thumb) { setScale(bw / 1120); return; }
-      const contentH = Math.max(630, inner.offsetHeight);
-      setScale(Math.min(bw / 1120, bh / contentH));
+      // One rule for stage and thumbnails: scale the whole
+      // 1120-wide slide to fit the box. A sparse slide is exactly
+      // 630 tall and fills a 16:9 card edge to edge; a dense slide
+      // is taller than 630 and scales down a touch instead of
+      // clipping its heading and quote against the card edges
+      // (scaling thumbnails by width alone did exactly that).
+      const ch = Math.max(630, inner.offsetHeight);
+      setContentH((prev) => (prev === ch ? prev : ch));
+      setScale(Math.min(bw / 1120, bh / ch));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -475,6 +481,7 @@ function ScaledSlide({ body, features, animate, thumb }: { body: string; feature
           left: "50%",
           top: "50%",
           width: 1120,
+          height: contentH,
           opacity: scale === null ? 0 : 1,
           transform: `translate(-50%, -50%) scale(${scale ?? 0.5})`,
           transformOrigin: "center",

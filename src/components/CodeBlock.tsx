@@ -111,7 +111,9 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
           )}
         </div>
       </div>
-      <pre className="whitespace-pre-wrap px-4 py-3.5 text-[13px] leading-[1.65] [overflow-wrap:anywhere]">
+      {/* Wrap at spaces first; break-word only splits a token that
+          cannot fit on its own line (anywhere broke mid-token). */}
+      <pre className="whitespace-pre-wrap break-words px-4 py-3.5 text-[13px] leading-[1.65]">
         {highlighted !== null ? (
           <code
             className={`hljs ${className ?? ""}`}

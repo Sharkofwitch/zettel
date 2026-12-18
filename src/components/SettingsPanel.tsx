@@ -77,7 +77,7 @@ export function SettingsPanel(p: Props) {
       <div className="grid min-h-0 grid-cols-1 md:grid-cols-[220px_1fr] overflow-hidden">
         {/* Sidebar */}
         <nav className="scroll-clean relative overflow-y-auto border-b border-border/60 p-2 md:border-b-0 md:border-r">
-          <div className="zet-noscroll flex gap-1 overflow-x-auto px-1 md:flex-col md:overflow-visible md:px-0">
+          <div className="zet-noscroll flex gap-1 overflow-x-auto pl-1 pr-10 md:flex-col md:overflow-visible md:px-0">
             {NAV.map((n) => (
               <button
                 key={n.id}
@@ -93,8 +93,12 @@ export function SettingsPanel(p: Props) {
               </button>
             ))}
           </div>
-          {/* Scroll affordance: the tab row continues past the edge. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--surface-elevated)] to-transparent md:hidden" />
+          {/* Scroll affordance: fade plus a chevron pill, so the row
+              never reads as complete when it continues past the
+              edge (the fade alone was invisible in validation). */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-14 items-center justify-end bg-gradient-to-l from-[var(--surface-elevated)] via-[var(--surface-elevated)]/85 to-transparent pr-1 md:hidden">
+            <span className="sheet grid h-6 w-6 place-items-center rounded-full border border-border text-[13px] leading-none text-muted-foreground shadow-soft">›</span>
+          </div>
         </nav>
 
         {/* Content */}

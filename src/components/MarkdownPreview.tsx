@@ -64,7 +64,7 @@ function readPreNode(node: any): { lang?: string; code: string } {
 
 function InlineCode({ children, className }: any) {
   return (
-    <code className={`rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
+    <code className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
       {children}
     </code>
   );

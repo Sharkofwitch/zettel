@@ -256,6 +256,9 @@
   padding: 0.15em 0.4em;
   border-radius: 6px;
   font-size: 0.88em;
+  /* A chip is one token: never break "const x =" / "42" across
+     lines. The line wraps around the chip instead. */
+  white-space: nowrap;
 }
 .prose-zet pre {
   background: var(--code-bg);
@@ -263,7 +266,7 @@
   padding: 1rem 1.1rem;
   border-radius: 14px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-size: 0.88em;
   line-height: 1.6;
   margin: 1.2em 0;
@@ -279,7 +282,7 @@
   border-radius: 0;
   background: transparent;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /* Inline math keeps its breathing room — the space after $…$ must
    never collapse into the next word. */
@@ -324,9 +327,10 @@
   justify-content: center;
 }
 .present-slide-thumb {
-  height: 630px;
+  /* No fixed height and no overflow clip: a dense slide is taller
+     than 630 and the scaler fits the whole thing into the card.
+     Clipping here cut its heading and quote against the edges. */
   min-height: 630px;
-  overflow: hidden;
 }
 .present-slide .prose-zet {
   font-size: 27px;
