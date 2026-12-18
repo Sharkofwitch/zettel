@@ -55,7 +55,7 @@ export type EditorProps = {
 
 const LINE_HEIGHT = 1.75;
 const PAD_X = 4;
-const PAD_TOP = 8;
+const PAD_TOP = 24;
 
 type Token = { text: string; cls?: string; at: number };
 type LineInfo = { text: string; at: number; tokens: Token[]; para: number };
@@ -356,7 +356,7 @@ export function Editor(p: EditorProps) {
         for (let i = 0; i < els.length; i++) {
           const el = els[i] as HTMLElement;
           const y = el.offsetTop - base;
-          if (y <= ta.scrollTop + 4) {
+          if (y <= ta.scrollTop) {
             // Fractional line: how far into this (possibly wrapped)
             // source line the viewport top sits. Split sync and
             // mode switches use the fraction, so they land on the

@@ -7,6 +7,7 @@ type Template = { id: string; name: string; hint: string; body: string };
 type Section = "create" | "templates" | "import" | "export" | "history" | "insert" | "tools";
 
 type Props = {
+  initialSection?: Section;
   onClose: () => void;
   filename: string;
   wordCount: number;
@@ -50,7 +51,7 @@ const NAV: { id: Section; label: string; hint: string }[] = [
 ];
 
 export function DocumentPanel(p: Props) {
-  const [section, setSection] = useState<Section>("create");
+  const [section, setSection] = useState<Section>(p.initialSection ?? "create");
 
   return (
     <section className="fixed inset-0 z-[70] flex flex-col bg-background/95 backdrop-blur-xl">
@@ -139,7 +140,7 @@ function Templates({ p }: { p: Props }) {
                 Long titles (a full date) wrap inside the card instead
                 of clipping at its edge; heading margins are zeroed
                 so the first line is never half-cut. */}
-            <div className="pointer-events-none mt-3 h-24 min-w-0 overflow-hidden break-words rounded-lg bg-muted/40 p-2 [overflow-wrap:anywhere] [&_.prose-zet]:max-w-full [&_.prose-zet]:text-[11px] [&_.prose-zet]:leading-[1.45] [&_a]:break-words [&_.prose-zet_h1]:mb-1 [&_.prose-zet_h1]:mt-0 [&_.prose-zet_h1]:max-w-full [&_.prose-zet_h1]:text-[13px] [&_.prose-zet_h1]:leading-[1.3] [&_.prose-zet_h2]:mb-1 [&_.prose-zet_h2]:mt-2 [&_.prose-zet_h2]:max-w-full [&_.prose-zet_h2]:text-[12px] [&_.prose-zet_p]:my-1">
+            <div className="template-preview pointer-events-none mt-3 h-28 min-w-0 break-words rounded-lg bg-muted/40 px-2.5 pb-2 pt-3">
               <MarkdownPreview source={t.body} features={DEFAULT_FEATURES} />
             </div>
           </button>

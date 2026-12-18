@@ -381,7 +381,21 @@
 .present-dense .prose-zet {
   font-size: 23px;
   line-height: 1.55;
+  opacity: 1;
 }
+.present-dense-inner .prose-zet > *:first-child { margin-top: 0; }
+.present-dense-inner .prose-zet h1 { font-size: 54px; line-height: 1.05; }
+.present-dense-inner .prose-zet h2 { font-size: 38px; line-height: 1.1; }
+/* Template card previews: miniature prose with hard overrides —
+   utility variants lost to .prose-zet h1 and only the bottom
+   slice of headings showed. */
+.template-preview { overflow: hidden; }
+.template-preview .prose-zet { font-size: 11px; line-height: 1.45; max-width: 100%; overflow-wrap: anywhere; }
+.template-preview .prose-zet > *:first-child { margin-top: 0 !important; }
+.template-preview .prose-zet h1 { font-size: 13px !important; line-height: 1.35 !important; margin: 0 0 4px !important; overflow-wrap: anywhere; }
+.template-preview .prose-zet h2 { font-size: 12px !important; line-height: 1.35 !important; margin: 8px 0 4px !important; }
+.template-preview .prose-zet p, .template-preview .prose-zet ul, .template-preview .prose-zet ol { margin: 4px 0 !important; }
+.template-preview .prose-zet a { overflow-wrap: anywhere; }
 .present-slide .prose-zet > *:first-child { margin-top: 0; }
 .present-slide .prose-zet > *:last-child { margin-bottom: 0; }
 .present-slide .prose-zet h1 {

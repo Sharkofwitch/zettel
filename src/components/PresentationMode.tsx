@@ -205,11 +205,17 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       const scrollDense = (dir: 1 | -1, page: boolean): boolean => {
         if (!denseEl) return false;
         const max = denseEl.scrollHeight - denseEl.clientHeight;
-        if (max <= 1) return false;
+        // A dense slide exists: arrows/Page keys belong to it
+        // until its very end (or start), even if layout has not
+        // settled enough for scrollHeight to exceed the box yet.
+        // Returning false early changed slides before the last
+        // lines of a 25-line single-block slide were shown.
+        if (dir > 0 && denseEl.scrollTop >= max - 2 && max > 1) return false;
+        if (dir < 0 && denseEl.scrollTop <= 2) return false;
         const before = denseEl.scrollTop;
         const step = page ? denseEl.clientHeight * 0.85 : 120;
-        denseEl.scrollTop = Math.min(max, Math.max(0, before + dir * step));
-        return Math.abs(denseEl.scrollTop - before) > 1;
+        denseEl.scrollTop = Math.min(Math.max(max, before + dir * step), Math.max(0, before + dir * step));
+        return true;
       };
       if (e.key === "ArrowDown") { e.preventDefault(); if (!scrollDense(1, false)) setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); if (!scrollDense(-1, false)) setIndex((i) => Math.max(0, i - 1)); return; }
@@ -526,38 +532,35 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
   // reading size. On the stage (not in thumbnails) such a slide
   // renders at a fixed readable size and scrolls, with a hint to
   // split it. Never microtext.
-  const dense = !thumb && contentH > 630 * 1.9;
+  const dense = !thumb && contentH > 630 * 1.55;
+  const denseRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Every dense slide starts at its first line, visibly.
+    if (denseRef.current) denseRef.current.scrollTop = 0;
+  }, [body, dense]);
   if (dense) {
     return (
-      <div ref={boxRef} className="absolute inset-0 overflow-hidden bg-surface">
-        <div
-          className="present-dense h-full px-6 pb-24 pt-14 sm:px-12"
-          tabIndex={0}
-          aria-label="Long slide, scrollable"
-          style={{ touchAction: "pan-y" }}
-          onWheel={(e) => {
-            // Explicit: the wheel scrolls this slide, never the
-            // deck. Native scrolling should do this, but the
-            // stage's pointer handlers and fixed overlay left
-            // wheel delivery ambiguous in validation — lines
-            // 19-25 of a 25-line slide were unreachable.
-            const el = e.currentTarget;
-            const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? el.clientHeight : 1;
-            el.scrollTop += e.deltaY * unit;
-            e.stopPropagation();
-          }}
-        >
-          {/* height:auto + flex-start, never the stage's height:100%
-              centring: a centred flex column taller than its scroll
-              box overflows past the top edge, and that overflow is
-              unreachable — heading and first lines were cut off with
-              the scrollbar already at the top. */}
-          <div className="present-slide mx-auto" style={{ width: "100%", maxWidth: 880, height: "auto", minHeight: 0, padding: 0, justifyContent: "flex-start" }}>
-            <MarkdownPreview source={body} features={features} />
+      <div ref={boxRef} className="absolute inset-0 flex flex-col overflow-hidden bg-surface" style={{ opacity: 1 }}>
+        {/* Hint in flow, never an overlay: it cannot cover a line
+            mid-scroll, and the scroll box below it is the only
+            scroller. No reveal/entrance animation, no scaled or
+            centred wrapper — a tall single-paragraph block faded
+            to a blank cream slide under the old structure. */}
+        <div className="flex shrink-0 justify-center px-4 pt-3">
+          <div className="rounded-full border border-border bg-surface px-3 py-1 text-center text-[11px] text-muted-foreground shadow-soft">
+            Long slide — scrolls at reading size. Split it with --- for the stage.
           </div>
         </div>
-        <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-surface px-3 py-1 text-[11px] text-muted-foreground shadow-soft">
-          Long slide — scrolls at reading size. Split it with --- for the stage.
+        <div
+          ref={denseRef}
+          className="present-dense min-h-0 flex-1 px-6 pb-16 pt-8 sm:px-12"
+          tabIndex={0}
+          aria-label="Long slide, scrollable"
+          style={{ touchAction: "pan-y", opacity: 1, transform: "none", animation: "none" }}
+        >
+          <div className="present-dense-inner mx-auto" style={{ width: "100%", maxWidth: 880 }}>
+            <MarkdownPreview source={body} features={features} />
+          </div>
         </div>
       </div>
     );

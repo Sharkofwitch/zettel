@@ -305,9 +305,10 @@ export function ProductPage() {
         scene.style.setProperty("--p", p.toFixed(4));
       }
     };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
+    // Synchronous, not rAF-coalesced: a fast return to the top
+    // could leave --p at a mid-scene value when the coalesced
+    // frame was dropped, and the hero stayed washed out.
+    const onScroll = () => update();
     const onResize = () => {
       measure();
       onScroll();
@@ -372,13 +373,11 @@ export function ProductPage() {
       {/* ── Hero: one text, the real editor ─────────────────────── */}
       <section data-pp-scene className="pp-pin h-[168svh]" aria-label="Introduction">
         <div className="pp-sticky flex flex-col px-5 pt-24 sm:pt-28">
-          <div
-            className="pp-anim mx-auto max-w-5xl text-center"
-            style={{
-              transform: "translateY(calc(var(--p) * -72px)) scale(calc(1 - var(--p) * 0.05))",
-              opacity: "max(0, calc(1 - max(0, calc(var(--p) - 0.18)) * 1.9))",
-            }}
-          >
+          {/* Hero text never fades: scroll-linked opacity left it
+              pale after scrolling to the end and back, and after
+              reload at the top. The plate below carries the
+              motion; the words stay fully readable. */}
+          <div className="mx-auto max-w-5xl text-center">
             <Eyebrow>Write · Present · Publish</Eyebrow>
             <h1 className="mt-4 font-serif text-[3.6rem] font-semibold leading-[0.98] tracking-tight sm:text-[7rem]">
               One text.

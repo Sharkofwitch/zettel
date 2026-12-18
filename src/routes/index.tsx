@@ -162,6 +162,7 @@ function Index() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [docPanelOpen, setDocPanelOpen] = useState(false);
+  const [docPanelSection, setDocPanelSection] = useState<"create" | "templates">("create");
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [chromeVisible, setChromeVisible] = useState(true);
@@ -745,7 +746,7 @@ function Index() {
 
   const downloadPptx = async () => {
     try {
-      await exportPptx(text, filename);
+      await exportPptx(text, `${baseName()}.md`);
       flash("PowerPoint exported — notes are in the notes field");
     } catch (e: any) {
       flash(`PPTX failed: ${e?.message ?? e}`);
@@ -1058,6 +1059,13 @@ ${EXPORT_HEAD}
     }));
   }, [mode, fontSize, text, typewriter]);
 
+  // Rendered blocks at the top level only: nested data-line
+  // elements (a paragraph inside a list item) double-counted
+  // lines and pulled split sync off by a paragraph or two.
+  const topBlocks = (preview: HTMLElement) =>
+    Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"))
+      .filter((el) => !el.parentElement?.closest("[data-line]"));
+
   // Scroll the preview so fractional source `line` sits at the
   // top: the block starting at or before it, plus the fraction
   // through that block towards the next block's line. Block-top
@@ -1068,7 +1076,7 @@ ${EXPORT_HEAD}
     paneScroll.current.line = line;
     const preview = previewRef.current;
     if (!preview) return;
-    const els = Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"));
+    const els = topBlocks(preview);
     let target: HTMLElement | undefined;
     let next: HTMLElement | undefined;
     for (const el of els) {
@@ -1091,9 +1099,12 @@ ${EXPORT_HEAD}
       const span = next
         ? Math.max(1, next.getBoundingClientRect().top - target.getBoundingClientRect().top)
         : target.offsetHeight;
+      // Anchor: the line rests 24px below the pane top, matching
+      // the editor's top padding. The old -12/+12 pair disagreed
+      // by 24px between directions.
       const top = preview.scrollTop
         + target.getBoundingClientRect().top - preview.getBoundingClientRect().top
-        + frac * span - 12;
+        + frac * span - 24;
       preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
       paneScroll.current.preview = preview.scrollTop;
     }
@@ -1112,10 +1123,10 @@ ${EXPORT_HEAD}
     if (el && els[0]) {
       const frac = Math.min(1, Math.max(0, line - whole));
       syncGuard.current = Date.now();
-      ta.scrollTop = Math.max(0, el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 12);
+      ta.scrollTop = Math.max(0, el.offsetTop - els[0].offsetTop + frac * el.offsetHeight);
     } else {
       syncGuard.current = Date.now();
-      ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75 - 12);
+      ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75);
     }
     paneScroll.current.editor = ta.scrollTop;
   }, [fontSize]);
@@ -1331,7 +1342,7 @@ ${EXPORT_HEAD}
         // reader has scrolled. Outline, split sync and mode
         // switches all consume the fraction, so none of them
         // drift inside long paragraphs.
-        const els = Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"));
+        const els = topBlocks(preview);
         const pTop = preview.getBoundingClientRect().top;
         let line = 1;
         for (let i = 0; i < els.length; i++) {
@@ -1346,7 +1357,7 @@ ${EXPORT_HEAD}
               ? Math.max(1, els[i + 1].getBoundingClientRect().top - rect.top)
               : rect.height;
             const frac = span > 0
-              ? Math.min(1, Math.max(0, (pTop + 12 - rect.top) / span))
+              ? Math.min(1, Math.max(0, (pTop + 24 - rect.top) / span))
               : 0;
             line = startLine + frac * Math.max(0, nextLine - startLine);
           } else break;
@@ -1379,7 +1390,7 @@ ${EXPORT_HEAD}
             }
           : undefined
       }
-      className={`zet-pane h-full min-h-0 overflow-y-auto bg-background px-1 pb-[38dvh] pt-2 text-foreground ${
+      className={`zet-pane h-full min-h-0 overflow-y-auto bg-background px-1 pb-[38dvh] pt-6 text-foreground [&_.prose-zet>*:first-child]:mt-0 ${
         reading ? "[&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]" : ""
       } ${mode === "live" && !liveEditing ? "cursor-text" : ""}`}
       role={mode === "live" && !liveEditing ? "textbox" : undefined}
@@ -1525,7 +1536,7 @@ ${EXPORT_HEAD}
             <MenuItem onClick={() => { createNote("untitled.md", "# Untitled\n\n"); setMenu(null); }} hint={shortcutKeys("newNote")}>New note</MenuItem>
             <MenuItem onClick={() => { setQuickOpen(true); setMenu(null); }} hint={shortcutKeys("quickOpen")}>Quick open…</MenuItem>
             <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open file as new note…</MenuItem>
-            <MenuItem onClick={() => { setDocPanelOpen(true); setMenu(null); }}>Templates & history…</MenuItem>
+            <MenuItem onClick={() => { setDocPanelSection("create"); setDocPanelOpen(true); setMenu(null); }}>Templates & history…</MenuItem>
             <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint={shortcutKeys("snapshot")}>Snapshot now</MenuItem>
             <MenuItem onClick={() => setMenu("versions")} hint={versions.length ? String(versions.length) : undefined}>History…</MenuItem>
             <Sep />
@@ -1804,7 +1815,7 @@ ${EXPORT_HEAD}
             else if (cmd === "settings") setSettingsOpen(true);
             else if (cmd === "share") void shareLink();
             else if (cmd === "snapshot") snapshot("manual");
-            else if (cmd === "templates") setDocPanelOpen(true);
+            else if (cmd === "templates") { setDocPanelSection("templates"); setDocPanelOpen(true); }
           }}
         />
       )}
@@ -1892,7 +1903,7 @@ ${EXPORT_HEAD}
       {exportOpen && (
         <ExportPanel
           onClose={() => setExportOpen(false)}
-          filename={filename}
+          filename={`${baseName()}.md`}
           wordCount={stats.words}
           minutes={stats.minutes}
           charCount={stats.chars}
@@ -1911,6 +1922,7 @@ ${EXPORT_HEAD}
 
       {docPanelOpen && (
         <DocumentPanel
+          initialSection={docPanelSection}
           onClose={() => setDocPanelOpen(false)}
           filename={filename}
           wordCount={stats.words}
