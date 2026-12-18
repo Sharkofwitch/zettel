@@ -214,7 +214,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         if (dir < 0 && denseEl.scrollTop <= 2) return false;
         const before = denseEl.scrollTop;
         const step = page ? denseEl.clientHeight * 0.85 : 120;
-        denseEl.scrollTop = Math.min(Math.max(max, before + dir * step), Math.max(0, before + dir * step));
+        denseEl.scrollTop = Math.min(Math.max(0, max), Math.max(0, before + dir * step));
         return true;
       };
       if (e.key === "ArrowDown") { e.preventDefault(); if (!scrollDense(1, false)) setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
@@ -365,7 +365,10 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
 
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
         <footer className={`relative z-30 shrink-0 bg-surface px-3 pb-3 pt-2 transition-opacity ${overview ? "hidden" : chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
-          {more && <div className="scrim fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
+          {/* Transparent click-catcher only: the dimming/blur scrim
+              sat in the footer's stacking context above the whole
+              stage and blanked the slide behind the tools menu. */}
+          {more && <div className="fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
           <div className="relative z-10 mx-auto w-full max-w-[560px]">
           <div className="sheet relative flex h-12 w-full items-center gap-1 overflow-hidden rounded-full border border-border px-1.5">
             {/* Progress lives inside the pill — one element, one gold
@@ -492,9 +495,22 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
-  const [contentH, setContentH] = useState(630);
+  // The measured height is keyed to its body and never revised
+  // downwards for that body. The old unkeyed state plus a
+  // ResizeObserver that kept running after the dense branch
+  // unmounted the measured element read offsetHeight 0 from the
+  // detached node, dropped contentH back to 630, flipped dense
+  // off, remounted the scroller and snapped a long slide blank
+  // to its top on wheel/keyboard/scrollbar input.
+  const [measured, setMeasured] = useState<{ body: string; h: number } | null>(null);
+  const contentH = measured?.body === body ? measured.h : 630;
+  const dense = !thumb && contentH > 630 * 1.55;
 
   useEffect(() => {
+    // Once dense, stop measuring entirely: the dense branch has
+    // no scaled inner to measure, and any stale measurement can
+    // only flip the slide back and destroy its scroll position.
+    if (dense) return;
     const box = boxRef.current;
     const inner = innerRef.current;
     if (!box || !inner) return;
@@ -512,10 +528,13 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
       // padding. Measuring the slide element itself goes stale once
       // it fills the wrapper (height: 100%), which left sparse
       // slides top-anchored over a void.
+      if (!inner.isConnected) return;
       const child = inner.firstElementChild as HTMLElement | null;
       const natural = child ? child.offsetHeight + 128 : inner.offsetHeight;
       const ch = Math.max(630, natural);
-      setContentH((prev) => (prev === ch ? prev : ch));
+      setMeasured((prev) =>
+        prev?.body === body && prev.h >= ch ? prev : { body, h: ch },
+      );
       setScale(Math.min(bw / 1120, bh / ch));
     };
     fit();
@@ -525,14 +544,14 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
     let cancelled = false;
     document.fonts?.ready.then(() => { if (!cancelled) fit(); }).catch(() => {});
     return () => { cancelled = true; ro.disconnect(); };
-  }, [body, thumb]);
+  }, [body, thumb, dense]);
 
-  // Honest handling of an overlong slide: past roughly twice the
+  // Honest handling of an overlong slide: past roughly 1.55x the
   // design height, fitting everything would shrink the type below
   // reading size. On the stage (not in thumbnails) such a slide
   // renders at a fixed readable size and scrolls, with a hint to
-  // split it. Never microtext.
-  const dense = !thumb && contentH > 630 * 1.55;
+  // split it. Never microtext. `dense` is latched per body above,
+  // so the scroller below mounts once and keeps its position.
   const denseRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Every dense slide starts at its first line, visibly.

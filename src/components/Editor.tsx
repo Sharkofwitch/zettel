@@ -352,17 +352,22 @@ export function Editor(p: EditorProps) {
         // in typewriter mode) — subtracting a fixed PAD_TOP made
         // the reported top line wrong by a screenful there.
         const base = els.length ? (els[0] as HTMLElement).offsetTop : 0;
+        // Anchor 24px below the pane top, matching the preview
+        // pane and scrollEditorToLine. Reporting the line at the
+        // very top while the preview anchored at 24px disagreed
+        // by a line on every split sync.
+        const anchor = ta.scrollTop + PAD_TOP;
         let line = 1;
         for (let i = 0; i < els.length; i++) {
           const el = els[i] as HTMLElement;
           const y = el.offsetTop - base;
-          if (y <= ta.scrollTop) {
+          if (y <= anchor) {
             // Fractional line: how far into this (possibly wrapped)
-            // source line the viewport top sits. Split sync and
-            // mode switches use the fraction, so they land on the
-            // same line instead of drifting proportionally.
+            // source line the anchor sits. Split sync and mode
+            // switches use the fraction, so they land on the same
+            // line instead of drifting proportionally.
             const frac = el.offsetHeight > 0
-              ? Math.min(1, Math.max(0, (ta.scrollTop - y) / el.offsetHeight))
+              ? Math.min(1, Math.max(0, (anchor - y) / el.offsetHeight))
               : 0;
             line = i + 1 + frac;
           } else break;

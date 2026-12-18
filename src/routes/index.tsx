@@ -1123,7 +1123,11 @@ ${EXPORT_HEAD}
     if (el && els[0]) {
       const frac = Math.min(1, Math.max(0, line - whole));
       syncGuard.current = Date.now();
-      ta.scrollTop = Math.max(0, el.offsetTop - els[0].offsetTop + frac * el.offsetHeight);
+      // Same 24px anchor as the preview: the line rests 24px
+      // below the pane top in both panes. Placing it at the very
+      // top here while the preview anchored at 24px disagreed by
+      // a line on every sync.
+      ta.scrollTop = Math.max(0, el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24);
     } else {
       syncGuard.current = Date.now();
       ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75);
@@ -1307,11 +1311,13 @@ ${EXPORT_HEAD}
           if (collab.state.enabled) collab.updateSelection(s, e);
         }}
         onTopLine={(line) => {
-          setTopLine(line);
-          paneScroll.current.line = line;
           // Programmatic scrolls (preview sync, mode restore)
-          // must not claim the position or sync straight back.
+          // must not claim the position or sync straight back —
+          // including overwriting the source line with this pane's
+          // derived line, which accumulated drift mid-document.
           if (Date.now() - syncGuard.current > 180) {
+            setTopLine(line);
+            paneScroll.current.line = line;
             paneScroll.current.source = "editor";
             if (Date.now() - outlinePinAt.current > 900) setOutlinePin(null);
             if (mode === "split" && splitSync) jumpToLine(line);
@@ -1363,11 +1369,12 @@ ${EXPORT_HEAD}
           } else break;
         }
         if (Math.abs(line - paneScroll.current.line) > 0.01) {
-          paneScroll.current.line = line;
-          setTopLine(line);
           // Programmatic jumps are guarded so the two panes
-          // never ping-pong and never steal the position source.
+          // never ping-pong, never steal the position source and
+          // never overwrite the source line with a derived one.
           if (Date.now() - syncGuard.current > 180) {
+            paneScroll.current.line = line;
+            setTopLine(line);
             paneScroll.current.source = "preview";
             if (Date.now() - outlinePinAt.current > 900) setOutlinePin(null);
             // Split sync is two-way, measured on real line boxes.
