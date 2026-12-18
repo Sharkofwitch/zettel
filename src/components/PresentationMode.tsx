@@ -288,10 +288,14 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                       onClick={() => { setIndex(i); setOverview(false); }}
                       className={`sheet zet-rise flex aspect-video flex-col rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
                     >
-                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{String(i + 1).padStart(2, "0")} / {slides.length}</div>
-                      <div className="mt-2 line-clamp-2 font-serif text-lg font-semibold leading-snug">{slide.title}</div>
-                      <div className="mt-2 line-clamp-3 text-[12px] leading-5 text-muted-foreground">
-                        {slide.body.replace(/^#{1,6}\s+.*$/m, "").replace(/<!--[^]*?-->/g, "").replace(/[#>*`_-]/g, "").trim()}
+                      <div className="relative min-h-0 flex-1 overflow-hidden" aria-hidden="true">
+                        <div className="pointer-events-none absolute left-0 top-0 w-[290%] origin-top-left scale-[0.345] [&_.prose-zet]:text-[15px]">
+                          <MarkdownPreview source={slide.body} features={features} />
+                        </div>
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-2 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                        <span>{String(i + 1).padStart(2, "0")} / {slides.length}</span>
+                        <span className="truncate normal-case tracking-normal">{slide.title}</span>
                       </div>
                     </button>
                   ))}
@@ -315,7 +319,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         )}
 
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
-        <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${chromeHidden && fullscreen ? "opacity-0" : "opacity-100"}`}>
+        <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
           {more && <div className="scrim fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
           <div className="glass relative z-10 mx-auto flex h-12 w-full max-w-[560px] items-center gap-1 rounded-full px-1.5">
             <button

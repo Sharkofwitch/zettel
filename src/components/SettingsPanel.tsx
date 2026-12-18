@@ -80,7 +80,6 @@ export function SettingsPanel(p: Props) {
                   section === n.id ? "bg-muted/80 text-foreground shadow-soft" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                 }`}
               >
-                <span className={`mt-1 h-1.5 w-1.5 rounded-full ${section === n.id ? "bg-primary" : "bg-foreground/25"}`} />
                 <span className="flex-1">
                   <span className="block font-medium">{n.label}</span>
                   <span className="hidden text-[10.5px] text-muted-foreground md:block">{n.hint}</span>
@@ -366,7 +365,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
   return (
     <button
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-10 shrink-0 rounded-full transition ${on ? "bg-foreground" : "bg-muted"}`}
+      className={`relative h-6 w-10 shrink-0 rounded-full border transition ${on ? "border-transparent bg-foreground" : "border-border bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)]"}`}
     >
       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background shadow transition ${on ? "left-[18px]" : "left-0.5"}`} />
     </button>

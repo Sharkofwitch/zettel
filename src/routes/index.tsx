@@ -752,6 +752,10 @@ ${cover}
   const showSplit = mode === "split";
   const overlayOpen = menu !== null || settingsOpen || exportOpen || searchOpen || docPanelOpen || learn;
 
+  useEffect(() => {
+    if (settingsOpen || exportOpen || searchOpen || docPanelOpen || learn) setMenu(null);
+  }, [settingsOpen, exportOpen, searchOpen, docPanelOpen, learn]);
+
   // One overlay model: Escape closes the open menu, always.
   useEffect(() => {
     if (!menu) return;
@@ -778,7 +782,7 @@ ${cover}
             <button
               onClick={() => { setWelcome(true); setMenu(null); }}
               className="shrink-0 font-serif text-[17px] font-semibold tracking-tight transition hover:text-primary"
-              title="About zet-tel"
+              title="zet-tel product page"
             >
               zet-tel
             </button>
@@ -815,7 +819,7 @@ ${cover}
               </span>
             )}
 
-            <span className="ml-auto hidden shrink-0 text-[10.5px] tabular-nums text-muted-foreground md:inline">
+            <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
               {stats.words} words · {stats.minutes} min
             </span>
             <button
@@ -913,7 +917,7 @@ ${cover}
               <MenuGroup>App</MenuGroup>
               <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn markdown…</MenuItem>
               <MenuItem onClick={() => { setSettingsOpen(true); setMenu(null); }}>Settings…</MenuItem>
-              <MenuItem onClick={() => { setWelcome(true); setMenu(null); }}>About zet-tel…</MenuItem>
+              <MenuItem onClick={() => { setWelcome(true); setMenu(null); }}>Product page…</MenuItem>
             </Popover>
           )}
 
@@ -952,8 +956,17 @@ ${cover}
       )}
 
       {/* Page */}
-      <section className={`mx-auto w-full px-3 sm:px-5 ${focus ? "pt-6" : "pt-32 sm:pt-20"} pb-14 ${showSplit ? "max-w-[1100px]" : "max-w-[800px]"}`}>
-        <div className={`grid gap-4 ${showSplit ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"}`}>
+      <section className={`mx-auto w-full px-3 sm:px-5 ${focus ? "pt-6" : "pt-32 sm:pt-20"} pb-28 ${showSplit ? "max-w-[1100px]" : "max-w-[1100px]"}`}>
+        <div className={`grid gap-4 ${showSplit ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 lg:grid-cols-[210px_minmax(0,720px)] lg:justify-center"}`}>
+          {!showSplit && !focus && (
+            <OutlineRail text={text} filename={filename} onJump={(at) => {
+              if (mode === "read" || mode === "live") setMode("write");
+              requestAnimationFrame(() => {
+                const ta = editorRef.current;
+                if (ta) { ta.focus(); ta.setSelectionRange(at, at); centreCaret(ta); }
+              });
+            }} />
+          )}
           {mode === "live" && (
             <div className="relative">
               {liveEditing ? (
@@ -1025,7 +1038,7 @@ ${cover}
           )}
 
           {(mode === "read" || mode === "split") && (
-            <div className={`scroll-clean overflow-y-auto px-1 ${showSplit ? "h-[38dvh] border-t border-border pt-4 md:h-[calc(100dvh-8.5rem)] md:border-l md:border-t-0 md:pl-5 md:pt-0" : "h-[calc(100dvh-11rem)] sm:h-[calc(100dvh-9rem)]"}`}>
+            <div className={`scroll-clean overflow-y-auto px-1 ${showSplit ? "h-[38dvh] border-t border-border pt-4 md:h-[calc(100dvh-8.5rem)] md:border-l md:border-t-0 md:pl-5 md:pt-0" : "h-[calc(100dvh-11rem)] sm:h-[calc(100dvh-9rem)] [&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]"}`}>
               <MarkdownPreview source={text} features={features} />
             </div>
           )}
@@ -1288,7 +1301,7 @@ function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose
     <section ref={scroller} onScroll={onScroll} className="zet-noscroll fixed inset-0 z-[60] overflow-y-auto bg-background">
       {/* Floating glass nav */}
       <div className="pointer-events-none sticky top-0 z-20 px-3 pt-3">
-        <div className="glass pointer-events-auto mx-auto flex h-12 max-w-5xl items-center gap-3 rounded-full py-1.5 pl-5 pr-1.5">
+        <div className="sheet pointer-events-auto mx-auto flex h-12 max-w-5xl items-center gap-3 rounded-full border border-border py-1.5 pl-5 pr-1.5">
           <span className="font-serif text-[17px] font-semibold tracking-tight">zet-tel</span>
           <span className="hidden text-[10px] uppercase tracking-[0.18em] text-muted-foreground sm:inline">a single page</span>
           <button onClick={onClose} className="ml-auto rounded-full px-3 py-1.5 text-xs font-medium text-foreground/85 transition hover:bg-muted">Open the editor</button>
@@ -1379,12 +1392,9 @@ function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose
         </p>
       </div>
 
-      {/* Capability strip — drifts sideways with scroll */}
-      <div className="zet-fade-x overflow-hidden pt-24 sm:pt-32" aria-hidden="true">
-        <div
-          className="flex w-max gap-4 px-5"
-          style={still ? undefined : { transform: `translateX(${-stripP * 340}px)` }}
-        >
+      {/* Capabilities — a static grid, nothing cut off */}
+      <div className="mx-auto max-w-5xl px-5 pt-24 sm:pt-32">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
             { t: "Math", v: <span className="font-serif text-3xl italic">∫ e<sup>−x²</sup> dx = √π</span> },
             { t: "Diagrams", v: <span className="flex items-center gap-2 text-[12px]"><span className="rounded-lg bg-muted px-2.5 py-1.5">Write</span><span className="text-primary">→</span><span className="rounded-lg bg-muted px-2.5 py-1.5">Slides</span></span> },
@@ -1393,7 +1403,7 @@ function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose
             { t: "Tables", v: <span className="grid grid-cols-3 gap-px overflow-hidden rounded-lg bg-border text-center text-[11px]">{["a", "b", "c", "1", "2", "3"].map((c) => <span key={c} className="bg-surface px-3 py-1.5">{c}</span>)}</span> },
             { t: "Publish", v: <span className="flex gap-1.5 text-[11px] font-medium">{["PDF", "HTML", "PPTX", "MD"].map((f) => <span key={f} className="rounded-full bg-muted px-2.5 py-1">{f}</span>)}</span> },
           ].map((card) => (
-            <div key={card.t} className="glass flex h-44 w-64 shrink-0 flex-col justify-between rounded-[28px] p-6">
+            <div key={card.t} data-reveal className="zet-reveal sheet flex h-40 flex-col justify-between rounded-[28px] p-6">
               <span className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{card.t}</span>
               <div className="flex flex-1 items-center">{card.v}</div>
             </div>
@@ -1433,23 +1443,7 @@ function EditorPlate() {
         <span className="hidden text-[11.5px] text-muted-foreground sm:inline">Export</span>
         <span className="text-muted-foreground">•••</span>
       </div>
-      <div className="grid border-t border-border/60 md:grid-cols-2 lg:grid-cols-[200px_1fr_1fr]">
-        {/* Notes list — open it and write, nothing to learn */}
-        <div className="hidden border-r border-border/60 px-3 py-4 lg:block">
-          <div className="px-2 pb-2 text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Notes</div>
-          {[
-            { t: "On quiet tools", d: "Today", active: true },
-            { t: "Melencolia — draft", d: "Yesterday", active: false },
-            { t: "Lecture notes", d: "Tue", active: false },
-            { t: "Ideas, unsorted", d: "Mon", active: false },
-          ].map((note) => (
-            <div key={note.t} className={`rounded-xl px-2.5 py-2 ${note.active ? "bg-muted/70" : ""}`}>
-              <div className="truncate font-serif text-[13.5px] font-semibold">{note.t}</div>
-              <div className="text-[10.5px] text-muted-foreground">{note.d}</div>
-            </div>
-          ))}
-          <div className="px-2 pt-3 text-[11.5px] text-muted-foreground">+ New note</div>
-        </div>
+      <div className="grid border-t border-border/60 md:grid-cols-2">
         <div className="px-6 py-7 font-mono text-[12.5px] leading-6 text-muted-foreground sm:px-8">
           <div><span className="text-primary">#</span> <span className="text-foreground">On quiet tools</span></div>
           <div className="mt-3">A page should hold a thought the</div>
@@ -1469,7 +1463,7 @@ function EditorPlate() {
             everything in service of it.
           </p>
           <p className="mt-3 font-serif text-[15.5px] leading-7 text-foreground/85">
-            Math sits in the same line: <i>E = mc²</i> and code <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12.5px]">x = 42</code>.
+            Math sits in the same line: <i>E = mc²</i> and code{" "}<code className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 font-mono text-[12.5px]">x = 42</code>.
           </p>
         </div>
       </div>
@@ -1526,6 +1520,42 @@ function MiniLink() {
     <div className="sheet max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-4 py-2 font-mono text-[11px] text-muted-foreground">
       zet-tel<span className="text-primary">#s=…</span>
     </div>
+  );
+}
+
+/* Desktop outline: the document's headings, one click from the caret.
+   Uses the width a notes app would give its list — no empty margins. */
+function OutlineRail({ text, filename, onJump }: { text: string; filename: string; onJump: (at: number) => void }) {
+  const headings = useMemo(() => {
+    const out: { level: number; title: string; at: number }[] = [];
+    let offset = 0;
+    for (const line of text.split("\n")) {
+      const m = line.match(/^(#{1,3})\s+(.+)$/);
+      if (m) out.push({ level: m[1].length, title: m[2].trim(), at: offset });
+      offset += line.length + 1;
+    }
+    return out;
+  }, [text]);
+  return (
+    <aside className="scroll-clean sticky top-24 hidden max-h-[calc(100dvh-9rem)] overflow-y-auto pr-2 lg:block" aria-label="Document outline">
+      <div className="px-2 pb-2 text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+        {filename.replace(/\.md$/i, "")}
+      </div>
+      {headings.length === 0 ? (
+        <p className="px-2 text-[12px] leading-5 text-muted-foreground">Headings appear here as you write.</p>
+      ) : (
+        headings.map((h, i) => (
+          <button
+            key={`${h.at}-${i}`}
+            onClick={() => onJump(h.at)}
+            className={`block w-full truncate rounded-lg px-2 py-1 text-left transition hover:bg-muted/70 ${h.level === 1 ? "font-serif text-[13.5px] font-semibold" : "text-[12.5px] text-foreground/80"}`}
+            style={{ paddingLeft: `${8 + (h.level - 1) * 14}px` }}
+          >
+            {h.title}
+          </button>
+        ))
+      )}
+    </aside>
   );
 }
 
@@ -1668,10 +1698,10 @@ function Popover({ children, onClose, alignRight, wide, tall }: { children: Reac
     return () => window.removeEventListener("mousedown", h);
   }, [onClose]);
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-2 sm:px-0">
+    <div className="relative mx-auto w-full max-w-[1100px]">
       <div
         data-pop
-        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-2 sm:right-3" : "left-2 sm:left-3"} ${wide ? "w-[300px]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[82dvh] overflow-y-auto" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
+        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[82dvh] overflow-y-auto" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
       >
         {children}
       </div>

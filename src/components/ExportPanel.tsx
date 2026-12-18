@@ -171,7 +171,7 @@ function Row({
         <button
           onClick={onRun}
           disabled={busy}
-          className="shrink-0 rounded-full bg-foreground px-3.5 py-1.5 text-[12px] font-medium text-background transition hover:opacity-90 disabled:opacity-50"
+          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition disabled:opacity-50 ${f.id === "pdf" ? "bg-foreground text-background hover:opacity-90" : "bg-muted text-foreground/85 hover:bg-accent"}`}
         >
           {busy ? "Working…" : ACTION[f.id]}
         </button>
@@ -187,7 +187,7 @@ function Option({ label, value, onChange }: { label: string; value: boolean; onC
       <span className="text-foreground/80">{label}</span>
       <button
         onClick={() => onChange(!value)}
-        className={`relative h-5 w-9 rounded-full transition ${value ? "bg-foreground" : "bg-muted"}`}
+        className={`relative h-5 w-9 shrink-0 rounded-full border transition ${value ? "border-transparent bg-foreground" : "border-border bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)]"}`}
         type="button"
       >
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition ${value ? "left-[18px]" : "left-0.5"}`} />
