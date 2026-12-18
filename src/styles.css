@@ -48,6 +48,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.875rem;
   --szark-bg: #f7f2e9;
   --szark-ink: #2b2620;
@@ -84,6 +85,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --szark-bg: #171410;
   --szark-ink: #f0e8d8;
   --szark-gold: #c9a45c;
@@ -131,7 +133,9 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    transition: background-color 0.35s ease, color 0.35s ease;
+    /* No background transition: the theme class flips every var at
+       once, and a lagging body background painted a cream shell
+       around a dark column on first load. */
   }
   ::selection { background: color-mix(in oklab, var(--szark-gold) 35%, transparent); }
 }
@@ -153,7 +157,8 @@
      radius, hairline and shadow, not from translucency. */
   .glass { background: var(--surface); }
   .scrim {
-    background: color-mix(in oklab, var(--background) 30%, transparent);
+    /* A real dim, so the document never peeks around a sheet. */
+    background: color-mix(in oklab, var(--foreground) 34%, transparent);
   }
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .scrim {
@@ -250,14 +255,16 @@
   margin: 2.4em 0;
   background: linear-gradient(to right, transparent, color-mix(in oklab, var(--szark-gold) 55%, transparent) 18%, var(--szark-gold) 50%, color-mix(in oklab, var(--szark-gold) 55%, transparent) 82%, transparent);
 }
-.prose-zet code {
+.prose-zet :not(pre) > code {
   font-family: var(--font-mono);
   background: var(--color-muted);
   padding: 0.15em 0.4em;
   border-radius: 6px;
   font-size: 0.88em;
   /* A chip is one token: never break "const x =" / "42" across
-     lines. The line wraps around the chip instead. */
+     lines. The line wraps around the chip instead. Scoped to
+     inline code only — unscoped, this nowrap also hit the code
+     inside pre, collapsing every block to one clipped line. */
   white-space: nowrap;
 }
 .prose-zet pre {
@@ -272,7 +279,14 @@
   margin: 1.2em 0;
   border: 1px solid color-mix(in oklab, var(--szark-gold) 30%, transparent);
 }
-.prose-zet pre code { background: transparent; padding: 0; color: inherit; }
+.prose-zet pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
 /* CodeBlock/Mermaid carry their own plate (.not-prose): the pre inside
    must not draw a second inset plate with its own margin and border. */
 .prose-zet .not-prose pre {
@@ -320,6 +334,7 @@
 .present-slide .prose-zet a:hover { text-decoration: underline; }
 .present-slide {
   width: 1120px;
+  height: 100%;
   min-height: 630px;
   padding: 64px 76px;
   display: flex;

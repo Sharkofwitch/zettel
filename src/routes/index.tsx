@@ -499,7 +499,7 @@ function Index() {
       : "background:#f7f2e9;color:#2b2620";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#f5eddc"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;background:${dark ? "#262019" : "#f5eddc"};border-radius:0 12px 12px 0;color:${dark ? "#d8cbb2" : "#4a4033"};font-style:italic}.edgeLabel rect{fill:${dark ? "#262019" : "#f5eddc"}}.edgeLabel foreignObject div{background:${dark ? "#262019" : "#f5eddc"} !important;color:${dark ? "#f0e8d8" : "#2b2620"} !important}.not-prose>div:first-child{display:none}.not-prose{background:transparent;border:none;box-shadow:none;padding:0;margin:1.2em 0;color:inherit}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#f5eddc"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;background:${dark ? "#262019" : "#f5eddc"};border-radius:0 12px 12px 0;color:${dark ? "#d8cbb2" : "#4a4033"};font-style:italic}.edgeLabel rect{fill:${dark ? "#262019" : "#f5eddc"}}.edgeLabel foreignObject div{background:${dark ? "#262019" : "#f5eddc"} !important;color:${dark ? "#f0e8d8" : "#2b2620"} !important}.not-prose>div:first-child{display:none}.not-prose{background:transparent;border:none;box-shadow:none;padding:0;margin:1.2em 0;color:inherit}pre{margin:0;white-space:pre-wrap;overflow-wrap:break-word}pre code{display:block;white-space:pre-wrap;overflow-wrap:break-word}img,svg{max-width:100%;height:auto;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
     triggerDownload(html, "text/html;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.html`);
     flash("HTML exported");
@@ -580,7 +580,7 @@ ${EXPORT_HEAD}
   pre, table, blockquote, img, svg, .katex-display { break-inside: avoid; page-break-inside: avoid; }
   :not(pre) > code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #efe7d8; padding: .08em .35em; border-radius: 4px; font-size: .88em; white-space: nowrap; }
   pre { background: #f5eddc; color: #2b2620; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; border: 1px solid #ececec; }
-  pre code { background: transparent !important; padding: 0; color: inherit; font-size: inherit; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  pre code { background: transparent !important; padding: 0; color: inherit; font-size: inherit; font-family: 'JetBrains Mono', ui-monospace, monospace; display: block; white-space: pre-wrap; overflow-wrap: break-word; }
   img, svg { max-width: 100%; height: auto; display: block; margin: 1em auto; }
   table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 10pt; }
   th, td { border: 1px solid #e1e1e4; padding: 6px 10px; text-align: left; vertical-align: top; }
@@ -996,8 +996,8 @@ ${cover}
           )}
           {mode === "live" && (
             <div className="relative">
-              <div className="pointer-events-none mb-2 flex h-6 items-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-foreground/80 shadow-soft">
+              <div className="pointer-events-none mb-3 flex h-7 items-center">
+                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[10.5px] font-medium uppercase leading-none tracking-[0.14em] text-foreground/80 shadow-soft">
                   <span className={`h-2 w-2 rounded-full ${liveEditing ? "bg-primary" : "bg-muted-foreground/60"}`} />
                   {liveEditing ? "Live · editing — click away to preview" : "Live · tap the page to edit"}
                 </span>
@@ -1023,7 +1023,7 @@ ${cover}
                   role="textbox"
                   aria-label="Tap to edit"
                 >
-                  <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 -mt-7 h-7 bg-gradient-to-b from-background to-transparent" />
+                  <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 -mt-7 h-4 bg-gradient-to-b from-background to-transparent" />
                   {text.trim() ? (
                     <MarkdownPreview source={text} features={features} />
                   ) : (
@@ -1077,7 +1077,7 @@ ${cover}
               onScroll={showSplit ? (e) => syncSplit(e.currentTarget, editorRef.current) : undefined}
               className={`zet-noscroll overflow-y-auto bg-background px-1 pb-10 text-foreground ${showSplit ? "h-[34dvh] border-t border-border pt-7 md:h-[calc(100dvh-11.5rem)] md:border-l md:border-t-0 md:pl-5" : "h-[calc(100dvh-14rem)] pt-7 sm:h-[calc(100dvh-11.5rem)] [&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]"}`}
             >
-              <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 -mt-7 h-7 bg-gradient-to-b from-background to-transparent" />
+              <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 -mt-7 h-4 bg-gradient-to-b from-background to-transparent" />
               <MarkdownPreview source={text} features={features} />
             </div>
           )}
@@ -1564,6 +1564,7 @@ function MiniLink() {
 /* Desktop outline: the document's headings, one click from the caret.
    Uses the width a notes app would give its list — no empty margins. */
 function OutlineRail({ text, filename, onJump }: { text: string; filename: string; onJump: (at: number) => void }) {
+  const [active, setActive] = useState(0);
   const headings = useMemo(() => {
     const out: { level: number; title: string; at: number }[] = [];
     let offset = 0;
@@ -1574,6 +1575,26 @@ function OutlineRail({ text, filename, onJump }: { text: string; filename: strin
     }
     return out;
   }, [text]);
+  // Scrollspy: the active heading is the last one whose rendered
+  // counterpart has scrolled past the reading line. Capture phase
+  // sees the preview pane's own scroll, not just the window's.
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const els = Array.from(
+        document.querySelectorAll<HTMLElement>("main .prose-zet h1, main .prose-zet h2, main .prose-zet h3"),
+      ).filter((el) => el.getBoundingClientRect().width > 0 && !el.closest("aside") && !el.closest(".fixed"));
+      if (!els.length) return;
+      let idx = 0;
+      els.forEach((el, i) => { if (el.getBoundingClientRect().top <= 190) idx = i; });
+      setActive((prev) => (prev === Math.min(idx, headings.length - 1) ? prev : Math.min(idx, headings.length - 1)));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, true);
+    return () => { window.removeEventListener("scroll", onScroll, true); if (raf) cancelAnimationFrame(raf); };
+  }, [headings.length, text]);
   return (
     <aside className="scroll-clean sticky top-20 hidden max-h-[calc(100dvh-11rem)] overflow-y-auto pr-2 lg:block" aria-label="Document outline">
       <div className="px-2 pb-2 text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -1585,8 +1606,9 @@ function OutlineRail({ text, filename, onJump }: { text: string; filename: strin
         headings.map((h, i) => (
           <button
             key={`${h.at}-${i}`}
-            onClick={() => onJump(h.at)}
-            className={`block w-full truncate rounded-lg px-2 py-1 text-left transition hover:bg-muted/70 ${h.level === 1 ? "font-serif text-[13.5px] font-semibold" : "text-[12.5px] text-foreground/80"}`}
+            onClick={() => { setActive(i); onJump(h.at); }}
+            aria-current={i === active ? "true" : undefined}
+            className={`block w-full truncate rounded-lg px-2 py-1 text-left transition hover:bg-muted/70 ${i === active ? "bg-muted text-foreground shadow-soft" : ""} ${h.level === 1 ? "font-serif text-[13.5px] font-semibold" : "text-[12.5px] text-foreground/80"}`}
             style={{ paddingLeft: `${8 + (h.level - 1) * 14}px` }}
           >
             {h.title}
@@ -1726,6 +1748,18 @@ function IconBtn({ children, onClick, label, className = "" }: { children: React
 }
 
 function Popover({ children, onClose, alignRight, wide, tall }: { children: React.ReactNode; onClose: () => void; alignRight?: boolean; wide?: boolean; tall?: boolean }) {
+  const popRef = useRef<HTMLDivElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  useEffect(() => {
+    const el = popRef.current;
+    if (!el || !tall) return;
+    const check = () => setMoreBelow(el.scrollHeight - el.clientHeight - el.scrollTop > 6);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => { el.removeEventListener("scroll", check); ro.disconnect(); };
+  }, [tall]);
   useEffect(() => {
     const h = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
@@ -1738,11 +1772,14 @@ function Popover({ children, onClose, alignRight, wide, tall }: { children: Reac
     <div className="relative mx-auto w-full max-w-[1100px]">
       <div
         data-pop
+        ref={popRef}
         className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px] max-w-[calc(100vw-1rem)]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
       >
         {children}
-        {tall && (
-          /* Scroll affordance: the menu continues past the fold. */
+        {tall && moreBelow && (
+          /* Scroll affordance, only while the menu really continues
+             past the fold — always-on it half-faded the last item
+             of a menu that already fit. */
           <div aria-hidden="true" className="pointer-events-none sticky bottom-0 -mb-1.5 -mt-7 h-7 bg-gradient-to-t from-[var(--surface-elevated)] to-transparent" />
         )}
       </div>

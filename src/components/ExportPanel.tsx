@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 type Format = "md" | "html" | "pdf" | "pptx" | "bundle" | "txt" | "copy-md" | "copy-rich" | "link";
 
@@ -39,7 +39,17 @@ export function ExportPanel(p: Props) {
   const [busy, setBusy] = useState<Format | null>(null);
   const [preview, setPreview] = useState<string>("");
 
-  useEffect(() => { p.previewHtml().then(setPreview).catch(() => setPreview("")); }, [p]);
+  // Render once on open. Depending on the whole props object
+  // re-rendered the preview on every parent render, so the plate
+  // could change under the reader while scrolling.
+  const previewHtmlRef = useRef(p.previewHtml);
+  useEffect(() => {
+    let cancelled = false;
+    previewHtmlRef.current()
+      .then((html) => { if (!cancelled) setPreview(html); })
+      .catch(() => { if (!cancelled) setPreview(""); });
+    return () => { cancelled = true; };
+  }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); };
     window.addEventListener("keydown", h);
@@ -128,7 +138,7 @@ export function ExportPanel(p: Props) {
           <div className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Preview</div>
           <div className="scroll-clean min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-5 shadow-soft">
             {preview ? (
-              <div className="prose-zet text-[14px]" dangerouslySetInnerHTML={{ __html: preview }} />
+              <div className="prose-zet min-w-0 text-[14px] [&_pre]:whitespace-pre-wrap [&_pre_code]:whitespace-pre-wrap [&_pre_code]:break-words" dangerouslySetInnerHTML={{ __html: preview }} />
             ) : (
               <div className="text-xs text-muted-foreground">Rendering preview…</div>
             )}

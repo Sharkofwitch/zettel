@@ -156,12 +156,19 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Capture phase + stopPropagation: Escape always leaves the
+        // innermost layer (menu, overview, help), never the deck,
+        // whatever element currently has focus.
+        e.preventDefault();
+        e.stopPropagation();
         if (more) { setMore(false); return; }
         if (overview) { setOverview(false); return; }
         if (helpOpen) { setHelpOpen(false); return; }
         if (document.fullscreenElement) return; // let browser handle
         onClose();
+        return;
       }
+      if (overview && e.key.toLowerCase() !== "g" && e.key.toLowerCase() !== "o") return;
       if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") setIndex((i) => Math.min(slides.length - 1, i + 1));
       if (e.key === "ArrowLeft" || e.key === "PageUp") setIndex((i) => Math.max(0, i - 1));
       if (e.key === "Home") setIndex(0);
@@ -178,8 +185,8 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       const digit = Number(e.key);
       if (!Number.isNaN(digit) && digit >= 1 && digit <= 9) setIndex(Math.min(slides.length - 1, digit - 1));
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen]);
 
   // ── PPTX export ──────────────────────────────────────────
@@ -248,7 +255,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   const atEnd = index >= slides.length - 1;
 
   return (
-    <section ref={rootRef} className="fixed inset-0 z-[70] overflow-hidden bg-background text-foreground">
+    <section ref={rootRef} className="fixed inset-0 z-[70] overflow-hidden bg-surface text-foreground">
       <div className="flex h-full flex-col">
         {/* ─── stage: the slide fills the viewport ─── */}
         <div className="relative min-h-0 flex-1">
@@ -283,23 +290,30 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                   <div className="font-serif text-2xl font-semibold">All slides</div>
                   <button onClick={() => setOverview(false)} className="sheet rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground">Back · G</button>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
                   {slides.map((slide, i) => (
                     <button
                       key={`${slide.title}-${i}`}
                       onClick={() => { setIndex(i); setOverview(false); }}
-                      style={{ aspectRatio: "16 / 9" }} className={`sheet zet-rise relative w-full overflow-hidden rounded-2xl p-0 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
+                      className="group block w-full p-0 text-left"
                     >
-                      {/* The card itself is exactly 16:9 and the slide
-                          fills it edge to edge; the caption floats
-                          inside instead of stretching the card to 3:2
-                          with a void under the slide. */}
-                      <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
-                        <ScaledSlide body={slide.body} features={features} thumb />
+                      {/* The thumbnail itself is exactly 16:9 and the
+                          slide fills it edge to edge. The caption sits
+                          below the card like a filmstrip label — as an
+                          overlay pill it covered the quote on dense
+                          slides. Selection is an inset shadow, not an
+                          outline, so the measured card stays 16:9. */}
+                      <div
+                        style={{ aspectRatio: "16 / 9" }}
+                        className={`sheet zet-rise relative w-full overflow-hidden rounded-2xl transition group-hover:-translate-y-0.5 ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
+                      >
+                        <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
+                          <ScaledSlide body={slide.body} features={features} thumb />
+                        </div>
                       </div>
-                      <div className="pointer-events-none absolute bottom-1.5 left-1.5 flex max-w-[calc(100%-0.75rem)] items-baseline gap-1.5 rounded-full bg-background px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-muted-foreground shadow-soft">
+                      <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         <span className="shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")} / {slides.length}</span>
-                        <span className="truncate normal-case tracking-normal">{slide.title}</span>
+                        <span className="truncate normal-case tracking-normal text-foreground/75">{slide.title}</span>
                       </div>
                     </button>
                   ))}
@@ -323,7 +337,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         )}
 
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
-        <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${overview ? "hidden" : chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
+        <footer className={`relative z-30 shrink-0 bg-surface px-3 pb-3 pt-2 transition-opacity ${overview ? "hidden" : chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
           {more && <div className="scrim fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
           <div className="relative z-10 mx-auto w-full max-w-[560px]">
           <div className="sheet relative flex h-12 w-full items-center gap-1 overflow-hidden rounded-full border border-border px-1.5">
@@ -457,7 +471,13 @@ function ScaledSlide({ body, features, animate, thumb }: { body: string; feature
       // is taller than 630 and scales down a touch instead of
       // clipping its heading and quote against the card edges
       // (scaling thumbnails by width alone did exactly that).
-      const ch = Math.max(630, inner.offsetHeight);
+      // Natural height = prose + the slide's 64px top/bottom
+      // padding. Measuring the slide element itself goes stale once
+      // it fills the wrapper (height: 100%), which left sparse
+      // slides top-anchored over a void.
+      const child = inner.firstElementChild as HTMLElement | null;
+      const natural = child ? child.offsetHeight + 128 : inner.offsetHeight;
+      const ch = Math.max(630, natural);
       setContentH((prev) => (prev === ch ? prev : ch));
       setScale(Math.min(bw / 1120, bh / ch));
     };

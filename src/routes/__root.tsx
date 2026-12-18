@@ -76,10 +76,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Runs before first paint: the saved theme (or the system one) is on
+// <html> before any CSS applies, so there is no light shell flashing
+// around a dark page while hydration catches up.
+const THEME_INIT = `(function(){try{var t=localStorage.getItem("zet.tel:theme");if(t==="dark"||((!t||t==="auto")&&window.matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.classList.add("dark");}}catch(e){}})();`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <head><HeadContent /></head>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+        <HeadContent />
+      </head>
       <body>{children}<Scripts /></body>
     </html>
   );
