@@ -27,7 +27,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   const slides = useMemo(() => splitSlides(source), [source]);
   const [index, setIndex] = useState(0);
   const [tool, setTool] = useState<Tool>("cursor");
-  const [penColor, setPenColor] = useState("#ef4444");
+  const [penColor, setPenColor] = useState("#b08d4f");
   const [chromeHidden, setChromeHidden] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(true);
@@ -35,6 +35,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   const [fullscreen, setFullscreen] = useState(false);
   const [exporting, setExporting] = useState<"pptx" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [overview, setOverview] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -154,6 +155,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (overview) { setOverview(false); return; }
         if (document.fullscreenElement) return; // let browser handle
         onClose();
       }
@@ -167,6 +169,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       if (k === "p") setTool((t) => (t === "pen" ? "cursor" : "pen"));
       if (k === "c") clearInk();
       if (k === "n") setNotesOpen((n) => !n);
+      if (k === "g" || k === "o") setOverview((v) => !v);
       if (k === "t") setRunning((r) => !r);
       if (k === "?") setHelpOpen((v) => !v);
       const digit = Number(e.key);
@@ -174,7 +177,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [slides.length, onClose, toggleFullscreen, clearInk]);
+  }, [slides.length, onClose, toggleFullscreen, clearInk, overview]);
 
   // ── PPTX export ──────────────────────────────────────────
   const exportPptx = useCallback(async () => {
@@ -184,12 +187,12 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       const PptxGenJS = (mod as any).default ?? mod;
       const pptx = new PptxGenJS();
       pptx.title = filename.replace(/\.md$/i, "");
-      pptx.author = "zettel";
+      pptx.author = "zet-tel";
       pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5
 
       slides.forEach((s) => {
         const slide = pptx.addSlide();
-        slide.background = { color: "FFFFFF" };
+        slide.background = { color: "F7F2E9" };
         const body = s.body
           .replace(/^#{1,6}\s+.*$/m, "")
           .replace(/```[\s\S]*?```/g, (m) => m.replace(/```/g, "").trim())
@@ -203,15 +206,15 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
           .trim();
         slide.addText(s.title, {
           x: 0.5, y: 0.4, w: 12.3, h: 1.0,
-          fontSize: 36, bold: true, fontFace: "Calibri", color: "0D0D0D",
+          fontSize: 36, bold: true, fontFace: "Georgia", color: "2B2620",
         });
         slide.addText(body || " ", {
           x: 0.5, y: 1.6, w: 12.3, h: 5.4,
-          fontSize: 20, fontFace: "Calibri", color: "1F2937", valign: "top",
+          fontSize: 20, fontFace: "Georgia", color: "2B2620", valign: "top",
           paraSpaceAfter: 8,
         });
         slide.addText(`${filename.replace(/\.md$/i, "")}`, {
-          x: 0.5, y: 7.05, w: 6, h: 0.3, fontSize: 10, color: "9CA3AF",
+          x: 0.5, y: 7.05, w: 6, h: 0.3, fontSize: 10, color: "7A6F5F",
         });
       });
 
@@ -251,7 +254,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             </ToolBtn>
             {tool === "pen" && (
               <div className="flex items-center gap-1 rounded-full bg-muted/60 p-0.5">
-                {["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#111827"].map((c) => (
+                {["#b08d4f", "#a63d2f", "#4f6b4a", "#2b2620", "#f0e8d8"].map((c) => (
                   <button
                     key={c}
                     onClick={() => setPenColor(c)}
@@ -268,6 +271,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             </button>
             <button onClick={() => { setElapsed(0); }} title="Reset timer" className="rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted">↺</button>
             <div className="mx-1 h-5 w-px bg-border" />
+            <button onClick={() => setOverview((v) => !v)} title="Slide overview (G)" className={`rounded-md border border-border px-2 py-1 text-[11px] ${overview ? "bg-muted" : "hover:bg-muted"}`}>Overview</button>
             <button onClick={() => setNotesOpen((n) => !n)} title="Notes (N)" className={`rounded-md border border-border px-2 py-1 text-[11px] ${notesOpen ? "bg-muted" : "hover:bg-muted"}`}>Notes</button>
             <button onClick={exportPptx} disabled={!!exporting} title="Export as PowerPoint (.pptx)" className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-muted disabled:opacity-50">
               {exporting === "pptx" ? "Exporting…" : ".pptx"}
@@ -306,7 +310,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
               className="present-frame relative"
               style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
             >
-              <article className="present-slide scroll-clean overflow-y-auto">
+              <article key={index} className="present-slide zet-slide-in scroll-clean overflow-y-auto">
                 <MarkdownPreview source={active.body} features={features} />
               </article>
               <canvas
@@ -325,6 +329,9 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                 }}
               />
               <div className="present-count">{index + 1} / {slides.length}</div>
+              <div className="absolute inset-x-0 bottom-0 h-[3px] bg-muted/50">
+                <div className="h-full bg-primary transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
+              </div>
             </div>
 
             <div className={`mt-3 flex items-center gap-2 transition-opacity md:mt-4 ${chromeHidden && fullscreen ? "opacity-0" : "opacity-100"}`}>
@@ -333,6 +340,36 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             </div>
           </div>
         </div>
+
+        {/* ─── overview grid ─── */}
+        {overview && (
+          <div className="scroll-clean absolute inset-0 z-20 overflow-y-auto bg-background/95 p-4 backdrop-blur sm:p-8">
+            <div className="mx-auto max-w-5xl">
+              <div className="mb-5 flex items-center justify-between">
+                <div>
+                  <div className="font-serif text-2xl font-semibold">All slides</div>
+                  <div className="gold-line mt-2" />
+                </div>
+                <button onClick={() => setOverview(false)} className="glass rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground">Close · G</button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {slides.map((slide, i) => (
+                  <button
+                    key={`${slide.title}-${i}`}
+                    onClick={() => { setIndex(i); setOverview(false); }}
+                    className={`glass zet-rise aspect-video rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
+                  >
+                    <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{String(i + 1).padStart(2, "0")} / {slides.length}</div>
+                    <div className="mt-2 line-clamp-2 font-serif text-lg font-semibold leading-snug">{slide.title}</div>
+                    <div className="mt-2 line-clamp-3 text-[12px] leading-5 text-muted-foreground">
+                      {slide.body.replace(/^#{1,6}\s+.*$/m, "").replace(/<!--[^]*?-->/g, "").replace(/[#>*`_-]/g, "").trim()}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ─── notes drawer ─── */}
         {notesOpen && (
@@ -362,6 +399,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                 ["P", "Draw / annotate"],
                 ["C", "Clear ink"],
                 ["N", "Speaker notes"],
+                ["G", "Slide overview"],
                 ["T", "Pause / resume timer"],
                 ["Esc", "Close"],
               ] as [string, string][]).map(([k, d]) => (

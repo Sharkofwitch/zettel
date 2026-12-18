@@ -20,20 +20,22 @@ import { DocumentPanel } from "@/components/DocumentPanel";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "zet.tel — a clean page for markdown" },
-      { name: "description", content: "Zettel. One page. Write markdown with LaTeX and runnable Python — nothing in your way." },
+      { title: "zet-tel — write, present, publish" },
+      { name: "description", content: "zet-tel. One text for writing and presenting: markdown with LaTeX, diagrams and slides, free in your browser. Your words stay on your device." },
     ],
   }),
   component: Index,
 });
 
-const SAMPLE = `# Zettel
+const SAMPLE = `# zet-tel
 
-*Zettel* — German for *a single page*. One surface for writing, math, code, diagrams and HTML.
+*Zettel* — German for *a single page*. One text, two crafts: write it like a document, present it like slides. Separate slides with a line of three dashes, then press **Present**.
 
-Drop a \`.md\` file anywhere on this page to open it. Press **⌘P** to cycle preview, **⌘S** to export, **⌘⇧P** for PDF.
+Nothing is uploaded. Your words live in this browser, shareable as a link that carries the text itself.
 
-## Math
+---
+
+## Math, set beautifully
 
 $$
 \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
@@ -41,35 +43,26 @@ $$
 
 Inline math like $E = mc^2$ and inline code like \`const x = 42\` flow naturally with prose.
 
-## Python — runs in your browser
+---
 
-\`\`\`python
-import math
-print("π ≈", math.pi)
-\`\`\`
-
-## Syntax highlighting
+## Code and diagrams
 
 \`\`\`ts
 type Zettel<T> = { id: string; body: T };
 const note: Zettel<string> = { id: "a1", body: "hello" };
 \`\`\`
 
-## Diagrams · Mermaid
-
 \`\`\`mermaid
 flowchart LR
   A[Write] --> B{Render}
   B -->|markdown| C[Page]
   B -->|latex| D[Math]
-  B -->|mermaid| E[Diagram]
+  B -->|--- + Present| E[Slides]
 \`\`\`
 
-## Inline HTML
-
-You can drop in raw HTML when markdown isn't enough — <kbd>⌘K</kbd>, <mark>highlighted</mark> text, or a <details><summary>collapsible block</summary>with hidden content inside.</details>
-
 > Less interface. More page.
+
+<!-- notes: This whole sample is one text. The dashes made the slides. -->
 `;
 
 const TEMPLATES: { id: string; name: string; hint: string; body: string }[] = [
@@ -117,6 +110,7 @@ const LS = {
   user: "zet.tel:user",
   live: "zet.tel:live",
   welcomed: "zet.tel:welcomed",
+  typewriter: "zet.tel:typewriter",
 };
 
 type LiveConfig = {
@@ -158,6 +152,8 @@ function Index() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [docPanelOpen, setDocPanelOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [typewriter, setTypewriter] = useState(false);
 
 
 
@@ -187,10 +183,11 @@ function Index() {
         const room = decodeURIComponent(h.slice(6));
         // Defer until after mount so refs/state are ready
         setTimeout(() => { collab.start(room); flash(`Joined room ${room}`); }, 0);
-      } else {
-        const saved = localStorage.getItem(LS.doc);
+      }
+      const saved = h.startsWith("#s=") || h.startsWith("#room=") ? null : localStorage.getItem(LS.doc);
+      if (saved !== null) {
+        setText(saved);
         const name = localStorage.getItem(LS.name);
-        if (saved !== null) setText(saved);
         if (name) setFilename(name);
       }
       const m = localStorage.getItem(LS.mode) as Mode | null;
@@ -203,6 +200,7 @@ function Index() {
       const un = localStorage.getItem(LS.user);
       const lv = localStorage.getItem(LS.live);
       const seenWelcome = localStorage.getItem(LS.welcomed);
+      if (localStorage.getItem(LS.typewriter) === "1") setTypewriter(true);
       const liveCfg = lv ? { ...DEFAULT_LIVE, ...JSON.parse(lv) } : DEFAULT_LIVE;
       if (!seenWelcome && !saved && !h.startsWith("#room=") && !h.startsWith("#s=")) setWelcome(true);
       if (lv) setLiveConfig(liveCfg);
@@ -263,6 +261,7 @@ function Index() {
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.features, JSON.stringify(features)); } catch {} }, [features, hydrated]);
   useEffect(() => { if (hydrated && userName) try { localStorage.setItem(LS.user, userName); collab.setName(userName); } catch {} }, [userName, hydrated]);
   useEffect(() => { if (hydrated) try { localStorage.setItem(LS.live, JSON.stringify(liveConfig)); } catch {} }, [liveConfig, hydrated]);
+  useEffect(() => { if (hydrated) try { localStorage.setItem(LS.typewriter, typewriter ? "1" : "0"); } catch {} }, [typewriter, hydrated]);
 
   // Auto-snapshot every 2 min if content changed meaningfully
   useEffect(() => {
@@ -434,7 +433,7 @@ function Index() {
       const PptxGenJS = (mod as any).default ?? mod;
       const pptx = new PptxGenJS();
       pptx.title = filename.replace(/\.md$/i, "");
-      pptx.author = "zettel";
+      pptx.author = "zet-tel";
       pptx.layout = "LAYOUT_WIDE";
       const explicit = text.split(/\n\s*---\s*\n/g).map((s) => s.trim()).filter(Boolean);
       const chunks = explicit.length > 1 ? explicit : text.split(/\n(?=#{1,2}\s+)/g).map((s) => s.trim()).filter(Boolean);
@@ -454,8 +453,8 @@ function Index() {
           .replace(/!\[[^\]]*]\([^)]+\)/g, "")
           .replace(/\[([^\]]+)]\(([^)]+)\)/g, "$1")
           .trim();
-        slide.addText(s.title, { x: 0.5, y: 0.4, w: 12.3, h: 1.0, fontSize: 36, bold: true, fontFace: "Calibri", color: "0D0D0D" });
-        slide.addText(body || " ", { x: 0.5, y: 1.6, w: 12.3, h: 5.4, fontSize: 20, fontFace: "Calibri", color: "1F2937", valign: "top", paraSpaceAfter: 8 });
+        slide.addText(s.title, { x: 0.5, y: 0.4, w: 12.3, h: 1.0, fontSize: 36, bold: true, fontFace: "Georgia", color: "2B2620" });
+        slide.addText(body || " ", { x: 0.5, y: 1.6, w: 12.3, h: 5.4, fontSize: 20, fontFace: "Georgia", color: "2B2620", valign: "top", paraSpaceAfter: 8 });
       });
       await pptx.writeFile({ fileName: `${filename.replace(/\.md$/i, "") || "presentation"}.pptx` });
       flash("PowerPoint exported");
@@ -473,11 +472,11 @@ function Index() {
     if (opts.selfContained) body = await inlineZettelImagesInHtml(body);
     const dark = opts.theme === "dark";
     const colors = dark
-      ? "background:#0f1116;color:#e6e8ee"
-      : "background:#fff;color:#1a1a1a";
+      ? "background:#171410;color:#f0e8d8"
+      : "background:#f7f2e9;color:#2b2620";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.02em}pre{background:${dark ? "#171a21" : "#f6f8fa"};color:${dark ? "#e6e8ee" : "#24292f"};padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#222630" : "#eef0f3"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid ${dark ? "#666" : "#888"};padding:.2em 1em;color:${dark ? "#9aa3b2" : "#555"};font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid ${dark ? "#2a2f3a" : "#e1e1e4"};padding:6px 10px;text-align:left}</style>
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:#201b15;color:#f0e8d8;padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;color:${dark ? "#a99c86" : "#7a6f5f"};font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
     triggerDownload(html, "text/html;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.html`);
     flash("HTML exported");
@@ -526,7 +525,7 @@ ${EXPORT_HEAD}
     const title = filename.replace(/\.md$/, "") || "Zettel";
     const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     const cover = opts.cover ? `<section class="cover">
-  <div class="top">zet.tel · zettel</div>
+  <div class="top">zet-tel</div>
   <div class="title">${escapeHtml(title)}</div>
   <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
 </section>` : "";
@@ -538,26 +537,26 @@ ${EXPORT_HEAD}
   @page { size: A4; margin: 22mm 20mm 24mm 20mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: Inter, sans-serif; font-size: 9pt; color: #888; } @bottom-left { content: "${escapeHtml(title)}"; font-family: Inter, sans-serif; font-size: 9pt; color: #888; } }
   @page :first { @bottom-left { content: ""; } @bottom-right { content: ""; } }
   * { box-sizing: border-box; }
-  html, body { background: #fff; }
-  body { margin: 0; font-family: Newsreader, Georgia, serif; line-height: 1.72; color: #161616; font-size: 11.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: #f7f2e9; }
+  body { margin: 0; font-family: Newsreader, Georgia, serif; line-height: 1.72; color: #2b2620; font-size: 11.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .cover { height: calc(297mm - 46mm); display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
   .cover .top { font-family: Inter, sans-serif; font-size: 9.5pt; letter-spacing: .14em; text-transform: uppercase; color: #777; }
-  .cover .title { font-family: Inter, sans-serif; font-weight: 650; letter-spacing: -.025em; font-size: 36pt; line-height: 1.05; color: #0d0d0d; }
+  .cover .title { font-family: Georgia, serif; font-weight: 600; font-size: 36pt; line-height: 1.05; color: #2b2620; border-bottom: 2px solid #b08d4f; padding-bottom: 14px; }
   .cover .meta { font-family: Inter, sans-serif; font-size: 10pt; color: #555; display: flex; justify-content: space-between; border-top: 1px solid #e6e6e6; padding-top: 10px; }
   .doc { max-width: 165mm; margin: 0 auto; }
-  h1, h2, h3, h4, h5 { font-family: Inter, system-ui, sans-serif; letter-spacing: -.022em; color: #0d0d0d; break-after: avoid; page-break-after: avoid; }
+  h1, h2, h3, h4, h5 { font-family: Georgia, serif; color: #2b2620; break-after: avoid; page-break-after: avoid; }
   h1 { font-size: 22pt; margin: 0 0 .5em; font-weight: 650; }
   h2 { font-size: 15pt; margin: 1.6em 0 .4em; font-weight: 600; border-bottom: 1px solid #ececec; padding-bottom: .25em; }
   h3 { font-size: 12.5pt; margin: 1.4em 0 .3em; font-weight: 600; }
   h4 { font-size: 11pt; margin: 1.2em 0 .25em; font-weight: 600; color: #333; }
   p { margin: .55em 0; orphans: 3; widows: 3; }
-  a { color: #1d4ed8; text-decoration: none; }
+  a { color: #b08d4f; text-decoration: none; }
   ul, ol { padding-left: 1.3em; margin: .55em 0; }
   li { margin: .2em 0; }
-  blockquote { margin: 1em 0; padding: .35em 1.1em; border-left: 3px solid #c0c0c0; color: #4a4a4a; font-style: italic; background: #fafafa; }
+  blockquote { margin: 1em 0; padding: .35em 1.1em; border-left: 3px solid #b08d4f; color: #7a6f5f; font-style: italic; background: #fffcf5; }
   pre, table, blockquote, img, svg, .katex-display { break-inside: avoid; page-break-inside: avoid; }
   :not(pre) > code { font-family: 'JetBrains Mono', ui-monospace, monospace; background: #f3f3f5; padding: .08em .35em; border-radius: 4px; font-size: .88em; }
-  pre { background: #f6f8fa; color: #24292f; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; border: 1px solid #ececec; }
+  pre { background: #201b15; color: #f0e8d8; padding: 14px 16px; border-radius: 10px; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 9.2pt; line-height: 1.55; border: 1px solid #ececec; }
   pre code { background: transparent !important; padding: 0; color: inherit; font-size: inherit; font-family: 'JetBrains Mono', ui-monospace, monospace; }
   img, svg { max-width: 100%; display: block; margin: 1em auto; }
   table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 10pt; }
@@ -660,6 +659,8 @@ ${cover}
       else if (k === "b") { e.preventDefault(); wrap("**"); }
       else if (k === "i") { e.preventDefault(); wrap("*"); }
       else if (k === "k") { e.preventDefault(); shareLink(); }
+      else if (e.shiftKey && k === "f") { e.preventDefault(); setSearchOpen((v) => !v); }
+      else if (e.altKey && k === "t") { e.preventDefault(); setTypewriter((v) => !v); }
       else if (k === "." ) { e.preventDefault(); setFocus((f) => !f); }
       else if (e.shiftKey && k === "s") { e.preventDefault(); snapshot("manual"); }
     };
@@ -677,6 +678,15 @@ ${cover}
       ta.focus();
       ta.setSelectionRange(s + before.length, e + before.length);
     });
+  };
+
+  // Typewriter mode: keep the caret line near the vertical centre.
+  const centreCaret = (ta: HTMLTextAreaElement | null) => {
+    if (!typewriter || !ta) return;
+    const upto = ta.value.slice(0, ta.selectionStart);
+    const line = upto.split("\n").length - 1;
+    const lineHeight = fontSize * 1.7;
+    ta.scrollTop = Math.max(0, line * lineHeight - ta.clientHeight / 2 + lineHeight);
   };
 
   // Apply a line-prefix to every line in the current selection (or current line).
@@ -751,7 +761,7 @@ ${cover}
               onClick={() => { setWelcome(true); setMenu(null); }}
               className="hidden rounded-lg px-2 py-1 text-sm font-semibold tracking-tight hover:bg-muted sm:block"
             >
-              zettel
+              zet-tel
             </button>
             <input
               value={filename}
@@ -778,7 +788,7 @@ ${cover}
             )}
 
             <div className="hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px] sm:flex">
-              {(["write", "live", "read"] as Mode[]).map((m) => (
+              {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -806,6 +816,8 @@ ${cover}
               Learn
             </button>
 
+            <IconBtn label="Search all local texts (⇧⌘F)" onClick={() => setSearchOpen(true)}><SearchIcon /></IconBtn>
+            <IconBtn className="hidden sm:flex" label="Typewriter mode (⌥⌘T)" onClick={() => { setTypewriter((v) => !v); flash(typewriter ? "Typewriter off" : "Typewriter on — caret stays centred"); }}><TypewriterIcon active={typewriter} /></IconBtn>
             <IconBtn label="Share" onClick={() => setMenu(menu === "share" ? null : "share")}><ShareIcon /></IconBtn>
             <IconBtn label="Document menu" onClick={() => setDocPanelOpen(true)}><DotsIcon /></IconBtn>
             <IconBtn className="hidden sm:flex" label="Settings" onClick={() => setSettingsOpen(true)}><GearIcon /></IconBtn>
@@ -822,7 +834,7 @@ ${cover}
           {/* Mobile mode tabs */}
           <div className="mx-auto mt-1.5 flex w-full max-w-[1100px] items-center justify-center px-1 sm:hidden">
             <div className="flex items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11px]">
-              {(["write", "live", "read"] as Mode[]).map((m) => (
+              {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -950,9 +962,10 @@ ${cover}
                   <TB title="Task list" onClick={() => linePrefix("- [ ] ")}>☐</TB>
                   <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
                   <TBSep />
-                  <TB title="Link ⌘K-ish" onClick={insertLink}>🔗</TB>
-                  <TB title="Image (edit, paste or drop)" onClick={pickImage}>🖼</TB>
-                  <TB title="Table" onClick={() => insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |")}>▦</TB>
+                  <TB title="Link" onClick={insertLink}>Link</TB>
+                  <TB title="Image (edit, paste or drop)" onClick={pickImage}>Img</TB>
+                  <TB title="Table" onClick={() => insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |")}>Table</TB>
+                  <TB title="Slide break — new slide in Present mode" onClick={() => insertBlock("---")}>Slide</TB>
                   <TB title="Horizontal rule" onClick={() => insertBlock("---")}>―</TB>
                   <TBSep />
                   <TB title="Code block" onClick={() => insertBlock("```ts\n\n```")}>{"{ }"}</TB>
@@ -976,12 +989,12 @@ ${cover}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={onKey}
                 onPaste={onPaste}
-                onSelect={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
-                onKeyUp={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
-                onClick={(e) => collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+                onSelect={(e) => { collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd); centreCaret(e.currentTarget); }}
+                onKeyUp={(e) => { collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd); centreCaret(e.currentTarget); }}
+                onClick={(e) => { collab.updateSelection(e.currentTarget.selectionStart, e.currentTarget.selectionEnd); centreCaret(e.currentTarget); }}
                 spellCheck={false}
                 placeholder="Begin your zettel…"
-                style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
+                style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)", paddingTop: typewriter ? "38vh" : undefined, paddingBottom: typewriter ? "38vh" : undefined }}
                 className={`scroll-clean ${showToolbar && !focus ? "h-[calc(100dvh-12rem)] sm:h-[calc(100dvh-11rem)]" : "h-[calc(100dvh-9rem)] sm:h-[calc(100dvh-8rem)]"} w-full resize-none bg-transparent leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60`}
               />
               {collab.state.enabled && collab.state.remotes.length > 0 && (
@@ -1010,7 +1023,7 @@ ${cover}
         <footer className="fixed inset-x-0 bottom-0 z-20 pointer-events-none px-3">
           <div className="mx-auto flex h-8 w-full max-w-[1100px] items-center justify-between text-[10.5px] text-muted-foreground">
             <span>{stats.words} words · {stats.chars} chars · {stats.minutes} min</span>
-            <span className="hidden sm:inline">⌘P preview · ⌘S export · ⌘K share · ⇧⌘S snapshot · ⌘. focus</span>
+            <span className="hidden sm:inline">⌘P view · ⇧⌘F search · ⌘S export · ⌘K share · ⌘. focus · F5 present</span>
           </div>
         </footer>
       )}
@@ -1050,6 +1063,24 @@ ${cover}
           onLearn={() => { setLearn(true); dismissWelcome(); }}
           onOpen={() => { fileInputRef.current?.click(); dismissWelcome(); }}
           onPresent={() => { setPresentation(true); dismissWelcome(); }}
+        />
+      )}
+
+      {searchOpen && (
+        <SearchPanel
+          text={text}
+          filename={filename}
+          versions={versions}
+          onClose={() => setSearchOpen(false)}
+          onJump={(at, len) => {
+            setSearchOpen(false);
+            if (mode === "read" || mode === "live") setMode("write");
+            requestAnimationFrame(() => {
+              const ta = editorRef.current;
+              if (ta) { ta.focus(); ta.setSelectionRange(at, at + len); centreCaret(ta); }
+            });
+          }}
+          onRestore={(v) => { restore(v); setSearchOpen(false); }}
         />
       )}
 
@@ -1170,99 +1201,168 @@ ${cover}
 
 function WelcomeScreen({ onClose, onNew, onLearn, onOpen, onPresent }: { onClose: () => void; onNew: () => void; onLearn: () => void; onOpen: () => void; onPresent: () => void }) {
   const features = [
-    { title: "Markdown that breathes", desc: "GFM, KaTeX math, Mermaid diagrams and runnable Python." },
-    { title: "Single-pane Live mode", desc: "WYSIWYG-style writing — tap to edit, blur to preview." },
-    { title: "Presentation built in", desc: "Headings or — split a draft into A4/16:9 slides instantly." },
-    { title: "Polished exports", desc: "PDF with cover & page numbers, HTML, rich-text clipboard." },
+    { title: "Write", desc: "A quiet markdown page — LaTeX, tables, diagrams, runnable Python, images. Focus and typewriter modes keep the line in front of you." },
+    { title: "Present", desc: "The same text becomes slides. A line of three dashes starts a new slide; speaker notes hide in comments. Fullscreen, overview, timer, PowerPoint export." },
+    { title: "Yours", desc: "No account, no upload. Texts live in your browser, autosaved, with snapshots — and a share link that carries the text itself." },
+    { title: "Publish", desc: "Typeset PDF with cover and page numbers, self-contained HTML, plain markdown — a real alternative to Word and PowerPoint, free for everyone." },
   ];
   return (
-    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background/96 px-4 py-8 backdrop-blur-md">
-      {/* ambient gradient */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[60vh] overflow-hidden">
-        <div className="absolute left-1/2 top-[-20%] h-[60vh] w-[120vw] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/15 via-transparent to-emerald-400/10 blur-3xl" />
-      </div>
-
+    <section className="fixed inset-0 z-[60] overflow-y-auto bg-background px-4 py-8">
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-6xl flex-col">
-        <div className="mb-10 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="inline-block h-2 w-2 rounded-full bg-primary" />
-            <div className="text-lg font-semibold tracking-tight">zettel</div>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">v1</span>
+        <div className="mb-12 flex items-center justify-between">
+          <div className="flex items-baseline gap-3">
+            <div className="font-serif text-2xl font-semibold tracking-tight">zet-tel</div>
+            <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">a single page</span>
           </div>
-          <button onClick={onClose} className="rounded-md border border-border bg-background/40 px-3 py-1.5 text-xs hover:bg-muted">Skip intro</button>
+          <button onClick={onClose} className="glass rounded-full px-4 py-1.5 text-xs text-muted-foreground transition hover:text-foreground">Skip intro</button>
         </div>
 
-        <div className="grid flex-1 items-start gap-10 md:grid-cols-[1.15fr_0.85fr]">
-          <div>
-            <p className="mb-3 text-xs font-medium uppercase tracking-[0.18em] text-primary">A single page that becomes everything</p>
-            <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.02] tracking-tight sm:text-7xl">
-              Write a thought.<br /><span className="text-muted-foreground">Watch it become</span> a document.
+        <div className="grid flex-1 items-start gap-12 md:grid-cols-[1.1fr_0.9fr]">
+          <div className="zet-rise">
+            <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em] text-primary">Write · Present · Publish</p>
+            <h1 className="font-serif text-balance text-[2.6rem] font-semibold leading-[1.04] sm:text-7xl">
+              One text.<br />A document,<br /><span className="text-muted-foreground">then the slides.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
-              Markdown, math, diagrams, runnable code, slides and live collaboration — all in one quiet page. No accounts. No sidebars. Just writing.
+            <div className="gold-line mt-7" />
+            <p className="mt-7 max-w-xl text-base leading-7 text-muted-foreground">
+              zet-tel is a markdown studio in your browser: the calm of a writing app, the stage of a
+              presentation tool. Write once — read it as a page, present it as slides, export it as a
+              finished document. Free, no account, your words never leave your device unless you share them.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-2">
-              <button onClick={onNew} className="rounded-lg bg-foreground px-5 py-3 text-sm font-medium text-background shadow-pop hover:opacity-90">Start writing</button>
-              <button onClick={onLearn} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Learn markdown</button>
-              <button onClick={onPresent} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Try presentation</button>
-              <button onClick={onOpen} className="rounded-lg border border-border bg-background/50 px-5 py-3 text-sm hover:bg-muted">Open file</button>
+            <div className="mt-9 flex flex-wrap gap-2">
+              <button onClick={onNew} className="rounded-full bg-foreground px-6 py-3 text-sm font-medium text-background shadow-pop transition hover:opacity-90">Start writing</button>
+              <button onClick={onPresent} className="glass rounded-full px-6 py-3 text-sm transition hover:text-primary">Try presentation</button>
+              <button onClick={onLearn} className="glass rounded-full px-6 py-3 text-sm transition hover:text-primary">Learn markdown</button>
+              <button onClick={onOpen} className="glass rounded-full px-6 py-3 text-sm transition hover:text-primary">Open file</button>
             </div>
 
-            <div className="mt-8 grid gap-2 sm:grid-cols-2">
-              {features.map((f) => (
-                <div key={f.title} className="rounded-xl border border-border bg-surface/70 p-3">
-                  <div className="text-[12.5px] font-medium">{f.title}</div>
-                  <div className="text-[11.5px] text-muted-foreground">{f.desc}</div>
+            <div className="mt-10 grid gap-3 sm:grid-cols-2">
+              {features.map((f, i) => (
+                <div key={f.title} className={`zet-rise zet-rise-${i + 1} glass rounded-2xl p-4`}>
+                  <div className="font-serif text-[15px] font-semibold">{f.title}</div>
+                  <div className="mt-1 text-[12.5px] leading-5 text-muted-foreground">{f.desc}</div>
                 </div>
               ))}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+            <div className="mt-7 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
               <span>Quick keys</span>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘P</kbd>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘S</kbd>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘⇧P</kbd>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘K</kbd>
-              <span>· cycle · save · pdf · share</span>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘P</kbd><span>view</span>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">F5</kbd><span>present</span>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⇧⌘F</kbd><span>search</span>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘K</kbd><span>share</span>
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">⌘.</kbd><span>focus</span>
             </div>
           </div>
 
-          {/* Mock preview card */}
-          <div className="relative rounded-3xl border border-border bg-surface/80 p-5 shadow-pop backdrop-blur">
-            <div className="absolute -inset-px -z-10 rounded-3xl bg-gradient-to-br from-primary/15 via-transparent to-emerald-400/10 blur-xl" />
-            <div className="mb-4 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
-              <div className="flex gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
+          {/* The plate: one text, shown as page and slide */}
+          <div className="zet-rise zet-rise-2 space-y-4">
+            <div className="glass rounded-3xl p-6">
+              <div className="mb-4 flex items-center justify-between text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground">
+                <span>The page</span><span>zettel.md</span>
               </div>
-              <span>zettel.md</span>
-            </div>
-            <div className="space-y-3 rounded-2xl bg-background/60 p-4">
-              <div className="h-5 w-3/4 rounded bg-foreground/85" />
-              <div className="space-y-1.5">
-                <div className="h-2 w-full rounded bg-foreground/15" />
-                <div className="h-2 w-5/6 rounded bg-foreground/15" />
-                <div className="h-2 w-2/3 rounded bg-foreground/15" />
-              </div>
-              <div className="rounded-lg border border-border bg-muted/40 p-2 font-mono text-[10.5px] text-muted-foreground">
-                $$ E = mc^2 $$
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="h-14 rounded-lg bg-gradient-to-br from-primary/30 to-primary/5" />
-                <div className="h-14 rounded-lg bg-gradient-to-br from-emerald-400/30 to-emerald-400/5" />
-                <div className="h-14 rounded-lg bg-gradient-to-br from-amber-400/30 to-amber-400/5" />
-              </div>
-              <div className="rounded-lg bg-[oklch(0.16_0.012_260)] p-3 font-mono text-[10.5px] text-[oklch(0.9_0.004_250)]">
-                <span className="text-emerald-400">```mermaid</span><br />flowchart LR<br />&nbsp;&nbsp;Idea --&gt; Draft --&gt; Slide<br /><span className="text-emerald-400">```</span>
+              <div className="font-serif text-[26px] font-semibold leading-tight">On quiet tools</div>
+              <div className="gold-line mt-3" />
+              <p className="mt-4 font-serif text-[15px] leading-6 text-foreground/85">
+                A page should hold a thought the way a plate holds a photograph — nothing in front of it,
+                everything in service of it. Mathematics sits in the same line as prose: $E = mc^2$.
+              </p>
+              <div className="mt-4 rounded-xl bg-muted/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+                ---&nbsp;&nbsp;<span className="text-primary">← this line starts a slide</span>
               </div>
             </div>
-            <div className="mt-4 flex items-center justify-between text-[10.5px] text-muted-foreground">
-              <span>· live preview ·</span>
-              <span>Saved just now</span>
+            <div className="glass rounded-3xl p-6">
+              <div className="mb-4 flex items-center justify-between text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground">
+                <span>The slide</span><span>2 / 5</span>
+              </div>
+              <div className="font-serif text-[30px] font-semibold leading-tight">Less interface.<br />More page.</div>
+              <div className="gold-line mt-4" />
+              <p className="mt-4 text-[13px] leading-6 text-muted-foreground">
+                Same words, larger stage — keyboard navigation, overview grid, speaker notes, fullscreen.
+              </p>
             </div>
+            <p className="px-2 text-center text-[11px] text-muted-foreground">
+              Light like paper, dark like evening — follows your system, or your choice in Settings.
+            </p>
           </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* Full-text search across the current page and every local snapshot. */
+function SearchPanel({ text, filename, versions, onClose, onJump, onRestore }: {
+  text: string;
+  filename: string;
+  versions: Version[];
+  onClose: () => void;
+  onJump: (at: number, len: number) => void;
+  onRestore: (v: Version) => void;
+}) {
+  const [q, setQ] = useState("");
+  const query = q.trim().toLowerCase();
+  const hits = useMemo(() => {
+    if (query.length < 2) return { current: [] as { at: number; ctx: string }[], snaps: [] as { v: Version; count: number; ctx: string }[] };
+    const find = (body: string) => {
+      const out: { at: number; ctx: string }[] = [];
+      const lower = body.toLowerCase();
+      let i = lower.indexOf(query);
+      while (i !== -1 && out.length < 30) {
+        out.push({ at: i, ctx: body.slice(Math.max(0, i - 42), i + query.length + 42).replace(/\s+/g, " ") });
+        i = lower.indexOf(query, i + query.length);
+      }
+      return out;
+    };
+    return {
+      current: find(text),
+      snaps: versions
+        .map((v) => ({ v, found: find(v.text) }))
+        .filter((x) => x.found.length > 0)
+        .map((x) => ({ v: x.v, count: x.found.length, ctx: x.found[0].ctx })),
+    };
+  }, [query, text, versions]);
+
+  return (
+    <section className="fixed inset-0 z-[65] flex items-start justify-center bg-background/60 px-3 pt-[10dvh] backdrop-blur-sm" onClick={onClose}>
+      <div className="glass-strong zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2">
+          <SearchIcon />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
+            placeholder="Search this page and all local snapshots…"
+            className="min-w-0 flex-1 bg-transparent font-serif text-lg outline-none placeholder:text-muted-foreground/60"
+          />
+          <button onClick={onClose} className="rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground">Esc</button>
+        </div>
+        <div className="gold-line mt-3" />
+        <div className="scroll-clean mt-3 max-h-[55dvh] overflow-y-auto">
+          {query.length < 2 && (
+            <p className="px-1 py-3 text-[12.5px] text-muted-foreground">
+              Type at least two characters. Everything searched lives only in this browser — the current page ({filename}) and {versions.length} snapshot{versions.length === 1 ? "" : "s"}.
+            </p>
+          )}
+          {query.length >= 2 && hits.current.length === 0 && hits.snaps.length === 0 && (
+            <p className="px-1 py-3 text-[12.5px] text-muted-foreground">No matches in your local texts.</p>
+          )}
+          {hits.current.map((h, i) => (
+            <button key={i} onClick={() => onJump(h.at, query.length)} className="block w-full rounded-xl px-3 py-2 text-left transition hover:bg-muted/70">
+              <span className="text-[10px] uppercase tracking-wider text-primary">{filename} · jump</span>
+              <span className="block truncate font-serif text-[14px] text-foreground/90">…{h.ctx}…</span>
+            </button>
+          ))}
+          {hits.snaps.map(({ v, count, ctx }) => (
+            <button key={v.id} onClick={() => onRestore(v)} className="block w-full rounded-xl px-3 py-2 text-left transition hover:bg-muted/70">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Snapshot · {new Date(v.at).toLocaleString()} · {count} match{count === 1 ? "" : "es"} · restore
+              </span>
+              <span className="block truncate font-serif text-[14px] text-foreground/90">…{ctx}…</span>
+            </button>
+          ))}
         </div>
       </div>
     </section>
@@ -1378,6 +1478,8 @@ function KBLine({ k, children }: { k: string; children: React.ReactNode }) {
 
 /* ---------- icons ---------- */
 
+function SearchIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>; }
+function TypewriterIcon({ active }: { active?: boolean }) { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={active ? "text-primary" : ""}><path d="M4 6h16M4 12h10M4 18h13"/></svg>; }
 function ShareIcon() { return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>; }
 function ClockIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>; }
 function GearIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>; }
