@@ -81,8 +81,8 @@ function templates() {
   const long = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   return [
     { id: "blank", name: "Blank page", hint: "A clean slate", body: `# Untitled\n\n` },
-    { id: "meeting", name: "Meeting notes", hint: "Agenda · decisions · actions", body: `# Meeting — ${today}\n\n**Attendees:** \n**Goal:** \n\n## Agenda\n1. \n2. \n3. \n\n## Decisions\n- \n\n## Action items\n- [ ] Owner · task · due\n- [ ] \n\n## Notes\n` },
-    { id: "daily", name: "Daily journal", hint: "Today · wins · tomorrow", body: `# ${long}\n\n## Three things\n1. \n2. \n3. \n\n## Wins\n- \n\n## Friction\n- \n\n## Tomorrow\n- [ ] \n` },
+    { id: "meeting", name: "Meeting notes", hint: "Agenda · decisions · actions", body: `# Meeting — ${today}\n\n**Attendees:** \n**Goal:** \n\n## Agenda\n1. \n2. \n3. \n\n## Decisions\n- \n\n## Action items\n- [ ] Owner · task · due\n- [ ] Owner · task · due\n\n## Notes\n` },
+    { id: "daily", name: "Daily journal", hint: "Today · wins · tomorrow", body: `# ${long}\n\n## Three things\n1. \n2. \n3. \n\n## Wins\n- \n\n## Friction\n- \n\n## Tomorrow\n- [ ] One thing for tomorrow\n` },
     { id: "spec", name: "Product spec", hint: "Problem · scope · risks", body: `# Spec — \n\n> **Status:** draft · **Owner:** · **Last updated:** ${today}\n\n## Problem\n\n## Goals & non-goals\n\n## Proposed solution\n\n## Open questions\n- \n\n## Risks\n| Risk | Likelihood | Mitigation |\n|---|---|---|\n|  |  |  |\n` },
     { id: "math", name: "Math problem set", hint: "LaTeX-first", body: `# Problem set\n\n## 1.\n\nProve that for all $n \\in \\NN$,\n$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.$$\n\n**Solution.** \n\n## 2.\n\nEvaluate $\\int_0^1 x^2\\,dx$.\n\n**Solution.** \n` },
     { id: "readme", name: "README", hint: "Project starter", body: `# project-name\n\n> One-line tagline that sells it.\n\n## Install\n\n\`\`\`bash\nnpm i project-name\n\`\`\`\n\n## Usage\n\n\`\`\`ts\nimport { thing } from "project-name";\nthing();\n\`\`\`\n\n## License\nMIT\n` },
@@ -169,10 +169,23 @@ function Index() {
   const [topLine, setTopLine] = useState(1);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareHasImages, setShareHasImages] = useState(false);
+  const [shareHasNotes, setShareHasNotes] = useState(false);
   // Reading position survives mode switches (which unmount panes):
-  // editor scroll, preview scroll and the top source line.
-  const paneScroll = useRef({ editor: 0, preview: 0, line: 1 });
+  // editor scroll, preview scroll and the top source line — as a
+  // fractional line, plus which pane last set it. The source
+  // matters: scrolling the preview to paragraph 16 and switching
+  // to Write must land the editor (and caret) there, not at the
+  // editor's stale scrollTop from before.
+  const paneScroll = useRef<{ editor: number; preview: number; line: number; source: "editor" | "preview" }>(
+    { editor: 0, preview: 0, line: 1, source: "editor" },
+  );
   const syncGuard = useRef(0);
+  // After an outline jump the heading is the active one, even
+  // though the viewport top still shows the previous section
+  // (the jump centres the heading). The pin holds until the
+  // reader scrolls manually again.
+  const [outlinePin, setOutlinePin] = useState<number | null>(null);
+  const outlinePinAt = useRef(0);
 
   const active = notes.find((n) => n.id === activeId) ?? notes[0];
   const text = active?.text ?? "";
@@ -257,8 +270,9 @@ function Index() {
       setActiveId(note.id);
       stateRef.current = { ...stateRef.current, activeId: note.id };
       setLibraryTag(null);
-      paneScroll.current = { editor: 0, preview: 0, line: 1 };
+      paneScroll.current = { editor: 0, preview: 0, line: 1, source: "editor" };
       setTopLine(1);
+      setOutlinePin(null);
     }
     return note;
   }, []);
@@ -276,8 +290,9 @@ function Index() {
     setLiveEditing(false);
     // A leftover tag filter must not hide the note just opened.
     setLibraryTag(null);
-    paneScroll.current = { editor: 0, preview: 0, line: 1 };
+    paneScroll.current = { editor: 0, preview: 0, line: 1, source: "editor" };
     setTopLine(1);
+    setOutlinePin(null);
     if (window.innerWidth < 1024) setLibraryOpen(false);
   }, [collab, flash]);
 
@@ -534,16 +549,24 @@ function Index() {
   };
 
   const deleteNote = (id: string) => {
-    const note = notes.find((n) => n.id === id);
-    if (note) snapshot("before delete", { text: note.text, name: note.name, noteId: note.id });
-    setNotes((prev) => {
-      const next = prev.filter((n) => n.id !== id);
-      if (id === stateRef.current.activeId && next.length) {
-        setActiveId(next[0].id);
-        stateRef.current = { ...stateRef.current, activeId: next[0].id };
-      }
-      return next.length ? next : [makeNote("untitled.md", "# Untitled\n\n")];
-    });
+    const note = stateRef.current.notes.find((n) => n.id === id);
+    if (!note) return;
+    snapshot("before delete", { text: note.text, name: note.name, noteId: note.id });
+    // Deterministic, no side effects inside a state updater: the
+    // next library and the next active note are decided here, so
+    // deleting the active note lands cleanly on its neighbour.
+    const remaining = stateRef.current.notes.filter((n) => n.id !== id);
+    const next = remaining.length ? remaining : [makeNote("untitled.md", "# Untitled\n\n")];
+    const wasActive = id === stateRef.current.activeId;
+    const nextActiveId = wasActive ? next[0].id : stateRef.current.activeId;
+    stateRef.current = { ...stateRef.current, notes: next, activeId: nextActiveId };
+    setNotes(next);
+    if (wasActive) {
+      setActiveId(nextActiveId);
+      paneScroll.current = { editor: 0, preview: 0, line: 1, source: "editor" };
+      setTopLine(1);
+      setOutlinePin(null);
+    }
     flash("Note deleted — a snapshot is in history");
   };
 
@@ -852,6 +875,7 @@ ${EXPORT_HEAD}
       // Show the URL, not just the clipboard: visible, selectable,
       // copyable again. Clipboard is best-effort on top.
       setShareHasImages(hasImages);
+      setShareHasNotes(/<!--\s*notes?:/i.test(text));
       setShareUrl(url);
       try { await navigator.clipboard.writeText(url); } catch {}
       return url;
@@ -1001,9 +1025,17 @@ ${EXPORT_HEAD}
         ta.focus();
         ta.setSelectionRange(at, at + len);
         const lineHeight = fontSize * 1.75;
-        const padTop = typewriter ? ta.clientHeight * 0.42 : 8;
-        const y = padTop + (line - 1) * lineHeight;
+        // Measured on the backdrop's wrapped line boxes when
+        // available; (line - 1) * lineHeight ignores wrapping
+        // and landed short in long documents.
+        const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
+        const els = backdrop ? Array.from(backdrop.children) as HTMLElement[] : [];
+        const el = els[line - 1];
+        const y = el && els[0]
+          ? el.offsetTop - els[0].offsetTop + (typewriter ? ta.clientHeight * 0.42 : 8)
+          : (typewriter ? ta.clientHeight * 0.42 : 8) + (line - 1) * lineHeight;
         if (y < ta.scrollTop || y > ta.scrollTop + ta.clientHeight - lineHeight * 2) {
+          syncGuard.current = Date.now();
           ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
           paneScroll.current.editor = ta.scrollTop;
         }
@@ -1011,6 +1043,11 @@ ${EXPORT_HEAD}
     }));
   }, [mode, fontSize, text, typewriter]);
 
+  // Scroll the preview so fractional source `line` sits at the
+  // top: the block starting at or before it, plus the fraction
+  // through that block towards the next block's line. Block-top
+  // only sync drifted by the height of long paragraphs — about
+  // eleven lines by the end of a long document.
   const jumpToLine = useCallback((line: number) => {
     setTopLine(line);
     paneScroll.current.line = line;
@@ -1018,39 +1055,89 @@ ${EXPORT_HEAD}
     if (!preview) return;
     const els = Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"));
     let target: HTMLElement | undefined;
+    let next: HTMLElement | undefined;
     for (const el of els) {
       if (Number(el.dataset.line) <= line) target = el;
-      else break;
+      else { next = el; break; }
     }
     if (target) {
       // Programmatic: the preview scroll handler must not sync
       // this straight back into the editor.
       syncGuard.current = Date.now();
-      const top = preview.scrollTop + target.getBoundingClientRect().top - preview.getBoundingClientRect().top - 12;
+      const startLine = Number(target.dataset.line) || 1;
+      const endLine = next ? Number(next.dataset.line) || startLine + 1 : startLine + 1;
+      const frac = endLine > startLine
+        ? Math.min(1, Math.max(0, (line - startLine) / (endLine - startLine)))
+        : 0;
+      const top = preview.scrollTop
+        + target.getBoundingClientRect().top - preview.getBoundingClientRect().top
+        + frac * target.offsetHeight - 12;
       preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
       paneScroll.current.preview = preview.scrollTop;
     }
   }, []);
 
+  // Scroll the editor so fractional source `line` sits at the
+  // top, measured on the backdrop's real (wrapped) line boxes —
+  // never (line - 1) * lineHeight, which ignores wrapping.
+  const scrollEditorToLine = useCallback((line: number) => {
+    const ta = editorRef.current;
+    if (!ta) return;
+    const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
+    const els = backdrop ? Array.from(backdrop.children) as HTMLElement[] : [];
+    const whole = Math.max(1, Math.floor(line));
+    const el = els[whole - 1];
+    if (el && els[0]) {
+      const frac = Math.min(1, Math.max(0, line - whole));
+      syncGuard.current = Date.now();
+      ta.scrollTop = Math.max(0, el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 12);
+    } else {
+      syncGuard.current = Date.now();
+      ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75 - 12);
+    }
+    paneScroll.current.editor = ta.scrollTop;
+  }, [fontSize]);
+
   // Restore reading position after a mode switch unmounts and
-  // remounts the panes: same top line in preview, same editor
-  // scroll, in every mode.
+  // remounts the panes. The pane that last set the position
+  // wins: preview-scrolled positions move the editor and its
+  // caret to that paragraph; editor positions keep their exact
+  // scroll and caret.
   useEffect(() => {
     if (!hydrated) return;
+    let raf2 = 0;
     const raf = requestAnimationFrame(() => {
-      const ta = editorRef.current;
-      if (ta && paneScroll.current.editor > 0) ta.scrollTop = paneScroll.current.editor;
-      const preview = previewRef.current;
-      if (preview && paneScroll.current.line > 1) jumpToLine(paneScroll.current.line);
-      else if (preview && paneScroll.current.preview > 0) preview.scrollTop = paneScroll.current.preview;
+      raf2 = requestAnimationFrame(() => {
+        const { line, source } = paneScroll.current;
+        const ta = editorRef.current;
+        if (ta) {
+          if (source === "preview" && line > 1) {
+            scrollEditorToLine(line);
+            const offset = text.split("\n").slice(0, Math.floor(line) - 1)
+              .reduce((n, l) => n + l.length + 1, 0);
+            ta.setSelectionRange(offset, offset);
+            setSelection([offset, offset]);
+          } else if (paneScroll.current.editor > 0) {
+            syncGuard.current = Date.now();
+            ta.scrollTop = paneScroll.current.editor;
+          } else if (line > 1) {
+            scrollEditorToLine(line);
+          }
+        }
+        const preview = previewRef.current;
+        if (preview && line > 1) jumpToLine(line);
+        else if (preview && paneScroll.current.preview > 0) preview.scrollTop = paneScroll.current.preview;
+      });
     });
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(raf2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, liveEditing]);
 
   const onOutlineJump = (at: number, line: number) => {
     setTopLine(line);
     paneScroll.current.line = line;
+    setOutlinePin(line);
+    outlinePinAt.current = Date.now();
     if (mode === "read" || (mode === "live" && !liveEditing)) {
       jumpToLine(line);
     } else {
@@ -1177,7 +1264,13 @@ ${EXPORT_HEAD}
         onTopLine={(line) => {
           setTopLine(line);
           paneScroll.current.line = line;
-          if (mode === "split" && splitSync && Date.now() - syncGuard.current > 180) jumpToLine(line);
+          // Programmatic scrolls (preview sync, mode restore)
+          // must not claim the position or sync straight back.
+          if (Date.now() - syncGuard.current > 180) {
+            paneScroll.current.source = "editor";
+            if (Date.now() - outlinePinAt.current > 900) setOutlinePin(null);
+            if (mode === "split" && splitSync) jumpToLine(line);
+          }
         }}
         onScrollTop={(top) => { paneScroll.current.editor = top; }}
       />
@@ -1199,29 +1292,38 @@ ${EXPORT_HEAD}
       onScroll={(e) => {
         const preview = e.currentTarget;
         paneScroll.current.preview = preview.scrollTop;
-        // Outline active state follows the preview too (Read/Live
-        // scrolling never reported a top line before).
-        const els = preview.querySelectorAll<HTMLElement>("[data-line]");
+        // Fractional top line: the block at the viewport top plus
+        // how far through it (towards the next block's line) the
+        // reader has scrolled. Outline, split sync and mode
+        // switches all consume the fraction, so none of them
+        // drift inside long paragraphs.
+        const els = Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"));
         const pTop = preview.getBoundingClientRect().top;
         let line = 1;
-        for (const el of els) {
-          if (el.getBoundingClientRect().top - pTop <= 24) line = Number(el.dataset.line) || line;
-          else break;
+        for (let i = 0; i < els.length; i++) {
+          const el = els[i];
+          const rect = el.getBoundingClientRect();
+          if (rect.top - pTop <= 24) {
+            const startLine = Number(el.dataset.line) || 1;
+            const nextLine = i + 1 < els.length
+              ? Number(els[i + 1].dataset.line) || startLine + 1
+              : startLine + 1;
+            const frac = rect.height > 0
+              ? Math.min(1, Math.max(0, (pTop + 12 - rect.top) / rect.height))
+              : 0;
+            line = startLine + frac * Math.max(0, nextLine - startLine);
+          } else break;
         }
-        if (line !== paneScroll.current.line) {
+        if (Math.abs(line - paneScroll.current.line) > 0.01) {
           paneScroll.current.line = line;
           setTopLine(line);
-          // Split sync is two-way: scrolling the preview moves the
-          // editor to the same source line. Programmatic jumps are
-          // guarded so the two panes never ping-pong.
-          if (mode === "split" && splitSync && Date.now() - syncGuard.current > 180) {
-            syncGuard.current = Date.now();
-            const ta = editorRef.current;
-            if (ta) {
-              const padTop = typewriter ? ta.clientHeight * 0.42 : 8;
-              ta.scrollTop = Math.max(0, padTop + (line - 1) * fontSize * 1.75 - 12);
-              paneScroll.current.editor = ta.scrollTop;
-            }
+          // Programmatic jumps are guarded so the two panes
+          // never ping-pong and never steal the position source.
+          if (Date.now() - syncGuard.current > 180) {
+            paneScroll.current.source = "preview";
+            if (Date.now() - outlinePinAt.current > 900) setOutlinePin(null);
+            // Split sync is two-way, measured on real line boxes.
+            if (mode === "split" && splitSync) scrollEditorToLine(line);
           }
         }
       }}
@@ -1231,11 +1333,12 @@ ${EXPORT_HEAD}
               const el = (e.target as HTMLElement).closest<HTMLElement>("[data-line]");
               const line = el ? Number(el.dataset.line) : 1;
               const offset = text.split("\n").slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
-              setLiveEditing(true);
-              requestAnimationFrame(() => {
-                const ta = editorRef.current;
-                if (ta) { ta.focus(); ta.setSelectionRange(offset, offset); }
-              });
+              // jumpToOffset mounts the editor, places the caret
+              // in the tapped paragraph and scrolls it into view.
+              // Setting selection alone opened editing at the top
+              // of the document, wherever the tap had landed.
+              paneScroll.current.source = "preview";
+              jumpToOffset(offset);
             }
           : undefined
       }
@@ -1481,7 +1584,7 @@ ${EXPORT_HEAD}
                 onDelete={deleteNote}
                 onJumpHeading={onOutlineJump}
                 initialTag={libraryTag}
-                activeHeadingLine={outlineOf(text).filter((h) => h.line <= topLine).at(-1)?.line}
+                activeHeadingLine={outlinePin ?? outlineOf(text).filter((h) => h.line <= topLine).at(-1)?.line}
               />
             </aside>
           </>
@@ -1615,7 +1718,10 @@ ${EXPORT_HEAD}
           <div className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
             <div className="font-serif text-[15px] font-semibold">Share link</div>
             <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-              This URL carries the note's text itself and opens as a new note for the reader.
+              This URL carries the note's full source text itself — comments and
+              speaker notes included — and opens as a new note for the reader.
+              Anyone with the link can read all of it.
+              {shareHasNotes ? " This note contains speaker notes; they travel in the link." : ""}
               {shareHasImages ? " Embedded images do not travel in links." : ""}
             </p>
             <input

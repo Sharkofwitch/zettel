@@ -34,6 +34,12 @@ export function noteTitle(note: Pick<Note, "name" | "text">): string {
 export function noteSnippet(text: string): string {
   return text
     .replace(/<!--[\s\S]*?-->/g, " ")
+    // Code and maths are not excerpt prose: fenced blocks, inline
+    // code and display maths used to leak into the library list.
+    .replace(/```[\s\S]*?(?:```|$)/g, " ")
+    .replace(/~~~[\s\S]*?(?:~~~|$)/g, " ")
+    .replace(/\$\$[\s\S]*?\$\$/g, " ")
+    .replace(/`[^`\n]*`/g, " ")
     .replace(/^#{1,6}\s+.*$/gm, " ")
     .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, t, label) => label || t)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")

@@ -65,6 +65,21 @@ function stripComments(source: string): string {
     .join("");
 }
 
+/** An empty task ("- [ ]" with nothing after it) is not a GFM
+ *  task list item and rendered literally as "• [ ]". Give it a
+ *  non-breaking space of content so it renders as a checkbox.
+ *  Code fences stay untouched. */
+function padEmptyTasks(source: string): string {
+  const parts = source.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/g);
+  return parts
+    .map((part, i) =>
+      i % 2 === 1
+        ? part
+        : part.replace(/^(\s*[-*+]\s+\[[ xX]\])[ \t]*$/gm, "$1\u00a0"),
+    )
+    .join("");
+}
+
 /** [[Wiki links]] and #tags become ordinary links with private
  *  schemes the link renderer turns into in-app navigation. Code
  *  fences and inline code are left alone. */
@@ -300,7 +315,7 @@ export function MarkdownPreview({
           }) as any,
         }}
       >
-        {linkifySource(stripComments(source))}
+        {linkifySource(padEmptyTasks(stripComments(source)))}
       </ReactMarkdown>
     </div>
   );

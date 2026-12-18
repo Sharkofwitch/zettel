@@ -35,6 +35,10 @@ export function LibraryPanel({
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(initialTag ?? null);
   const [tab, setTab] = useState<"notes" | "outline">("notes");
+  // Inline two-step delete confirm. window.confirm was the old
+  // gate and silently did nothing where native dialogs are
+  // suppressed — the ✕ looked dead. This always works.
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const active = notes.find((n) => n.id === activeId);
   const allTags = useMemo(() => {
@@ -113,9 +117,12 @@ export function LibraryPanel({
                 #{tag} ✕
               </button>
             )}
-            {allTags.length > 0 && (
+            {allTags.some(([t]) => t !== tag) && (
               <div className="mt-2 flex flex-wrap gap-1">
-                {allTags.slice(0, 14).map(([t, count]) => (
+                {/* The active tag already shows as the clear-filter
+                    chip above; listing it again here duplicated
+                    the row. */}
+                {allTags.filter(([t]) => t !== tag).slice(0, 14).map(([t, count]) => (
                   <button
                     key={t}
                     onClick={() => setTag(tag === t ? null : t)}
@@ -156,16 +163,33 @@ export function LibraryPanel({
                     {tagsOf(n.text).length > 0 && ` · ${tagsOf(n.text).map((t) => `#${t}`).join(" ")}`}
                   </span>
                 </button>
-                {notes.length > 1 && (
+                {notes.length > 1 && confirmDeleteId !== n.id && (
                   <button
-                    onClick={() => {
-                      if (window.confirm(`Delete “${noteTitle(n)}”? A snapshot is kept in history.`)) onDelete(n.id);
-                    }}
+                    onClick={() => setConfirmDeleteId(n.id)}
                     aria-label={`Delete ${noteTitle(n)}`}
-                    className="absolute right-2 top-2 rounded-full px-1.5 text-[11px] text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100"
+                    title={`Delete ${noteTitle(n)}`}
+                    className="absolute right-2 top-2 rounded-full px-1.5 text-[11px] text-muted-foreground opacity-60 transition hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
                   >
                     ✕
                   </button>
+                )}
+                {confirmDeleteId === n.id && (
+                  <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-background px-1 py-0.5 shadow-soft">
+                    <button
+                      onClick={() => { setConfirmDeleteId(null); onDelete(n.id); }}
+                      aria-label={`Confirm delete ${noteTitle(n)}`}
+                      className="rounded-full bg-destructive px-2 py-0.5 text-[10.5px] font-medium text-white transition hover:opacity-90"
+                    >
+                      Delete?
+                    </button>
+                    <button
+                      onClick={() => setConfirmDeleteId(null)}
+                      aria-label="Cancel delete"
+                      className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] transition hover:bg-accent"
+                    >
+                      Keep
+                    </button>
+                  </span>
                 )}
               </div>
             ))}

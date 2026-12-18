@@ -512,7 +512,12 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
     return (
       <div ref={boxRef} className="absolute inset-0 overflow-hidden bg-surface">
         <div className="present-dense h-full px-6 py-14 sm:px-12">
-          <div className="present-slide mx-auto" style={{ width: "100%", maxWidth: 880, minHeight: 0, padding: 0 }}>
+          {/* height:auto + flex-start, never the stage's height:100%
+              centring: a centred flex column taller than its scroll
+              box overflows past the top edge, and that overflow is
+              unreachable — heading and first lines were cut off with
+              the scrollbar already at the top. */}
+          <div className="present-slide mx-auto" style={{ width: "100%", maxWidth: 880, height: "auto", minHeight: 0, padding: 0, justifyContent: "flex-start" }}>
             <MarkdownPreview source={body} features={features} />
           </div>
         </div>

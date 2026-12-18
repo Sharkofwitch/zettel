@@ -355,8 +355,17 @@ export function Editor(p: EditorProps) {
         let line = 1;
         for (let i = 0; i < els.length; i++) {
           const el = els[i] as HTMLElement;
-          if (el.offsetTop - base <= ta.scrollTop + 4) line = i + 1;
-          else break;
+          const y = el.offsetTop - base;
+          if (y <= ta.scrollTop + 4) {
+            // Fractional line: how far into this (possibly wrapped)
+            // source line the viewport top sits. Split sync and
+            // mode switches use the fraction, so they land on the
+            // same line instead of drifting proportionally.
+            const frac = el.offsetHeight > 0
+              ? Math.min(1, Math.max(0, (ta.scrollTop - y) / el.offsetHeight))
+              : 0;
+            line = i + 1 + frac;
+          } else break;
         }
         p.onTopLine?.(line);
       });

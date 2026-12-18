@@ -131,12 +131,15 @@ function Templates({ p }: { p: Props }) {
           <button
             key={t.id}
             onClick={() => p.onLoadTemplate(t)}
-            className="group flex flex-col rounded-2xl border border-border bg-surface p-4 text-left shadow-soft transition hover:border-primary/40"
+            className="group flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4 text-left shadow-soft transition hover:border-primary/40"
           >
             <div className="text-[13px] font-semibold tracking-tight">{t.name}</div>
             <div className="mt-0.5 text-[11.5px] text-muted-foreground">{t.hint}</div>
-            {/* Rendered, not raw: task checkboxes show as checkboxes. */}
-            <div className="pointer-events-none mt-3 h-24 overflow-hidden rounded-lg bg-muted/40 p-2 [&_.prose-zet]:text-[11px] [&_.prose-zet]:leading-[1.45] [&_.prose-zet_h1]:text-[14px] [&_.prose-zet_h2]:text-[12px]">
+            {/* Rendered, not raw: task checkboxes show as checkboxes.
+                Long titles (a full date) wrap inside the card instead
+                of clipping at its edge; heading margins are zeroed
+                so the first line is never half-cut. */}
+            <div className="pointer-events-none mt-3 h-24 min-w-0 overflow-hidden break-words rounded-lg bg-muted/40 p-2 [&_.prose-zet]:max-w-full [&_.prose-zet]:text-[11px] [&_.prose-zet]:leading-[1.45] [&_.prose-zet_h1]:mb-1 [&_.prose-zet_h1]:mt-0 [&_.prose-zet_h1]:text-[14px] [&_.prose-zet_h1]:leading-[1.25] [&_.prose-zet_h2]:mb-1 [&_.prose-zet_h2]:mt-2 [&_.prose-zet_h2]:text-[12px] [&_.prose-zet_p]:my-1">
               <MarkdownPreview source={t.body} features={DEFAULT_FEATURES} />
             </div>
           </button>
