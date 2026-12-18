@@ -502,6 +502,27 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
     return () => { cancelled = true; ro.disconnect(); };
   }, [body, thumb]);
 
+  // Honest handling of an overlong slide: past roughly twice the
+  // design height, fitting everything would shrink the type below
+  // reading size. On the stage (not in thumbnails) such a slide
+  // renders at a fixed readable size and scrolls, with a hint to
+  // split it. Never microtext.
+  const dense = !thumb && contentH > 630 * 1.9;
+  if (dense) {
+    return (
+      <div ref={boxRef} className="absolute inset-0 overflow-hidden bg-surface">
+        <div className="present-dense h-full px-6 py-14 sm:px-12">
+          <div className="present-slide mx-auto" style={{ width: "100%", maxWidth: 880, minHeight: 0, padding: 0 }}>
+            <MarkdownPreview source={body} features={features} />
+          </div>
+        </div>
+        <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-surface px-3 py-1 text-[11px] text-muted-foreground shadow-soft">
+          Long slide — scrolls at reading size. Split it with --- for the stage.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div ref={boxRef} className="absolute inset-0 overflow-hidden">
       {/* Centring lives on this wrapper; the slide-in animation on the

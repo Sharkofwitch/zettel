@@ -29,7 +29,7 @@ const FORMATS: { id: Format; title: string; desc: string; tag: string }[] = [
   { id: "txt", title: "Plain text", desc: "Just the words, no syntax.", tag: "Minimal" },
   { id: "copy-md", title: "Copy markdown", desc: "Send the raw text to your clipboard.", tag: "Clipboard" },
   { id: "copy-rich", title: "Copy as rich text", desc: "Paste into email or a document with formatting.", tag: "Clipboard" },
-  { id: "link", title: "Share link", desc: "URL that carries this note’s text (images stay behind). Opening it never overwrites the reader’s notes.", tag: "Link" },
+  { id: "link", title: "Share link", desc: "Shows the URL that carries this note’s text (images stay behind), ready to copy. Opening it never overwrites the reader’s notes.", tag: "Link" },
 ];
 
 export function ExportPanel(p: Props) {
@@ -158,7 +158,7 @@ const ACTION: Record<Format, string> = {
   txt: "Download .txt",
   "copy-md": "Copy",
   "copy-rich": "Copy",
-  link: "Copy link",
+  link: "Show link",
 };
 
 function Row({

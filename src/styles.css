@@ -350,6 +350,37 @@
 .present-slide .prose-zet {
   font-size: 27px;
   line-height: 1.45;
+  /* Centred on the stage, not anchored to the left edge. Running
+     text centres; structured blocks (lists, code, tables, quotes)
+     keep a readable left edge inside the centred column. */
+  width: 100%;
+  max-width: 940px;
+  margin-inline: auto;
+  text-align: center;
+}
+.present-slide .prose-zet ul,
+.present-slide .prose-zet ol,
+.present-slide .prose-zet pre,
+.present-slide .prose-zet table,
+.present-slide .prose-zet blockquote {
+  text-align: left;
+}
+.present-slide .prose-zet ul,
+.present-slide .prose-zet ol {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+/* A slide with far too much on it scrolls at a readable size
+   instead of shrinking to microtext. */
+.present-dense {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.present-dense .prose-zet {
+  font-size: 23px;
+  line-height: 1.55;
 }
 .present-slide .prose-zet > *:first-child { margin-top: 0; }
 .present-slide .prose-zet > *:last-child { margin-bottom: 0; }

@@ -171,17 +171,32 @@ function Eyebrow({ children }: { children: ReactNode }) {
 function HeroPlate() {
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(HERO_TEXT);
-  const onChange = (value: string) => {
-    setText(value);
+  const textRef = useRef(HERO_TEXT);
+  const storeDraft = (value: string) => {
     try {
       // Consumed once by "Start writing" in the editor route.
       // Session-scoped: it never becomes a stored note until the
-      // reader asks for one.
+      // reader asks for one. Stored verbatim — line breaks included.
       sessionStorage.setItem("zet.tel:product-draft", value);
     } catch {
       /* the plate still works; the note just starts blank */
     }
   };
+  const onChange = (value: string) => {
+    textRef.current = value;
+    setText(value);
+    storeDraft(value);
+  };
+  // Flush once more when any "Start writing" is clicked, so words
+  // appended at the very end travel exactly as typed.
+  useEffect(() => {
+    const flush = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement).closest?.('a[href="/?intent=new"]');
+      if (a) storeDraft(textRef.current);
+    };
+    document.addEventListener("click", flush, true);
+    return () => document.removeEventListener("click", flush, true);
+  }, []);
   return (
       <div
         className="pp-anim sheet mx-auto mt-8 w-full max-w-5xl flex-1 overflow-hidden rounded-t-[28px] border border-b-0 border-border shadow-pop sm:mt-10"
@@ -321,25 +336,19 @@ export function ProductPage() {
           <span className="hidden text-[10px] uppercase tracking-[0.18em] text-muted-foreground md:inline">
             a single page
           </span>
+          {/* Section links only: one dominant call to action on the
+              page (the hero's, repeated at the finale), never a
+              second filled button competing from the nav. */}
           <span className="ml-auto hidden items-center gap-4 text-[12.5px] text-muted-foreground sm:flex">
             <a href="#write" className="transition hover:text-foreground">Write</a>
             <a href="#library" className="transition hover:text-foreground">Library</a>
             <a href="#present" className="transition hover:text-foreground">Present</a>
-            <a href="/" onClick={markWelcomed} className="transition hover:text-foreground">
-              Open the editor
-            </a>
           </span>
-          <a
-            href="/?intent=new"
-            className="ml-auto rounded-full bg-foreground px-4 py-2 text-[12.5px] font-medium text-background transition hover:opacity-90 sm:ml-0"
-          >
-            Start writing
-          </a>
         </nav>
       </div>
 
       {/* ── Hero: one text, the real editor ─────────────────────── */}
-      <section data-pp-scene className="pp-pin h-[195svh]" aria-label="Introduction">
+      <section data-pp-scene className="pp-pin h-[168svh]" aria-label="Introduction">
         <div className="pp-sticky flex flex-col px-5 pt-24 sm:pt-28">
           <div
             className="pp-anim mx-auto max-w-5xl text-center"
@@ -375,8 +384,8 @@ export function ProductPage() {
       </section>
 
       {/* ── Focus + typewriter ──────────────────────────────────── */}
-      <section id="write" data-pp-scene className="pp-pin h-[215svh]" aria-label="Focus and typewriter">
-        <div className="pp-sticky flex items-center px-5 py-20">
+      <section id="write" data-pp-scene className="pp-pin h-[178svh]" aria-label="Focus and typewriter">
+        <div className="pp-sticky flex items-center px-5 pb-14 pt-24">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
             <div>
               <Eyebrow>Focus · Typewriter</Eyebrow>
@@ -431,8 +440,8 @@ export function ProductPage() {
       </section>
 
       {/* ── Library + links ─────────────────────────────────────── */}
-      <section id="library" data-pp-scene className="pp-pin h-[200svh]" aria-label="Note library">
-        <div className="pp-sticky flex flex-col justify-center px-5 py-20">
+      <section id="library" data-pp-scene className="pp-pin h-[168svh]" aria-label="Note library">
+        <div className="pp-sticky flex flex-col justify-center px-5 pb-14 pt-24">
           <div
             className="pp-anim mx-auto w-full max-w-6xl"
             style={{ transform: "translateX(calc((0.5 - var(--p)) * 36px))" }}
@@ -473,8 +482,8 @@ export function ProductPage() {
       </section>
 
       {/* ── Horizontal: math, diagrams, code, tables ────────────── */}
-      <section data-pp-scene className="pp-pin h-[330svh]" aria-label="Maths, diagrams and code">
-        <div className="pp-sticky flex flex-col justify-center py-20">
+      <section data-pp-scene className="pp-pin h-[262svh]" aria-label="Maths, diagrams and code">
+        <div className="pp-sticky flex flex-col justify-center pb-14 pt-24">
           <div className="mx-auto w-full max-w-6xl px-5">
             <Eyebrow>In the same text</Eyebrow>
             <h2 className="mt-4 font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
@@ -524,13 +533,16 @@ export function ProductPage() {
       </section>
 
       {/* ── Present ─────────────────────────────────────────────── */}
-      <section id="present" data-pp-scene className="pp-pin h-[230svh]" aria-label="Presenting">
-        <div className="pp-sticky flex flex-col items-center justify-center px-5 py-20 text-center">
+      <section id="present" data-pp-scene className="pp-pin h-[188svh]" aria-label="Presenting">
+        <div className="pp-sticky flex flex-col items-center justify-center px-5 pb-14 pt-24 text-center">
           <Eyebrow>Present</Eyebrow>
           <h2 className="mt-4 font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
             Then the slides.
           </h2>
-          <div className="relative mt-5 h-14 max-w-md text-[15px] leading-6 text-muted-foreground">
+          {/* w-full matters: the captions are absolutely positioned,
+              so without an explicit width this box shrank to its
+              narrowest word and the intro set one word per line. */}
+          <div className="relative mx-auto mt-5 h-14 w-full max-w-xl text-center text-[15px] leading-6 text-muted-foreground">
             <p
               className="pp-anim pp-caption"
               style={{ opacity: "calc(1 - clamp(0, calc((var(--p) - 0.45) * 5), 1))" }}
@@ -583,7 +595,7 @@ export function ProductPage() {
       </section>
 
       {/* ── Export, share, privacy ──────────────────────────────── */}
-      <section className="mx-auto max-w-5xl px-5 py-28 sm:py-36" aria-label="Export, sharing and privacy">
+      <section className="mx-auto max-w-5xl px-5 py-20 sm:py-24" aria-label="Export, sharing and privacy">
         <Eyebrow>Export · Share</Eyebrow>
         <h2 data-reveal className="zet-reveal mt-4 font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
           Leave in any format.
@@ -609,7 +621,7 @@ export function ProductPage() {
           ))}
         </div>
 
-        <div className="mt-28 text-center sm:mt-36">
+        <div className="mt-20 text-center sm:mt-24">
           <div data-reveal className="zet-reveal gold-line mx-auto" />
           <h2 data-reveal className="zet-reveal mx-auto mt-8 max-w-3xl text-balance font-serif text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl">
             Your words stay on this device.
@@ -623,7 +635,7 @@ export function ProductPage() {
       </section>
 
       {/* ── Finale ──────────────────────────────────────────────── */}
-      <section className="px-5 pb-24 pt-6 text-center" aria-label="Start">
+      <section className="px-5 pb-20 pt-2 text-center" aria-label="Start">
         <h2 data-reveal className="zet-reveal font-serif text-[3rem] font-semibold leading-[1.02] tracking-tight sm:text-7xl">
           Less interface.
           <br />

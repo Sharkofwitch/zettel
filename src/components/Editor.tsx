@@ -40,6 +40,9 @@ export type EditorProps = {
   onTyping?: () => void;
   /** 1-based source line at the top of the viewport (split sync). */
   onTopLine?: (line: number) => void;
+  /** Raw scroll position, so the parent can restore it across
+   *  mode switches that unmount this editor. */
+  onScrollTop?: (top: number) => void;
   /** Staged inside a plate (product page): compact padding so the
    *  text fits the plate, and wheel/touch scroll chains to the page
    *  instead of being trapped by the textarea. Defaults preserve the
@@ -238,6 +241,13 @@ export function Editor(p: EditorProps) {
   const mirrorRef = useRef<HTMLDivElement>(null);
   const animRef = useRef(0);
   const topLineRaf = useRef(0);
+  // Set by keyboard caret movement / jumps; consumed by the caret
+  // effect once the mirror has re-rendered at the new position.
+  // Centring from the keydown handler itself measured the stale
+  // mirror — Ctrl+Home/End moved the caret off-screen and the
+  // view never followed.
+  const wantCentre = useRef(false);
+  const wantVisible = useRef(false);
 
   const lines = useMemo(() => buildLines(p.value, p.styleCheck), [p.value, p.styleCheck]);
   const caretPara = useMemo(() => {
@@ -338,10 +348,14 @@ export function Editor(p: EditorProps) {
         const inner = backdropInnerRef.current;
         if (!inner) return;
         const els = inner.children;
+        // First line's offset includes the real top padding (42dvh
+        // in typewriter mode) — subtracting a fixed PAD_TOP made
+        // the reported top line wrong by a screenful there.
+        const base = els.length ? (els[0] as HTMLElement).offsetTop : 0;
         let line = 1;
         for (let i = 0; i < els.length; i++) {
           const el = els[i] as HTMLElement;
-          if (el.offsetTop - PAD_TOP <= ta.scrollTop + 4) line = i + 1;
+          if (el.offsetTop - base <= ta.scrollTop + 4) line = i + 1;
           else break;
         }
         p.onTopLine?.(line);
@@ -353,7 +367,53 @@ export function Editor(p: EditorProps) {
   const onScroll = (e: React.UIEvent<HTMLTextAreaElement>) => {
     syncBackdrop(e.currentTarget);
     reportTopLine(e.currentTarget);
+    p.onScrollTop?.(e.currentTarget.scrollTop);
   };
+
+  // The caret state must track the real selection however it got
+  // there — programmatic jumps (quick open, outline, search, the
+  // Live tap-to-edit offset) fire no click/select handler we own,
+  // and a stale caret left the active paragraph dimmed in Live.
+  useEffect(() => {
+    const onSelection = () => {
+      const ta = p.textareaRef.current;
+      if (ta && document.activeElement === ta) {
+        setCaret(ta.selectionStart);
+        p.onCaret?.(ta.selectionStart, ta.selectionEnd);
+      }
+    };
+    document.addEventListener("selectionchange", onSelection);
+    return () => document.removeEventListener("selectionchange", onSelection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.textareaRef]);
+
+  // Follow the caret after it lands: centre in typewriter mode,
+  // otherwise (focus mode, or any jump) scroll only if the caret
+  // paragraph is outside the visible band.
+  useEffect(() => {
+    if (!wantCentre.current && !wantVisible.current && !p.focus && !p.typewriter) return;
+    const ta = p.textareaRef.current;
+    const mirror = mirrorRef.current;
+    const marker = mirror?.querySelector<HTMLElement>("[data-caret]");
+    if (!ta || !marker) return;
+    if (ta.selectionStart !== ta.selectionEnd && !wantCentre.current) return;
+    if (wantCentre.current && p.typewriter) {
+      wantCentre.current = false;
+      wantVisible.current = false;
+      centreCaret(true);
+      return;
+    }
+    wantCentre.current = false;
+    const y = marker.offsetTop;
+    const lineH = p.fontSize * LINE_HEIGHT;
+    if (y < ta.scrollTop + lineH || y > ta.scrollTop + ta.clientHeight - lineH * 2) {
+      ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
+      syncBackdrop(ta);
+      p.onScrollTop?.(ta.scrollTop);
+    }
+    wantVisible.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caret]);
 
   const onSelect = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
     const ta = e.currentTarget;
@@ -365,7 +425,7 @@ export function Editor(p: EditorProps) {
     p.onChange(e.target.value);
     setCaret(e.target.selectionStart);
     p.onTyping?.();
-    if (p.typewriter) requestAnimationFrame(() => centreCaret(true));
+    if (p.typewriter) wantCentre.current = true;
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -374,13 +434,15 @@ export function Editor(p: EditorProps) {
     const en = ta.selectionEnd;
     const value = ta.value;
 
-    // Keyboard caret movement re-centres in typewriter mode; mouse
-    // clicks and selections deliberately do not.
+    // Keyboard caret movement re-centres in typewriter mode and
+    // keeps the caret visible in focus mode — including document
+    // jumps (Ctrl/Cmd+Home/End). The caret effect does the actual
+    // scrolling once the mirror reflects the new position.
     if (
-      p.typewriter &&
       ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(e.key)
     ) {
-      requestAnimationFrame(() => centreCaret(true));
+      if (p.typewriter) wantCentre.current = true;
+      else if (p.focus) wantVisible.current = true;
     }
 
     if (e.key === "Tab") {
@@ -419,14 +481,14 @@ export function Editor(p: EditorProps) {
           const insert = `\n${list[1]}${marker} ${list[3] ? "[ ] " : ""}`;
           applyEdit(ta, s, en, insert, s + insert.length, s + insert.length);
         }
-        if (p.typewriter) requestAnimationFrame(() => centreCaret(true));
+        if (p.typewriter) wantCentre.current = true;
         return;
       }
       if (quote && quote[2].trim()) {
         e.preventDefault();
         const insert = `\n${quote[1]}`;
         applyEdit(ta, s, en, insert, s + insert.length, s + insert.length);
-        if (p.typewriter) requestAnimationFrame(() => centreCaret(true));
+        if (p.typewriter) wantCentre.current = true;
         return;
       }
     }
@@ -499,6 +561,7 @@ export function Editor(p: EditorProps) {
         onScroll={onScroll}
         onSelect={onSelect}
         onClick={onSelect}
+        onFocus={onSelect}
         onWheel={() => cancelAnimationFrame(animRef.current)}
         onTouchMove={() => cancelAnimationFrame(animRef.current)}
         autoFocus={p.autoFocus}

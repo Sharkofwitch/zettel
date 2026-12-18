@@ -50,6 +50,21 @@ function urlTransform(url: string): string {
   return "";
 }
 
+/** Speaker notes and other HTML comments never render. They are
+ *  blanked character for character (newlines kept) so data-line
+ *  positions still match the source for outline and split sync.
+ *  Comments inside code fences are code and stay. */
+function stripComments(source: string): string {
+  const parts = source.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/g);
+  return parts
+    .map((part, i) =>
+      i % 2 === 1
+        ? part
+        : part.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " ")),
+    )
+    .join("");
+}
+
 /** [[Wiki links]] and #tags become ordinary links with private
  *  schemes the link renderer turns into in-app navigation. Code
  *  fences and inline code are left alone. */
@@ -152,7 +167,8 @@ export function MarkdownPreview({
 
   const rehypePlugins: any[] = [];
   // No rehype-raw: raw HTML in a note is displayed as text, never
-  // executed. Speaker-note comments simply do not appear here.
+  // executed. Speaker-note comments are stripped before parsing
+  // (stripComments), so they appear in no rendered output or export.
   if (features.math)
     rehypePlugins.push([
       rehypeKatex,
@@ -284,7 +300,7 @@ export function MarkdownPreview({
           }) as any,
         }}
       >
-        {linkifySource(source)}
+        {linkifySource(stripComments(source))}
       </ReactMarkdown>
     </div>
   );

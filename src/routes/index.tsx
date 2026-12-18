@@ -20,8 +20,8 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { ExportPanel } from "@/components/ExportPanel";
 import { DocumentPanel } from "@/components/DocumentPanel";
 import {
-  LIBRARY_KEY, makeNote, noteTitle, proseStats, searchNotes, tocMarkdown,
-  findNoteByTitle, outlineOf, type Library, type Note,
+  LIBRARY_KEY, makeNote, noteTitle, noteSnippet, proseStats, searchNotes, tocMarkdown,
+  findNoteByTitle, outlineOf, uniqueNoteName, dedupeNoteNames, type Library, type Note,
 } from "@/lib/notes";
 import { matchShortcut, shortcutKeys } from "@/lib/shortcuts";
 import { exportPptx } from "@/lib/slides";
@@ -167,6 +167,12 @@ function Index() {
   const [chromeVisible, setChromeVisible] = useState(true);
   const [selection, setSelection] = useState<[number, number]>([0, 0]);
   const [topLine, setTopLine] = useState(1);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [shareHasImages, setShareHasImages] = useState(false);
+  // Reading position survives mode switches (which unmount panes):
+  // editor scroll, preview scroll and the top source line.
+  const paneScroll = useRef({ editor: 0, preview: 0, line: 1 });
+  const syncGuard = useRef(0);
 
   const active = notes.find((n) => n.id === activeId) ?? notes[0];
   const text = active?.text ?? "";
@@ -202,6 +208,15 @@ function Index() {
   const setFilename = useCallback((name: string) => {
     setNotes((prev) => prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, name } : n)));
   }, []);
+  // On blur a renamed note becomes unique again (counter if another
+  // note already carries the name), so exports stay distinct.
+  const normalizeFilename = useCallback(() => {
+    const current = stateRef.current.notes.find((n) => n.id === stateRef.current.activeId);
+    if (!current) return;
+    const others = stateRef.current.notes.filter((n) => n.id !== current.id).map((n) => n.name);
+    const unique = uniqueNoteName(current.name, current.text, others);
+    if (unique !== current.name) setFilename(unique);
+  }, [setFilename]);
 
   // Remote room text: keep the local caret where it was, shifted by
   // whatever changed before it, instead of losing the selection.
@@ -232,11 +247,18 @@ function Index() {
   const collab = useCollab(text, applyRemoteText);
 
   const createNote = useCallback((name: string, body: string, activate = true): Note => {
-    const note = makeNote(name, body);
+    // Names are unique across the library (heading-derived for
+    // generic names, counter on collision) so exports never clash.
+    const unique = uniqueNoteName(name, body, stateRef.current.notes.map((n) => n.name));
+    const note = makeNote(unique, body);
     setNotes((prev) => [note, ...prev]);
+    stateRef.current = { ...stateRef.current, notes: [note, ...stateRef.current.notes] };
     if (activate) {
       setActiveId(note.id);
       stateRef.current = { ...stateRef.current, activeId: note.id };
+      setLibraryTag(null);
+      paneScroll.current = { editor: 0, preview: 0, line: 1 };
+      setTopLine(1);
     }
     return note;
   }, []);
@@ -252,6 +274,10 @@ function Index() {
     setActiveId(id);
     stateRef.current = { ...stateRef.current, activeId: id };
     setLiveEditing(false);
+    // A leftover tag filter must not hide the note just opened.
+    setLibraryTag(null);
+    paneScroll.current = { editor: 0, preview: 0, line: 1 };
+    setTopLine(1);
     if (window.innerWidth < 1024) setLibraryOpen(false);
   }, [collab, flash]);
 
@@ -271,7 +297,7 @@ function Index() {
     let initial: Note[] = [];
     let initialActive = "";
     if (lib && Array.isArray(lib.notes) && lib.notes.length) {
-      initial = lib.notes.filter((n) => n && typeof n.text === "string" && typeof n.id === "string");
+      initial = dedupeNoteNames(lib.notes.filter((n) => n && typeof n.text === "string" && typeof n.id === "string"));
       initialActive = initial.some((n) => n.id === lib.activeId) ? lib.activeId : initial[0]?.id ?? "";
     }
     if (!initial.length) {
@@ -334,7 +360,9 @@ function Index() {
         draft = sessionStorage.getItem("zet.tel:product-draft") ?? "";
         sessionStorage.removeItem("zet.tel:product-draft");
       } catch {}
-      const note = makeNote("untitled.md", draft.trim() ? draft : "# Untitled\n\n");
+      // Draft verbatim, line breaks included.
+      const body = draft.trim() ? draft : "# Untitled\n\n";
+      const note = makeNote(uniqueNoteName("untitled.md", body, initial.map((n) => n.name)), body);
       setNotes((prev) => [note, ...prev]);
       setActiveId(note.id);
       stateRef.current = { ...stateRef.current, activeId: note.id };
@@ -358,7 +386,7 @@ function Index() {
     if (hash.startsWith("#s=") || hash.startsWith("#s2=")) {
       history.replaceState(null, "", window.location.pathname);
       const open = (decoded: string) => {
-        const note = makeNote("shared.md", decoded);
+        const note = makeNote(uniqueNoteName("shared.md", decoded, stateRef.current.notes.map((n) => n.name)), decoded);
         setNotes((prev) => [note, ...prev]);
         setActiveId(note.id);
         stateRef.current = { ...stateRef.current, activeId: note.id };
@@ -375,7 +403,7 @@ function Index() {
       }
     } else if (hash.startsWith("#room=")) {
       const room = decodeURIComponent(hash.slice(6));
-      const note = makeNote(`room-${room}.md`, "");
+      const note = makeNote(uniqueNoteName(`room-${room}.md`, "", stateRef.current.notes.map((n) => n.name)), "");
       setNotes((prev) => [note, ...prev]);
       setActiveId(note.id);
       stateRef.current = { ...stateRef.current, activeId: note.id };
@@ -542,9 +570,14 @@ function Index() {
                 await storeDataUrl(dataUrl).catch(() => {});
               }
             }
+            const taken = stateRef.current.notes.map((n) => n.name);
             const imported: Note[] = data.notes
               .filter((n: any) => n && typeof n.text === "string")
-              .map((n: any) => makeNote(typeof n.name === "string" ? n.name : "imported.md", n.text));
+              .map((n: any) => {
+                const name = uniqueNoteName(typeof n.name === "string" ? n.name : "imported.md", n.text, taken);
+                taken.push(name);
+                return makeNote(name, n.text);
+              });
             if (!imported.length) { flash("Bundle contained no notes"); return; }
             setNotes((prev) => [...imported, ...prev]);
             setActiveId(imported[0].id);
@@ -741,7 +774,8 @@ function Index() {
       const body = await inlineZettelImagesInHtml(await renderHtml());
       const item = new ClipboardItem({
         "text/html": new Blob([`<div>${body}</div>`], { type: "text/html" }),
-        "text/plain": new Blob([text], { type: "text/plain" }),
+        // Plain fallback without speaker notes, like the HTML.
+        "text/plain": new Blob([text.replace(/<!--\s*notes?:[\s\S]*?-->/gi, "")], { type: "text/plain" }),
       });
       await navigator.clipboard.write([item]);
       flash("Rich text copied — paste into email or a document");
@@ -815,10 +849,11 @@ ${EXPORT_HEAD}
         flash("Note too large for a share link — export a bundle instead");
         return url;
       }
-      await navigator.clipboard.writeText(url);
-      flash(hasImages
-        ? "Share link copied — note: embedded images do not travel in links"
-        : "Share link copied — it opens as a new note for the reader");
+      // Show the URL, not just the clipboard: visible, selectable,
+      // copyable again. Clipboard is best-effort on top.
+      setShareHasImages(hasImages);
+      setShareUrl(url);
+      try { await navigator.clipboard.writeText(url); } catch {}
       return url;
     } catch {
       flash("Could not create link");
@@ -954,24 +989,31 @@ ${EXPORT_HEAD}
   const jumpToOffset = useCallback((at: number, len = 0) => {
     if (mode === "read") setMode("write");
     if (mode === "live") setLiveEditing(true);
-    requestAnimationFrame(() => {
+    const line = text.slice(0, at).split("\n").length;
+    setTopLine(line);
+    paneScroll.current.line = line;
+    // Two frames: the editor may mount on the mode switch first.
+    // The editor itself then keeps the caret paragraph visible
+    // (focus/typewriter) via its caret effect.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       const ta = editorRef.current;
       if (ta) {
         ta.focus();
         ta.setSelectionRange(at, at + len);
-        // Bring the caret into view without typewriter tearing:
-        // only scroll if it is outside the visible band.
         const lineHeight = fontSize * 1.75;
-        const line = ta.value.slice(0, at).split("\n").length - 1;
-        const y = line * lineHeight;
+        const padTop = typewriter ? ta.clientHeight * 0.42 : 8;
+        const y = padTop + (line - 1) * lineHeight;
         if (y < ta.scrollTop || y > ta.scrollTop + ta.clientHeight - lineHeight * 2) {
           ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
+          paneScroll.current.editor = ta.scrollTop;
         }
       }
-    });
-  }, [mode, fontSize]);
+    }));
+  }, [mode, fontSize, text, typewriter]);
 
   const jumpToLine = useCallback((line: number) => {
+    setTopLine(line);
+    paneScroll.current.line = line;
     const preview = previewRef.current;
     if (!preview) return;
     const els = Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"));
@@ -980,10 +1022,35 @@ ${EXPORT_HEAD}
       if (Number(el.dataset.line) <= line) target = el;
       else break;
     }
-    if (target) preview.scrollTo({ top: target.offsetTop - 12, behavior: "auto" });
+    if (target) {
+      // Programmatic: the preview scroll handler must not sync
+      // this straight back into the editor.
+      syncGuard.current = Date.now();
+      const top = preview.scrollTop + target.getBoundingClientRect().top - preview.getBoundingClientRect().top - 12;
+      preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+      paneScroll.current.preview = preview.scrollTop;
+    }
   }, []);
 
+  // Restore reading position after a mode switch unmounts and
+  // remounts the panes: same top line in preview, same editor
+  // scroll, in every mode.
+  useEffect(() => {
+    if (!hydrated) return;
+    const raf = requestAnimationFrame(() => {
+      const ta = editorRef.current;
+      if (ta && paneScroll.current.editor > 0) ta.scrollTop = paneScroll.current.editor;
+      const preview = previewRef.current;
+      if (preview && paneScroll.current.line > 1) jumpToLine(paneScroll.current.line);
+      else if (preview && paneScroll.current.preview > 0) preview.scrollTop = paneScroll.current.preview;
+    });
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, liveEditing]);
+
   const onOutlineJump = (at: number, line: number) => {
+    setTopLine(line);
+    paneScroll.current.line = line;
     if (mode === "read" || (mode === "live" && !liveEditing)) {
       jumpToLine(line);
     } else {
@@ -1000,6 +1067,7 @@ ${EXPORT_HEAD}
       createNote(`${title}.md`, `# ${title}\n\n`);
       flash(`New note “${title}” created`);
     }
+    setLibraryTag(null);
   };
 
   const setFocus = (on: boolean) => {
@@ -1032,12 +1100,15 @@ ${EXPORT_HEAD}
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (shareUrl) { setShareUrl(null); return; }
         if (menu) { setMenu(null); return; }
         if (quickOpen) { setQuickOpen(false); return; }
         if (searchOpen) { setSearchOpen(false); return; }
         if (anyOverlay) return;
-        if (focus) { setFocus(false); return; }
+        // Innermost layer first: Live editing returns to preview
+        // (as its pill says), then focus leaves.
         if (mode === "live" && liveEditing && !liveConfig.alwaysEditing) { setLiveEditing(false); return; }
+        if (focus) { setFocus(false); return; }
         return;
       }
       const sc = matchShortcut(e);
@@ -1105,8 +1176,10 @@ ${EXPORT_HEAD}
         }}
         onTopLine={(line) => {
           setTopLine(line);
-          if (mode === "split" && splitSync) jumpToLine(line);
+          paneScroll.current.line = line;
+          if (mode === "split" && splitSync && Date.now() - syncGuard.current > 180) jumpToLine(line);
         }}
+        onScrollTop={(top) => { paneScroll.current.editor = top; }}
       />
       {collab.state.enabled && collab.state.remotes.length > 0 && (
         <RemoteCursors
@@ -1123,6 +1196,35 @@ ${EXPORT_HEAD}
   const previewPane = (reading: boolean) => (
     <div
       ref={previewRef}
+      onScroll={(e) => {
+        const preview = e.currentTarget;
+        paneScroll.current.preview = preview.scrollTop;
+        // Outline active state follows the preview too (Read/Live
+        // scrolling never reported a top line before).
+        const els = preview.querySelectorAll<HTMLElement>("[data-line]");
+        const pTop = preview.getBoundingClientRect().top;
+        let line = 1;
+        for (const el of els) {
+          if (el.getBoundingClientRect().top - pTop <= 24) line = Number(el.dataset.line) || line;
+          else break;
+        }
+        if (line !== paneScroll.current.line) {
+          paneScroll.current.line = line;
+          setTopLine(line);
+          // Split sync is two-way: scrolling the preview moves the
+          // editor to the same source line. Programmatic jumps are
+          // guarded so the two panes never ping-pong.
+          if (mode === "split" && splitSync && Date.now() - syncGuard.current > 180) {
+            syncGuard.current = Date.now();
+            const ta = editorRef.current;
+            if (ta) {
+              const padTop = typewriter ? ta.clientHeight * 0.42 : 8;
+              ta.scrollTop = Math.max(0, padTop + (line - 1) * fontSize * 1.75 - 12);
+              paneScroll.current.editor = ta.scrollTop;
+            }
+          }
+        }
+      }}
       onClick={
         mode === "live" && !liveEditing
           ? (e) => {
@@ -1194,6 +1296,7 @@ ${EXPORT_HEAD}
             <input
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
+              onBlur={normalizeFilename}
               spellCheck={false}
               aria-label="Note name"
               className="hidden w-28 min-w-0 truncate bg-transparent text-[12.5px] text-muted-foreground outline-none transition placeholder:text-muted-foreground/60 focus:text-foreground lg:block"
@@ -1266,6 +1369,7 @@ ${EXPORT_HEAD}
               <input
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
+                onBlur={normalizeFilename}
                 spellCheck={false}
                 aria-label="Note name"
                 className="w-full truncate bg-transparent font-serif text-[15px] font-semibold outline-none placeholder:text-muted-foreground/60"
@@ -1290,7 +1394,7 @@ ${EXPORT_HEAD}
             {collab.state.enabled && (
               <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Room closed"); }}>End room</MenuItem>
             )}
-            <MenuItem onClick={() => { void shareLink(); setMenu(null); }}>Copy share link</MenuItem>
+            <MenuItem onClick={() => { void shareLink(); setMenu(null); }}>Share link…</MenuItem>
             <MenuItem onClick={() => { void copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
             <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }}>Export…</MenuItem>
             <Sep />
@@ -1502,13 +1606,48 @@ ${EXPORT_HEAD}
           onClick={() => setFocus(false)}
           className="sheet fixed right-3 top-3 z-40 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground transition hover:text-foreground"
         >
-          exit focus · Esc
+          {mode === "live" && liveEditing ? "focus on · Esc for preview" : "exit focus · Esc"}
         </button>
+      )}
+
+      {shareUrl && (
+        <section className="scrim fixed inset-0 z-[75] flex items-start justify-center px-3 pt-[14dvh]" onMouseDown={() => setShareUrl(null)}>
+          <div className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="font-serif text-[15px] font-semibold">Share link</div>
+            <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+              This URL carries the note's text itself and opens as a new note for the reader.
+              {shareHasImages ? " Embedded images do not travel in links." : ""}
+            </p>
+            <input
+              readOnly
+              autoFocus
+              value={shareUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              aria-label="Share link URL"
+              className="mt-3 w-full truncate rounded-xl bg-muted/60 px-3 py-2 font-mono text-[11.5px] outline-none"
+            />
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                onClick={async () => {
+                  try { await navigator.clipboard.writeText(shareUrl); flash("Share link copied"); }
+                  catch { flash("Select the link and copy it manually"); }
+                }}
+                className="rounded-full bg-foreground px-4 py-1.5 text-[12px] font-medium text-background transition hover:opacity-90"
+              >
+                Copy link
+              </button>
+              <button onClick={() => setShareUrl(null)} className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium transition hover:bg-accent">
+                Done
+              </button>
+            </div>
+          </div>
+        </section>
       )}
 
       {quickOpen && (
         <QuickOpen
           notes={notes}
+          activeId={activeId}
           onClose={() => setQuickOpen(false)}
           onOpenNote={(id) => { openNote(id); setQuickOpen(false); }}
           onCommand={(cmd) => {
@@ -1667,9 +1806,10 @@ ${EXPORT_HEAD}
 
 /* ── Quick open (⌘K): notes and commands, keyboard first ──────── */
 function QuickOpen({
-  notes, onClose, onOpenNote, onCommand,
+  notes, activeId, onClose, onOpenNote, onCommand,
 }: {
   notes: Note[];
+  activeId: string;
   onClose: () => void;
   onOpenNote: (id: string) => void;
   onCommand: (cmd: string) => void;
@@ -1688,12 +1828,37 @@ function QuickOpen({
     { id: "settings", label: "Settings…", hint: "" },
   ];
   const query = q.trim().toLowerCase();
+  // Ranked live filter: title matches first (exact, prefix, then
+  // substring), then file name, then body text. The current note
+  // never wins a search just by sitting first in the list — Enter
+  // opens the best match, not the note already open.
+  const score = (n: Note): number => {
+    if (!query) return n.id === activeId ? 1 : 2;
+    const title = noteTitle(n).toLowerCase();
+    const name = n.name.toLowerCase();
+    let s = -1;
+    if (title === query) s = 100;
+    else if (title.startsWith(query)) s = 80;
+    else if (title.includes(query)) s = 60;
+    else if (name.includes(query)) s = 40;
+    else if (n.text.toLowerCase().includes(query)) s = 20;
+    if (s > 0 && n.id === activeId) s -= 5;
+    return s;
+  };
   const noteHits = notes
-    .filter((n) => !query || noteTitle(n).toLowerCase().includes(query) || n.text.toLowerCase().includes(query))
-    .slice(0, 8);
+    .map((n) => ({ n, s: score(n) }))
+    .filter((x) => x.s >= 0)
+    .sort((a, b) => b.s - a.s || b.n.updatedAt - a.n.updatedAt)
+    .slice(0, 8)
+    .map((x) => x.n);
   const cmdHits = commands.filter((c) => !query || c.label.toLowerCase().includes(query));
   const items: { kind: "note" | "cmd"; id: string; label: string; hint: string }[] = [
-    ...noteHits.map((n) => ({ kind: "note" as const, id: n.id, label: noteTitle(n), hint: n.name })),
+    ...noteHits.map((n) => ({
+      kind: "note" as const,
+      id: n.id,
+      label: noteTitle(n),
+      hint: n.id === activeId ? "current" : query && !noteTitle(n).toLowerCase().includes(query) ? noteSnippet(n.text).slice(0, 42) : n.name,
+    })),
     ...cmdHits.map((c) => ({ kind: "cmd" as const, id: c.id, label: c.label, hint: c.hint })),
   ];
   const choose = (i: number) => {
@@ -1710,6 +1875,7 @@ function QuickOpen({
           value={q}
           onChange={(e) => { setQ(e.target.value); setSel(0); }}
           onKeyDown={(e) => {
+            e.stopPropagation();
             if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
             else if (e.key === "Enter") { e.preventDefault(); choose(sel); }

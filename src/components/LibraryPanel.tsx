@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   backlinksOf,
   noteSnippet,
@@ -56,6 +56,13 @@ export function LibraryPanel({
     return list;
   }, [notes, query, tag]);
 
+  // A tag filter must never hide the note you just opened (e.g. by
+  // following a wiki link): if the active note is outside the
+  // filter, the filter steps aside.
+  useEffect(() => {
+    if (tag && active && !tagsOf(active.text).includes(tag)) setTag(null);
+  }, [tag, active]);
+
   const headings = useMemo(() => (active ? outlineOf(active.text) : []), [active]);
   const backlinks = useMemo(
     () => (active ? backlinksOf(notes, active) : []),
@@ -97,6 +104,15 @@ export function LibraryPanel({
               aria-label="Search all notes"
               className="w-full rounded-xl bg-muted/50 px-3 py-2 text-[13px] outline-none placeholder:text-muted-foreground/60 focus:bg-muted"
             />
+            {tag && (
+              <button
+                onClick={() => setTag(null)}
+                className="mt-2 rounded-full bg-foreground px-2.5 py-0.5 text-[11px] text-background transition hover:opacity-90"
+                title="Clear tag filter"
+              >
+                #{tag} ✕
+              </button>
+            )}
             {allTags.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
                 {allTags.slice(0, 14).map(([t, count]) => (

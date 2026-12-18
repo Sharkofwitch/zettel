@@ -33,12 +33,52 @@ export function noteTitle(note: Pick<Note, "name" | "text">): string {
 
 export function noteSnippet(text: string): string {
   return text
-    .replace(/^#{1,6}\s+.*$/m, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/^#{1,6}\s+.*$/gm, " ")
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, t, label) => label || t)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    // Tags belong in the tag row, not inside the excerpt.
+    .replace(/(?<![\w#])#[A-Za-z][\w/-]*/g, " ")
+    .replace(/^\s*[-*+]\s+\[[ xX]\]\s+/gm, " ")
     .replace(/[#>*`_~[\]()!-]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 140);
+}
+
+/** A file name no other note uses. Generic names (untitled, shared,
+ *  a template id) take the note's first heading when there is one;
+ *  collisions get a counter. Export file names stay identity-safe:
+ *  two notes never download under the same name. */
+export function uniqueNoteName(name: string, text: string, existing: Iterable<string>): string {
+  const taken = new Set([...existing].map((n) => n.toLowerCase()));
+  let base = (name || "untitled.md").replace(/[\\/:*?"<>|]/g, "-").trim() || "untitled.md";
+  if (!/\.md$/i.test(base)) base += ".md";
+  const generic = /^(untitled|shared|pasted|imported|blank|meeting|daily|spec|math|readme)(\.md)?$/i.test(base);
+  if (generic) {
+    const h1 = text.match(/^#\s+(.+)$/m)?.[1]?.replace(/[*_`[\]]/g, "").trim();
+    if (h1 && !/^untitled$/i.test(h1)) {
+      const slug = h1.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s+/g, "-").slice(0, 60);
+      if (slug) base = `${slug}.md`;
+    }
+  }
+  if (!taken.has(base.toLowerCase())) return base;
+  const stem = base.replace(/\.md$/i, "");
+  for (let i = 2; ; i++) {
+    const candidate = `${stem}-${i}.md`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+/** Rename later duplicates in a loaded library, keeping the first. */
+export function dedupeNoteNames(notes: Note[]): Note[] {
+  const seen: string[] = [];
+  return notes.map((n) => {
+    const name = uniqueNoteName(n.name, n.text, seen);
+    seen.push(name);
+    return name === n.name ? n : { ...n, name };
+  });
 }
 
 /** Lines outside fenced code blocks, with their offsets. */

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { MarkdownPreview, DEFAULT_FEATURES } from "./MarkdownPreview";
 
 type Version = { id: string; at: number; text: string; name: string; label?: string };
 type Template = { id: string; name: string; hint: string; body: string };
@@ -124,7 +125,7 @@ function Create({ p }: { p: Props }) {
 
 function Templates({ p }: { p: Props }) {
   return (
-    <Group title="Templates" desc="Load a starting layout. Your current text becomes a snapshot first.">
+    <Group title="Templates" desc="Each template opens as a new note. Your current note is never replaced or touched.">
       <div className="grid gap-3 sm:grid-cols-2">
         {p.templates.map((t) => (
           <button
@@ -134,7 +135,10 @@ function Templates({ p }: { p: Props }) {
           >
             <div className="text-[13px] font-semibold tracking-tight">{t.name}</div>
             <div className="mt-0.5 text-[11.5px] text-muted-foreground">{t.hint}</div>
-            <pre className="mt-3 h-24 overflow-hidden rounded-lg bg-muted/40 p-2 text-[10px] leading-4 text-muted-foreground">{t.body.slice(0, 240)}</pre>
+            {/* Rendered, not raw: task checkboxes show as checkboxes. */}
+            <div className="pointer-events-none mt-3 h-24 overflow-hidden rounded-lg bg-muted/40 p-2 [&_.prose-zet]:text-[11px] [&_.prose-zet]:leading-[1.45] [&_.prose-zet_h1]:text-[14px] [&_.prose-zet_h2]:text-[12px]">
+              <MarkdownPreview source={t.body} features={DEFAULT_FEATURES} />
+            </div>
           </button>
         ))}
       </div>
@@ -164,7 +168,7 @@ function Export({ p }: { p: Props }) {
     { title: "Print / PDF", desc: "Typeset A4 print layout — save as PDF in the dialog.", onClick: p.onQuickPdf, kbd: "⌘⇧P" },
     { title: "Copy markdown", desc: "Send raw text to your clipboard." , onClick: p.onCopyMarkdown },
     { title: "Copy as rich text", desc: "Paste formatted into email or a document.", onClick: p.onCopyRich },
-    { title: "Copy share link", desc: "URL that carries this note; opens as a new note.", onClick: p.onCopyShareLink, kbd: "" },
+    { title: "Share link…", desc: "Shows the URL that carries this note, ready to copy; opens as a new note.", onClick: p.onCopyShareLink, kbd: "" },
   ];
   return (
     <Group title="Export & share" desc="Take your page anywhere.">
