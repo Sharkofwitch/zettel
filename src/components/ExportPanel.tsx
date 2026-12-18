@@ -73,10 +73,10 @@ export function ExportPanel(p: Props) {
     <section className="fixed inset-0 z-[70] flex flex-col bg-background">
       <header className="border-b border-border/60">
         <div className="grid items-center md:grid-cols-[1fr_440px]">
-          <div className="mx-auto w-full max-w-3xl px-4 py-3 sm:px-8">
+          <div className="px-4 py-3 sm:px-8"><div className="mx-auto w-full max-w-3xl">
             <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Export</div>
             <div className="truncate text-base font-semibold tracking-tight">{p.filename}</div>
-          </div>
+          </div></div>
           <div className="flex justify-end px-4 pb-3 sm:px-6 md:py-3">
             <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
           </div>
@@ -98,9 +98,9 @@ export function ExportPanel(p: Props) {
               {FORMATS.slice(0, 6).map((f, i) => (
                 <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id}>
                   {f.id === "pdf" ? <Option label="Cover page" value={pdfCover} onChange={setPdfCover} /> : f.id === "html" ? (
-                    <div className="space-y-2">
+                    <>
                       <Option label="Self-contained (inline images)" value={htmlSelfContained} onChange={setHtmlSelfContained} />
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="inline-flex items-center gap-2.5 text-[11px]">
                         <span className="text-muted-foreground">Theme</span>
                         <div className="flex gap-1">
                           {(["light", "dark"] as const).map((t) => (
@@ -108,7 +108,7 @@ export function ExportPanel(p: Props) {
                           ))}
                         </div>
                       </div>
-                    </div>
+                    </>
                   ) : undefined}
                 </Row>
               ))}
@@ -179,14 +179,14 @@ function Row({
           {busy ? "Working…" : ACTION[f.id]}
         </button>
       </div>
-      {children && <div className="mt-3 rounded-2xl bg-muted/40 p-3">{children}</div>}
+      {children && <div className="mt-2.5 flex flex-wrap items-center gap-x-7 gap-y-2">{children}</div>}
     </div>
   );
 }
 
 function Option({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between text-[11.5px]">
+    <label className="inline-flex cursor-pointer items-center gap-2.5 text-[11.5px]">
       <span className="text-foreground/80">{label}</span>
       <button
         onClick={() => onChange(!value)}

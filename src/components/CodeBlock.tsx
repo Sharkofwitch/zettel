@@ -111,7 +111,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
           )}
         </div>
       </div>
-      <pre className="overflow-x-auto px-4 py-3.5 text-[13px] leading-[1.65] scroll-clean">
+      <pre className="whitespace-pre-wrap px-4 py-3.5 text-[13px] leading-[1.65] [overflow-wrap:anywhere]">
         {highlighted !== null ? (
           <code
             className={`hljs ${className ?? ""}`}

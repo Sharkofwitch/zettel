@@ -61,7 +61,7 @@ export function SettingsPanel(p: Props) {
   return (
     <section className="scrim fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6" onMouseDown={p.onClose}>
       <div
-        className="sheet zet-pop flex h-[min(760px,94dvh)] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] border border-border shadow-pop"
+        className="sheet zet-pop flex max-h-[min(760px,94dvh)] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] border border-border shadow-pop"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Settings"
@@ -74,7 +74,7 @@ export function SettingsPanel(p: Props) {
         <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[220px_1fr] overflow-hidden">
+      <div className="grid min-h-0 grid-cols-1 md:grid-cols-[220px_1fr] overflow-hidden">
         {/* Sidebar */}
         <nav className="scroll-clean overflow-y-auto border-b border-border/60 p-2 md:border-b-0 md:border-r">
           <div className="zet-noscroll flex gap-1 overflow-x-auto px-1 md:flex-col md:overflow-visible md:px-0">
@@ -96,7 +96,7 @@ export function SettingsPanel(p: Props) {
         </nav>
 
         {/* Content */}
-        <div className="scroll-clean overflow-y-auto px-5 py-6 sm:px-8">
+        <div className="scroll-clean min-h-0 overflow-y-auto px-5 py-6 sm:px-8">
           <div className="max-w-xl">
             {section === "appearance" && <Appearance p={p} />}
             {section === "editor" && <Editor p={p} />}

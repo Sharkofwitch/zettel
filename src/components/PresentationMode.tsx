@@ -291,12 +291,12 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                     <button
                       key={`${slide.title}-${i}`}
                       onClick={() => { setIndex(i); setOverview(false); }}
-                      className={`sheet zet-rise flex aspect-video flex-col rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
+                      className={`sheet zet-rise flex flex-col rounded-2xl p-2 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
                     >
-                      <div className="pointer-events-none relative min-h-0 flex-1 overflow-hidden rounded-lg bg-surface" aria-hidden="true">
+                      <div className="pointer-events-none relative aspect-video w-full overflow-hidden rounded-xl bg-surface" aria-hidden="true">
                         <ScaledSlide body={slide.body} features={features} />
                       </div>
-                      <div className="mt-2 flex items-baseline gap-2 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                      <div className="mt-2 flex items-baseline gap-2 px-2 pb-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         <span>{String(i + 1).padStart(2, "0")} / {slides.length}</span>
                         <span className="truncate normal-case tracking-normal">{slide.title}</span>
                       </div>
@@ -428,7 +428,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
 function ScaledSlide({ body, features, animate }: { body: string; features: MdFeatures; animate?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.5);
+  const [scale, setScale] = useState<number | null>(null);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -438,7 +438,7 @@ function ScaledSlide({ body, features, animate }: { body: string; features: MdFe
       const bw = box.clientWidth;
       const bh = box.clientHeight;
       if (!bw || !bh) return;
-      const contentH = Math.max(630, inner.scrollHeight);
+      const contentH = Math.max(630, inner.offsetHeight);
       setScale(Math.min(bw / 1120, bh / contentH));
     };
     fit();
@@ -452,18 +452,23 @@ function ScaledSlide({ body, features, animate }: { body: string; features: MdFe
 
   return (
     <div ref={boxRef} className="absolute inset-0 overflow-hidden">
+      {/* Centring lives on this wrapper; the slide-in animation on the
+          inner element must never override the translate/scale, or the
+          slide anchors to the bottom-right quadrant and clips. */}
       <div
-        ref={innerRef}
-        className={`present-slide ${animate ? "zet-slide-in" : ""}`}
         style={{
           position: "absolute",
           left: "50%",
           top: "50%",
-          transform: `translate(-50%, -50%) scale(${scale})`,
+          width: 1120,
+          opacity: scale === null ? 0 : 1,
+          transform: `translate(-50%, -50%) scale(${scale ?? 0.5})`,
           transformOrigin: "center",
         }}
       >
-        <MarkdownPreview source={body} features={features} />
+        <div ref={innerRef} className={`present-slide ${animate ? "zet-slide-in" : ""}`}>
+          <MarkdownPreview source={body} features={features} />
+        </div>
       </div>
     </div>
   );

@@ -87,13 +87,13 @@ export function Mermaid({ code }: { code: string }) {
     );
   }
   return (
-    <div className="not-prose my-5 overflow-hidden rounded-2xl border border-border bg-[var(--code-bg)] p-4">
+    <div className="not-prose my-4 overflow-hidden rounded-2xl border border-border bg-[var(--code-bg)] px-4 py-3">
       <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
         <span>diagram</span>
       </div>
       <div
         ref={ref}
-        className="flex justify-center [&_svg]:!max-w-full [&_svg]:h-auto"
+        className="flex justify-center [&_svg]:block [&_svg]:!h-auto [&_svg]:max-h-[26rem] [&_svg]:!max-w-full"
         dangerouslySetInnerHTML={{ __html: svg }}
       />
     </div>

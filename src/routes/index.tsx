@@ -492,7 +492,7 @@ function Index() {
       : "background:#f7f2e9;color:#2b2620";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 ${EXPORT_HEAD}
-<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#fffcf5"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;color:${dark ? "#a99c86" : "#7a6f5f"};font-style:italic}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
+<style>body{max-width:760px;margin:48px auto;padding:0 20px;${colors};font-family:Newsreader,Georgia,serif;line-height:1.7}h1,h2,h3{font-family:Georgia,serif}pre{background:${dark ? "#262019" : "#fffcf5"};color:${dark ? "#f0e8d8" : "#2b2620"};border:1px solid rgba(176,141,79,.35);padding:14px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:JetBrains Mono,ui-monospace,monospace}:not(pre)>code{background:${dark ? "#2b241b" : "#efe7d8"};padding:.1em .35em;border-radius:4px;font-size:.9em}blockquote{border-left:3px solid #b08d4f;padding:.2em 1em;color:${dark ? "#a99c86" : "#7a6f5f"};font-style:italic}.not-prose>div:first-child{display:none}.not-prose{background:transparent;border:none;box-shadow:none;padding:0;margin:1.2em 0;color:inherit}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}img,svg{max-width:100%;border-radius:10px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}</style>
 </head><body>${body}</body></html>`;
     triggerDownload(html, "text/html;charset=utf-8", `${(filename.replace(/\.md$/, "") || "zettel")}.html`);
     flash("HTML exported");
@@ -987,7 +987,7 @@ ${cover}
           )}
           {mode === "live" && (
             <div className="relative">
-              <div className="pointer-events-none absolute -top-7 left-1 z-10 flex items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              <div className="pointer-events-none mb-2 flex h-5 items-center gap-1.5 pl-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 <span className={`h-1.5 w-1.5 rounded-full ${liveEditing ? "bg-primary" : "bg-muted-foreground/50"}`} />
                 {liveEditing ? "Live · editing — click away to preview" : "Live · tap the page to edit"}
               </div>
@@ -1003,12 +1003,12 @@ ${cover}
                   spellCheck={false}
                   placeholder="Tap and start writing…"
                   style={{ fontSize: `${fontSize}px`, fontFamily: serifEditor ? "var(--font-serif)" : "var(--font-mono)" }}
-                  className="scroll-clean h-[calc(100dvh-14rem)] sm:h-[calc(100dvh-11.5rem)] w-full resize-none bg-transparent px-1 leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+                  className="scroll-clean h-[calc(100dvh-15.75rem)] sm:h-[calc(100dvh-13.25rem)] w-full resize-none bg-transparent px-1 pt-1 leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
                 />
               ) : (
                 <div
                   onClick={() => setLiveEditing(true)}
-                  className="scroll-clean h-[calc(100dvh-14rem)] sm:h-[calc(100dvh-11.5rem)] cursor-text overflow-y-auto px-1"
+                  className="zet-noscroll zet-scroll-fade h-[calc(100dvh-15.75rem)] sm:h-[calc(100dvh-13.25rem)] cursor-text overflow-y-auto px-1 pb-10 pt-7"
                   role="textbox"
                   aria-label="Tap to edit"
                 >
@@ -1063,7 +1063,7 @@ ${cover}
             <div
               ref={showSplit ? previewRef : undefined}
               onScroll={showSplit ? (e) => syncSplit(e.currentTarget, editorRef.current) : undefined}
-              className={`${showSplit ? "zet-noscroll" : "scroll-clean"} overflow-y-auto px-1 ${showSplit ? "h-[34dvh] border-t border-border pt-4 md:h-[calc(100dvh-11.5rem)] md:border-l md:border-t-0 md:pl-5 md:pt-0" : "h-[calc(100dvh-14rem)] sm:h-[calc(100dvh-11.5rem)] [&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]"}`}
+              className={`zet-noscroll zet-scroll-fade overflow-y-auto px-1 pb-10 ${showSplit ? "h-[34dvh] border-t border-border pt-7 md:h-[calc(100dvh-11.5rem)] md:border-l md:border-t-0 md:pl-5" : "h-[calc(100dvh-14rem)] pt-7 sm:h-[calc(100dvh-11.5rem)] [&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]"}`}
             >
               <MarkdownPreview source={text} features={features} />
             </div>
@@ -1476,7 +1476,7 @@ function EditorPlate() {
           <div>way a plate holds a photograph —</div>
           <div>nothing in front of it.</div>
           <div className="mt-3">Math sits in the same line:</div>
-          <div><span className="text-primary">$E = mc^2$</span> and code <span className="text-primary">`x = 42`</span>.</div>
+          <div><span className="mr-1.5 text-primary">$E = mc^2$</span>and code<span className="ml-1.5 text-primary">`x = 42`</span>.</div>
           <div className="mt-4 text-primary">---</div>
           <div className="mt-3"><span className="text-primary">##</span> <span className="text-foreground">Less interface.</span></div>
           <div>More page.<span className="zet-caret ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 bg-primary" /></div>
@@ -1488,7 +1488,7 @@ function EditorPlate() {
             everything in service of it.
           </p>
           <p className="mt-3 font-serif text-[15.5px] leading-7 text-foreground/85">
-            Math sits in the same line: <i>E = mc²</i>{" "}and code{" "}<code className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 font-mono text-[12.5px]">x = 42</code>.
+            Math sits in the same line: <i className="mr-1.5">E = mc²</i>and code<code className="ml-1.5 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 font-mono text-[12.5px]">x = 42</code>.
           </p>
         </div>
       </div>

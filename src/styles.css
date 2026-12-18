@@ -241,6 +241,8 @@
 .prose-zet ol { list-style: decimal; padding-left: 1.4em; margin: 0.8em 0; }
 .prose-zet li::marker { color: var(--gold-text); }
 .prose-zet li { margin: 0.3em 0; }
+/* Gold is one accent system everywhere: slide-break rule, present
+   progress, selection outline, markers, links. Nothing else is gold. */
 /* One rule style only: the slide break. A hairline with a gold centre. */
 .prose-zet hr {
   border: none;
@@ -260,13 +262,25 @@
   color: var(--code-ink);
   padding: 1rem 1.1rem;
   border-radius: 14px;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 0.88em;
   line-height: 1.6;
   margin: 1.2em 0;
   border: 1px solid color-mix(in oklab, var(--szark-gold) 30%, transparent);
 }
 .prose-zet pre code { background: transparent; padding: 0; color: inherit; }
+/* CodeBlock/Mermaid carry their own plate (.not-prose): the pre inside
+   must not draw a second inset plate with its own margin and border. */
+.prose-zet .not-prose pre {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* Inline math keeps its breathing room — the space after $…$ must
    never collapse into the next word. */
 .prose-zet .katex { margin-inline: 0.06em; }
@@ -375,6 +389,13 @@
 .zet-caret { animation: zet-blink 1.15s steps(1) infinite; }
 
 /* Product page scrolls without a visible bar. */
+/* Scrolled text fades at the top edge instead of cutting hard
+   against the header pill. Pair with top padding inside the scroller
+   so the first line rests below the fade zone. */
+.zet-scroll-fade {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 26px);
+  mask-image: linear-gradient(to bottom, transparent, black 26px);
+}
 .zet-noscroll { scrollbar-width: none; }
 .zet-noscroll::-webkit-scrollbar { display: none; }
 
