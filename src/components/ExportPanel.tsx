@@ -40,6 +40,11 @@ export function ExportPanel(p: Props) {
   const [preview, setPreview] = useState<string>("");
 
   useEffect(() => { p.previewHtml().then(setPreview).catch(() => setPreview("")); }, [p]);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [p]);
 
   const stats = useMemo(() => ({
     words: p.wordCount.toLocaleString(),
@@ -65,7 +70,7 @@ export function ExportPanel(p: Props) {
   };
 
   return (
-    <section className="fixed inset-0 z-[70] flex flex-col bg-background/95 backdrop-blur-xl">
+    <section className="fixed inset-0 z-[70] flex flex-col bg-background">
       <header className="flex items-center justify-between border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
           <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Export</div>
@@ -84,14 +89,11 @@ export function ExportPanel(p: Props) {
               <Chip>~{stats.minutes} read</Chip>
             </div>
 
-            {/* Featured */}
-            <h2 className="mb-3 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Document</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {FORMATS.slice(0, 5).map((f) => (
-                <Card key={f.id} f={f} onRun={() => run(f.id)} busy={busy === f.id}>
-                  {f.id === "pdf" && (
-                    <Option label="Cover page" value={pdfCover} onChange={setPdfCover} />
-                  )}
+            <h2 className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Document</h2>
+            <div className="sheet overflow-hidden rounded-3xl">
+              {FORMATS.slice(0, 6).map((f, i) => (
+                <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id}>
+                  {f.id === "pdf" && <Option label="Cover page" value={pdfCover} onChange={setPdfCover} />}
                   {f.id === "html" && (
                     <div className="space-y-2">
                       <Option label="Self-contained (inline images)" value={htmlSelfContained} onChange={setHtmlSelfContained} />
@@ -99,20 +101,20 @@ export function ExportPanel(p: Props) {
                         <span className="text-muted-foreground">Theme</span>
                         <div className="flex gap-1">
                           {(["light", "dark"] as const).map((t) => (
-                            <button key={t} onClick={() => setHtmlTheme(t)} className={`rounded-md border px-2 py-0.5 capitalize ${htmlTheme === t ? "border-primary/60 bg-primary/5" : "border-border"}`}>{t}</button>
+                            <button key={t} onClick={() => setHtmlTheme(t)} className={`rounded-full border px-2.5 py-0.5 capitalize ${htmlTheme === t ? "border-primary/60 bg-primary/5" : "border-border"}`}>{t}</button>
                           ))}
                         </div>
                       </div>
                     </div>
                   )}
-                </Card>
+                </Row>
               ))}
             </div>
 
-            <h2 className="mb-3 mt-6 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Clipboard & link</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {FORMATS.slice(5).map((f) => (
-                <Card key={f.id} f={f} onRun={() => run(f.id)} busy={busy === f.id} />
+            <h2 className="mb-2 mt-7 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Clipboard & link</h2>
+            <div className="sheet overflow-hidden rounded-3xl">
+              {FORMATS.slice(6).map((f, i) => (
+                <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id} />
               ))}
             </div>
           </div>
@@ -134,34 +136,47 @@ export function ExportPanel(p: Props) {
   );
 }
 
-function Card({
+const ACTION: Record<Format, string> = {
+  pdf: "Download PDF",
+  pptx: "Download .pptx",
+  html: "Download HTML",
+  md: "Download .md",
+  bundle: "Download bundle",
+  txt: "Download .txt",
+  "copy-md": "Copy",
+  "copy-rich": "Copy",
+  link: "Copy link",
+};
+
+function Row({
   f,
+  first,
   onRun,
   busy,
   children,
 }: {
   f: { id: Format; title: string; desc: string; tag: string };
+  first: boolean;
   onRun: () => void;
   busy: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className="group flex flex-col rounded-2xl border border-border bg-surface p-4 shadow-soft transition hover:border-primary/40">
-      <div className="mb-1 flex items-start justify-between gap-3">
-        <div>
-          <div className="text-[13px] font-semibold tracking-tight">{f.title}</div>
+    <div className={`px-4 py-3.5 sm:px-5 ${first ? "" : "border-t border-border/70"}`}>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[13.5px] font-semibold tracking-tight">{f.title}</div>
           <div className="mt-0.5 text-[11.5px] leading-5 text-muted-foreground">{f.desc}</div>
         </div>
-        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9.5px] uppercase tracking-wider text-muted-foreground">{f.tag}</span>
+        <button
+          onClick={onRun}
+          disabled={busy}
+          className="shrink-0 rounded-full bg-foreground px-3.5 py-1.5 text-[12px] font-medium text-background transition hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Working…" : ACTION[f.id]}
+        </button>
       </div>
-      {children && <div className="mt-3 rounded-lg bg-muted/40 p-2.5">{children}</div>}
-      <button
-        onClick={onRun}
-        disabled={busy}
-        className="mt-3 rounded-md bg-foreground px-3 py-2 text-[12px] font-medium text-background transition hover:opacity-90 disabled:opacity-50"
-      >
-        {busy ? "Working…" : "Export"}
-      </button>
+      {children && <div className="mt-3 rounded-2xl bg-muted/40 p-3">{children}</div>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_FEATURES, type MdFeatures } from "./MarkdownPreview";
 
 type LiveConfig = {
@@ -52,9 +52,14 @@ const NAV: { id: Section; label: string; icon: ReactNode; hint: string }[] = [
 
 export function SettingsPanel(p: Props) {
   const [section, setSection] = useState<Section>("appearance");
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [p]);
 
   return (
-    <section className="fixed inset-0 z-[70] flex flex-col bg-background/95 backdrop-blur-xl">
+    <section className="fixed inset-0 z-[70] flex flex-col bg-background">
       <header className="flex items-center justify-between border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
           <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Preferences</div>
@@ -66,7 +71,7 @@ export function SettingsPanel(p: Props) {
       <div className="grid flex-1 grid-cols-1 md:grid-cols-[240px_1fr] overflow-hidden">
         {/* Sidebar */}
         <nav className="scroll-clean overflow-y-auto border-b border-border/60 p-2 md:border-b-0 md:border-r">
-          <div className="flex gap-2 overflow-x-auto md:flex-col md:overflow-visible">
+          <div className="zet-fade-x zet-noscroll flex gap-2 overflow-x-auto px-1 md:flex-col md:overflow-visible md:px-0">
             {NAV.map((n) => (
               <button
                 key={n.id}
@@ -117,17 +122,31 @@ function Appearance({ p }: { p: Props }) {
             }`}
           >
             <div
-              className={`mb-2 h-10 w-full rounded-lg border ${
-                v === "light"
-                  ? "border-zinc-200 bg-gradient-to-br from-white to-zinc-100"
-                  : v === "dark"
-                  ? "border-zinc-700 bg-gradient-to-br from-zinc-900 to-zinc-800"
-                  : "border-border bg-gradient-to-r from-zinc-100 to-zinc-900"
-              }`}
-            />
+              aria-hidden="true"
+              className="mb-2 flex h-14 w-full flex-col justify-center gap-1 overflow-hidden rounded-lg border px-2.5"
+              style={
+                v === "dark"
+                  ? { background: "#171410", borderColor: "rgba(201,164,92,0.35)" }
+                  : v === "light"
+                    ? { background: "#f7f2e9", borderColor: "rgba(176,141,79,0.4)" }
+                    : { background: "linear-gradient(to right, #f7f2e9 50%, #171410 50%)", borderColor: "rgba(176,141,79,0.4)" }
+              }
+            >
+              <span
+                className="font-serif text-[11px] font-semibold leading-none"
+                style={{ color: v === "dark" ? "#f0e8d8" : "#2b2620" }}
+              >
+                Aa
+              </span>
+              <span className="block h-[2px] w-6 rounded-full" style={{ background: v === "dark" ? "#c9a45c" : "#b08d4f" }} />
+              <span
+                className="block h-[3px] w-4/5 rounded-full"
+                style={{ background: v === "dark" ? "rgba(240,232,216,0.4)" : "rgba(43,38,32,0.35)" }}
+              />
+            </div>
             <div className="font-medium capitalize">{v}</div>
             <div className="text-[10.5px] text-muted-foreground">
-              {v === "auto" ? "Follow system" : v === "light" ? "Paper" : "Slate"}
+              {v === "auto" ? "Follow system" : v === "light" ? "Paper" : "Evening"}
             </div>
           </button>
         ))}
@@ -239,7 +258,6 @@ function Live({ p }: { p: Props }) {
       <RowToggle title="Always editing" desc="Skip tap-to-edit; the editor is always live." value={p.liveConfig.alwaysEditing} onChange={set("alwaysEditing")} />
       <RowToggle title="Auto-preview on blur" desc="Return to preview when focus leaves the editor." value={p.liveConfig.autoPreview} onChange={set("autoPreview")} />
       <RowToggle title="Default on mobile" desc="Use Live as the starting mode on phones." value={p.liveConfig.mobileDefault} onChange={set("mobileDefault")} />
-      <RowToggle title="Floating toggle button" desc="Show a floating pill to switch states." value={p.liveConfig.showButton} onChange={set("showButton")} />
     </Group>
   );
 }

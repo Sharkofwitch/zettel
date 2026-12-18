@@ -36,6 +36,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   const [exporting, setExporting] = useState<"pptx" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [overview, setOverview] = useState(false);
+  const [more, setMore] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -155,7 +156,9 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (more) { setMore(false); return; }
         if (overview) { setOverview(false); return; }
+        if (helpOpen) { setHelpOpen(false); return; }
         if (document.fullscreenElement) return; // let browser handle
         onClose();
       }
@@ -177,7 +180,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [slides.length, onClose, toggleFullscreen, clearInk, overview]);
+  }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen]);
 
   // ── PPTX export ──────────────────────────────────────────
   const exportPptx = useCallback(async () => {
@@ -234,146 +237,73 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     return m?.[1]?.trim() ?? "";
   }, [active]);
 
+  const atStart = index <= 0;
+  const atEnd = index >= slides.length - 1;
+
   return (
     <section ref={rootRef} className="fixed inset-0 z-[70] bg-background text-foreground">
       <div className="flex h-full flex-col">
-        {/* ─── top bar ─── */}
-        <header className={`flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface/90 px-3 backdrop-blur transition-opacity sm:px-5 ${chromeHidden && fullscreen ? "opacity-0" : "opacity-100"}`}>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold tracking-tight">Presentation</div>
-            <div className="truncate text-[11px] text-muted-foreground">
-              {filename.replace(/\.md$/i, "")} · slide {index + 1} of {slides.length} · <span className="tabular-nums">{timeStr}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <ToolBtn active={tool === "laser"} onClick={() => setTool((t) => (t === "laser" ? "cursor" : "laser"))} title="Laser pointer (L)">
-              <LaserIcon />
-            </ToolBtn>
-            <ToolBtn active={tool === "pen"} onClick={() => setTool((t) => (t === "pen" ? "cursor" : "pen"))} title="Draw (P)">
-              <PenIcon />
-            </ToolBtn>
-            {tool === "pen" && (
-              <div className="flex items-center gap-1 rounded-full bg-muted/60 p-0.5">
-                {["#b08d4f", "#a63d2f", "#4f6b4a", "#2b2620", "#f0e8d8"].map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setPenColor(c)}
-                    style={{ background: c }}
-                    className={`h-4 w-4 rounded-full ring-1 ring-black/10 ${penColor === c ? "outline outline-2 outline-foreground/60" : ""}`}
-                  />
-                ))}
-                <button onClick={clearInk} title="Clear ink (C)" className="ml-1 rounded-full bg-background px-2 py-0.5 text-[10px] hover:bg-muted">Clear</button>
-              </div>
-            )}
-            <div className="mx-1 h-5 w-px bg-border" />
-            <button onClick={() => setRunning((r) => !r)} title="Timer (T)" className="rounded-md border border-border px-2 py-1 text-[11px] tabular-nums hover:bg-muted">
-              {running ? "Pause" : "Resume"} · {timeStr}
-            </button>
-            <button onClick={() => { setElapsed(0); }} title="Reset timer" className="rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted">↺</button>
-            <div className="mx-1 h-5 w-px bg-border" />
-            <button onClick={() => setOverview((v) => !v)} title="Slide overview (G)" className={`rounded-md border border-border px-2 py-1 text-[11px] ${overview ? "bg-muted" : "hover:bg-muted"}`}>Overview</button>
-            <button onClick={() => setNotesOpen((n) => !n)} title="Notes (N)" className={`rounded-md border border-border px-2 py-1 text-[11px] ${notesOpen ? "bg-muted" : "hover:bg-muted"}`}>Notes</button>
-            <button onClick={exportPptx} disabled={!!exporting} title="Export as PowerPoint (.pptx)" className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-muted disabled:opacity-50">
-              {exporting === "pptx" ? "Exporting…" : ".pptx"}
-            </button>
-            <button onClick={() => window.print()} className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-muted">Print</button>
-            <button onClick={toggleFullscreen} title="Fullscreen (F)" className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-muted">
-              {fullscreen ? "Exit full" : "Fullscreen"}
-            </button>
-            <button onClick={() => setHelpOpen(true)} title="Shortcuts (?)" className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted">?</button>
-            <button onClick={onClose} className="rounded-md bg-foreground px-3 py-1 text-[11px] font-medium text-background hover:opacity-90">Close</button>
-          </div>
-        </header>
-
-        {/* ─── stage + sidebar ─── */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[210px_1fr]">
-          <aside className={`scroll-clean order-2 flex gap-2 overflow-x-auto border-t border-border bg-muted/25 p-2 transition-opacity md:order-1 md:block md:overflow-y-auto md:border-r md:border-t-0 ${chromeHidden && fullscreen ? "md:opacity-0" : ""}`}>
-            {slides.map((slide, i) => (
-              <button
-                key={`${slide.title}-${i}`}
-                onClick={() => setIndex(i)}
-                className={`min-w-[150px] rounded-lg border p-2 text-left transition md:mb-2 md:min-w-0 md:w-full ${i === index ? "border-primary bg-primary/10" : "border-border bg-surface hover:bg-muted"}`}
-              >
-                <div className="mb-1 text-[10px] font-medium text-muted-foreground">{String(i + 1).padStart(2, "0")}</div>
-                <div className="line-clamp-2 text-xs font-semibold tracking-tight">{slide.title}</div>
-              </button>
-            ))}
-          </aside>
-
-          <div className="order-1 grid min-h-0 place-items-center bg-background p-3 md:order-2 md:p-8">
+        {/* ─── stage: the slide fills the viewport ─── */}
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={stageRef}
+            onPointerMove={onPointerMove}
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerLeave={onPointerLeave}
+            className="present-frame relative"
+            style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
+          >
+            <article key={index} className="present-slide zet-slide-in scroll-clean mx-auto h-full w-full max-w-[1120px] overflow-y-auto">
+              <MarkdownPreview source={active.body} features={features} />
+            </article>
+            <canvas ref={canvasRef} className="pointer-events-none absolute inset-0" />
             <div
-              ref={stageRef}
-              onPointerMove={onPointerMove}
-              onPointerDown={onPointerDown}
-              onPointerUp={onPointerUp}
-              onPointerLeave={onPointerLeave}
-              className="present-frame relative"
-              style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
-            >
-              <article key={index} className="present-slide zet-slide-in scroll-clean overflow-y-auto">
-                <MarkdownPreview source={active.body} features={features} />
-              </article>
-              <canvas
-                ref={canvasRef}
-                className="pointer-events-none absolute inset-0 rounded-2xl"
-              />
-              {/* laser dot */}
-              <div
-                ref={laserRef}
-                aria-hidden
-                className="pointer-events-none absolute left-0 top-0 -ml-3 -mt-3 h-6 w-6 rounded-full opacity-0 transition-opacity"
-                style={{
-                  background: "radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.6) 40%, rgba(239,68,68,0) 70%)",
-                  boxShadow: "0 0 18px 6px rgba(239,68,68,0.55)",
-                  display: tool === "laser" ? "block" : "none",
-                }}
-              />
-              <div className="present-count">{index + 1} / {slides.length}</div>
-              <div className="absolute inset-x-0 bottom-0 h-[3px] bg-muted/50">
-                <div className="h-full bg-primary transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
-              </div>
-            </div>
-
-            <div className={`mt-3 flex items-center gap-2 transition-opacity md:mt-4 ${chromeHidden && fullscreen ? "opacity-0" : "opacity-100"}`}>
-              <button className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted" onClick={() => setIndex((i) => Math.max(0, i - 1))}>‹ Prev</button>
-              <button className="rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90" onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}>Next ›</button>
+              ref={laserRef}
+              aria-hidden
+              className="pointer-events-none absolute left-0 top-0 -ml-3 -mt-3 h-6 w-6 rounded-full opacity-0 transition-opacity"
+              style={{
+                background: "radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.6) 40%, rgba(239,68,68,0) 70%)",
+                boxShadow: "0 0 18px 6px rgba(239,68,68,0.55)",
+                display: tool === "laser" ? "block" : "none",
+              }}
+            />
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-muted/50">
+              <div className="h-full bg-primary transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
             </div>
           </div>
-        </div>
 
-        {/* ─── overview grid ─── */}
-        {overview && (
-          <div className="scroll-clean absolute inset-0 z-20 overflow-y-auto bg-background/95 p-4 backdrop-blur sm:p-8">
-            <div className="mx-auto max-w-5xl">
-              <div className="mb-5 flex items-center justify-between">
-                <div>
+          {/* ─── overview: 16:9 filmstrip grid ─── */}
+          {overview && (
+            <div className="scroll-clean absolute inset-0 z-20 overflow-y-auto bg-background p-4 sm:p-8">
+              <div className="mx-auto max-w-5xl">
+                <div className="mb-5 flex items-center justify-between">
                   <div className="font-serif text-2xl font-semibold">All slides</div>
-                  <div className="gold-line mt-2" />
+                  <button onClick={() => setOverview(false)} className="sheet rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground">Close · G</button>
                 </div>
-                <button onClick={() => setOverview(false)} className="glass rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground">Close · G</button>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {slides.map((slide, i) => (
-                  <button
-                    key={`${slide.title}-${i}`}
-                    onClick={() => { setIndex(i); setOverview(false); }}
-                    className={`glass zet-rise aspect-video rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
-                  >
-                    <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{String(i + 1).padStart(2, "0")} / {slides.length}</div>
-                    <div className="mt-2 line-clamp-2 font-serif text-lg font-semibold leading-snug">{slide.title}</div>
-                    <div className="mt-2 line-clamp-3 text-[12px] leading-5 text-muted-foreground">
-                      {slide.body.replace(/^#{1,6}\s+.*$/m, "").replace(/<!--[^]*?-->/g, "").replace(/[#>*`_-]/g, "").trim()}
-                    </div>
-                  </button>
-                ))}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {slides.map((slide, i) => (
+                    <button
+                      key={`${slide.title}-${i}`}
+                      onClick={() => { setIndex(i); setOverview(false); }}
+                      className={`sheet zet-rise flex aspect-video flex-col rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${i === index ? "outline outline-2 outline-primary" : ""}`}
+                    >
+                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{String(i + 1).padStart(2, "0")} / {slides.length}</div>
+                      <div className="mt-2 line-clamp-2 font-serif text-lg font-semibold leading-snug">{slide.title}</div>
+                      <div className="mt-2 line-clamp-3 text-[12px] leading-5 text-muted-foreground">
+                        {slide.body.replace(/^#{1,6}\s+.*$/m, "").replace(/<!--[^]*?-->/g, "").replace(/[#>*`_-]/g, "").trim()}
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* ─── notes drawer ─── */}
         {notesOpen && (
-          <div className="border-t border-border bg-muted/30 px-4 py-3 text-[12.5px]">
+          <div className="sheet border-t border-border px-4 py-3 text-[12.5px]">
             <div className="mb-1 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
               <span>Speaker notes</span>
               <span>Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to a slide</span>
@@ -383,16 +313,84 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             </div>
           </div>
         )}
+
+        {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
+        <footer className={`relative z-30 shrink-0 px-3 pb-3 pt-2 transition-opacity ${chromeHidden && fullscreen ? "opacity-0" : "opacity-100"}`}>
+          {more && <div className="scrim fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
+          <div className="glass relative z-10 mx-auto flex h-12 w-full max-w-[560px] items-center gap-1 rounded-full px-1.5">
+            <button
+              disabled={atStart}
+              onClick={() => setIndex((i) => Math.max(0, i - 1))}
+              className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-medium text-foreground/85 transition hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+            >
+              ‹ Prev
+            </button>
+            <span className="min-w-0 flex-1 truncate text-center text-[11.5px] tabular-nums text-muted-foreground">
+              {index + 1} / {slides.length}
+              <span className="hidden sm:inline"> · {filename.replace(/\.md$/i, "")} · {timeStr}</span>
+            </span>
+            <button
+              disabled={atEnd}
+              onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}
+              className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-medium text-foreground/85 transition hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+            >
+              Next ›
+            </button>
+            <span className="h-5 w-px shrink-0 bg-border" />
+            <button
+              onClick={() => setMore((v) => !v)}
+              aria-label="More presenter tools"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground ${more ? "bg-muted text-foreground" : ""}`}
+            >
+              <DotsIcon />
+            </button>
+            <button onClick={onClose} className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-medium text-foreground/85 transition hover:bg-muted">
+              Close
+            </button>
+
+            {more && (
+              <div data-pop className="sheet zet-pop absolute bottom-full right-0 z-20 mb-2 max-h-[76dvh] w-[260px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop">
+                <MoreItem onClick={() => { setOverview(true); setMore(false); }} hint="G">Slide overview</MoreItem>
+                <MoreItem onClick={() => { setNotesOpen((n) => !n); setMore(false); }} hint={notesOpen ? "on · N" : "N"}>Speaker notes</MoreItem>
+                <div className="my-1 h-px bg-border" />
+                <MoreItem onClick={() => setTool((t) => (t === "laser" ? "cursor" : "laser"))} hint={tool === "laser" ? "on · L" : "L"}>Laser pointer</MoreItem>
+                <MoreItem onClick={() => setTool((t) => (t === "pen" ? "cursor" : "pen"))} hint={tool === "pen" ? "on · P" : "P"}>Draw</MoreItem>
+                {tool === "pen" && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5">
+                    {["#b08d4f", "#a63d2f", "#4f6b4a", "#2b2620", "#f0e8d8"].map((c) => (
+                      <button
+                        key={c}
+                        onClick={() => setPenColor(c)}
+                        style={{ background: c }}
+                        aria-label={`Pen colour ${c}`}
+                        className={`h-5 w-5 rounded-full ring-1 ring-black/10 ${penColor === c ? "outline outline-2 outline-foreground/60" : ""}`}
+                      />
+                    ))}
+                    <button onClick={clearInk} className="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent">Clear ink</button>
+                  </div>
+                )}
+                <div className="my-1 h-px bg-border" />
+                <MoreItem onClick={() => setRunning((r) => !r)} hint={timeStr}>{running ? "Pause timer" : "Resume timer"}</MoreItem>
+                <MoreItem onClick={() => setElapsed(0)}>Reset timer</MoreItem>
+                <div className="my-1 h-px bg-border" />
+                <MoreItem onClick={() => { exportPptx(); setMore(false); }} hint=".pptx">{exporting === "pptx" ? "Exporting…" : "Export PowerPoint"}</MoreItem>
+                <MoreItem onClick={() => { window.print(); setMore(false); }}>Print</MoreItem>
+                <MoreItem onClick={() => { toggleFullscreen(); setMore(false); }} hint="F">{fullscreen ? "Exit fullscreen" : "Fullscreen"}</MoreItem>
+                <MoreItem onClick={() => { setHelpOpen(true); setMore(false); }} hint="?">Shortcuts</MoreItem>
+              </div>
+            )}
+          </div>
+        </footer>
       </div>
 
       {helpOpen && (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-background/70 backdrop-blur" onClick={() => setHelpOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-[min(28rem,92vw)] rounded-2xl border border-border bg-surface p-5 shadow-pop">
+        <div className="scrim fixed inset-0 z-[80] grid place-items-center px-3" onClick={() => setHelpOpen(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="sheet w-[min(28rem,92vw)] rounded-3xl p-5 shadow-pop">
             <div className="mb-3 text-sm font-semibold">Presenter shortcuts</div>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12.5px]">
               {([
                 ["→ / Space", "Next slide"],
-                ["← ", "Previous slide"],
+                ["←", "Previous slide"],
                 ["1 – 9", "Jump to slide"],
                 ["F", "Fullscreen"],
                 ["L", "Laser pointer"],
@@ -409,7 +407,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                 </div>
               ))}
             </div>
-            <button onClick={() => setHelpOpen(false)} className="mt-4 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background">Close</button>
+            <button onClick={() => setHelpOpen(false)} className="mt-4 rounded-full bg-foreground px-4 py-1.5 text-xs font-medium text-background">Close</button>
           </div>
         </div>
       )}
@@ -417,31 +415,22 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   );
 }
 
-function ToolBtn({ active, onClick, title, children }: { active: boolean; onClick: () => void; title: string; children: React.ReactNode }) {
+function MoreItem({ children, onClick, hint }: { children: React.ReactNode; onClick: () => void; hint?: string }) {
   return (
     <button
       onClick={onClick}
-      title={title}
-      className={`inline-flex h-7 w-7 items-center justify-center rounded-md border text-foreground/80 transition ${active ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}
+      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-foreground/90 transition hover:bg-accent"
     >
-      {children}
+      <span>{children}</span>
+      {hint && <span className="text-[10px] tabular-nums text-muted-foreground">{hint}</span>}
     </button>
   );
 }
 
-function LaserIcon() {
+function DotsIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
-      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
-    </svg>
-  );
-}
-function PenIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" />
     </svg>
   );
 }
