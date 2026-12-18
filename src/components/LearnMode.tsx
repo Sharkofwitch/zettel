@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MarkdownPreview, DEFAULT_FEATURES } from "./MarkdownPreview";
 
 type Group = "basics" | "structure" | "advanced" | "media" | "presenting";
@@ -19,14 +19,14 @@ const CARDS: LearnCard[] = [
   { group: "basics", title: "Links", command: "[label](url)", snippet: "Visit [zet.tel](https://zet.tel) for the latest build.", note: "Markdown's native link syntax.", tags: ["url", "anchor"] },
 
   { group: "structure", title: "Tasks", command: "- [ ]", snippet: "- [x] Draft\n- [ ] Review\n- [ ] Publish", note: "Checklists you can tick in place.", tags: ["todo", "checklist"] },
-  { group: "structure", title: "Tables", command: "| a | b |", snippet: "| Feature | Status |\n|---|---|\n| PDF export | ready |\n| Collaboration | live |", note: "Powered by GitHub-flavoured markdown.", tags: ["grid"] },
+  { group: "structure", title: "Tables", command: "| a | b |", snippet: "| Feature | Status |\n|---|---|\n| Print / PDF | ready |\n| Rooms | last writer wins |", note: "Powered by GitHub-flavoured markdown.", tags: ["grid"] },
   { group: "structure", title: "Quotes", command: "> quote", snippet: "> Less interface. More page.\n>\n> — Zettel", note: "Set apart from the running text.", tags: ["citation"] },
   { group: "structure", title: "Footnotes", command: "[^1]", snippet: "Standing on the shoulders of giants[^1].\n\n[^1]: Newton, 1675.", note: "Great for citations and asides.", tags: ["citation"] },
 
   { group: "advanced", title: "Math", command: "$...$", snippet: "Inline $E = mc^2$\n\n$$\n\\int_0^1 x\\,dx = \\tfrac12\n$$", note: "LaTeX rendering with KaTeX.", tags: ["latex"] },
   { group: "advanced", title: "Python", command: "```python", snippet: "```python\nimport math\nprint(math.pi)\n```", note: "Runnable blocks execute in the browser.", tags: ["code", "run"] },
   { group: "advanced", title: "Mermaid", command: "```mermaid", snippet: "```mermaid\nflowchart LR\n  Idea --> Draft --> Share\n```", note: "Flowcharts, sequences and more.", tags: ["diagram"] },
-  { group: "advanced", title: "Raw HTML", command: "<details>", snippet: "<details>\n  <summary>More</summary>\n  Hidden content.\n</details>", note: "Drop in any HTML when markdown isn't enough.", tags: ["html"] },
+  { group: "advanced", title: "Wiki links & tags", command: "[[note]] #tag", snippet: "Link notes with [[Another note]] and organise with #ideas.", note: "Backlinks appear under the note list. Raw HTML is shown as text, never run.", tags: ["links", "tags"] },
 
   { group: "media", title: "Images", command: "![alt](url)", snippet: "![figure](https://picsum.photos/600/300)", note: "Paste, drop, or pick from disk.", tags: ["image"] },
   { group: "media", title: "Embedded images", command: "paste / drop", snippet: "Paste an image directly into the editor — it's stored locally\nand referenced by content hash.", note: "Cropping, rotate and tone tools open before insert.", tags: ["image"] },
@@ -52,7 +52,21 @@ type Props = {
 export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
   const [group, setGroup] = useState<Group | "all">("basics");
   const [q, setQ] = useState("");
-  const [learned, setLearned] = useState<Set<string>>(new Set());
+  const [learned, setLearned] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem("zet.tel:learned") ?? "[]"));
+    } catch {
+      return new Set();
+    }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("zet.tel:learned", JSON.stringify([...learned])); } catch {}
+  }, [learned]);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
 
   const cards = useMemo(() => {
     let c = CARDS;

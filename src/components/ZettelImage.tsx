@@ -31,7 +31,12 @@ export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
     );
   }
   if (!resolved) {
-    return <span className="inline-block h-24 w-full animate-pulse rounded-md bg-muted/40" aria-label={alt} />;
+    // Keep the zettel:// reference in the markup: static export
+    // rendering has no effects, and the exporter inlines images by
+    // finding exactly this src. A placeholder without it exported
+    // as an empty grey bar.
+    // eslint-disable-next-line jsx-a11y/alt-text
+    return <img src={typeof src === "string" ? src : undefined} alt={alt} loading="lazy" className="min-h-24 w-full animate-pulse rounded-md bg-muted/40" {...rest} />;
   }
   // eslint-disable-next-line jsx-a11y/alt-text
   return <img src={resolved} alt={alt} loading="lazy" {...rest} />;

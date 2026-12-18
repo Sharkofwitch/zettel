@@ -110,6 +110,17 @@ export async function inlineZettelImagesInHtml(html: string): Promise<string> {
   return html.replace(re, (_full, hash: string) => map.get(hash) ?? _full);
 }
 
+export async function storeDataUrl(dataUrl: string): Promise<string> {
+  const blob = await (await fetch(dataUrl)).blob();
+  const stored = await storeImage(blob);
+  return stored.url;
+}
+
+/** Every zettel:// hash referenced by a text. */
+export function imageHashesIn(text: string): string[] {
+  return [...new Set([...text.matchAll(/zettel:\/\/img\/([a-f0-9]{40})/g)].map((m) => m[1]))];
+}
+
 export async function listImages(): Promise<{ hash: string; size: number }[]> {
   const db = await openDb();
   return new Promise((resolve, reject) => {

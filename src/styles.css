@@ -436,18 +436,97 @@
   .zet-reveal { opacity: 1; transform: none; transition: none; }
 }
 
-/* Write mode: a synced backdrop colours headings and slide breaks
-   while the textarea itself stays transparent (exact same metrics). */
-.zet-source { color: transparent; caret-color: var(--color-foreground); }
-.zet-source::selection { background: color-mix(in oklab, var(--szark-gold) 38%, transparent); color: transparent; }
-.zet-source-backdrop { color: var(--color-foreground); }
-.zet-source-backdrop .src-h { color: var(--color-foreground); font-weight: 700; }
-.zet-source-backdrop .src-break {
-  color: var(--gold-text);
-  font-weight: 700;
-  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--szark-gold) 16%, transparent) 30%, color-mix(in oklab, var(--szark-gold) 16%, transparent) 70%, transparent);
-}
-.zet-source-backdrop .src-mark { color: var(--gold-text); }
 
 /* Capability strip: fade at both edges so the cut reads as scrollable. */
 /* (zet-fade-x mask removed for the same WebKit reason; unused.) */
+
+/* ── Phase B design system ─────────────────────────────────────
+   One family per role: serif for the page, sans for chrome, mono
+   for code. Warm ivory/ink with a single gold accent. Chrome is
+   quiet and gets out of the way; nothing decorative over text. */
+
+.zet-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
+}
+.zet-pane::-webkit-scrollbar { width: 10px; }
+.zet-pane::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.zet-pane::-webkit-scrollbar-track { background: transparent; }
+
+/* Editor backdrop: colour and underline only. Font weight, style
+   and family are identical to the textarea everywhere, so glyph
+   advance widths can never drift from the caret. */
+.zet-source { color: transparent; caret-color: var(--color-foreground); }
+.zet-source::selection {
+  background: color-mix(in oklab, var(--szark-gold) 38%, transparent);
+  color: transparent;
+}
+.zet-source-backdrop { color: var(--color-foreground); }
+.zet-editor-line { transition: opacity 0.28s ease; min-height: 1.75em; }
+@media (prefers-reduced-motion: reduce) {
+  .zet-editor-line { transition: none; }
+}
+.zet-source-backdrop .src-h { color: var(--color-foreground); }
+.zet-source-backdrop .src-mark { color: var(--gold-text); }
+.zet-source-backdrop .src-break { color: var(--gold-text); }
+.zet-source-backdrop .src-strong { color: var(--color-foreground); }
+.zet-source-backdrop .src-em { color: color-mix(in oklab, var(--color-foreground) 88%, var(--szark-gold)); }
+.zet-source-backdrop .src-strike { color: var(--muted-foreground); text-decoration: line-through; }
+.zet-source-backdrop .src-highlight {
+  background: color-mix(in oklab, var(--szark-gold) 26%, transparent);
+  border-radius: 3px;
+}
+.zet-source-backdrop .src-code,
+.zet-source-backdrop .src-code-inline { color: var(--code-title); }
+.zet-source-backdrop .src-link,
+.zet-source-backdrop .src-wiki { color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; }
+.zet-source-backdrop .src-image { color: var(--code-string); }
+.zet-source-backdrop .src-math { color: var(--code-number); }
+.zet-source-backdrop .src-tag { color: var(--gold-text); }
+.zet-source-backdrop .src-footnote { color: var(--muted-foreground); }
+.zet-source-backdrop .src-html { color: var(--muted-foreground); }
+.zet-source-backdrop .src-style-adv {
+  text-decoration: underline dotted color-mix(in oklab, var(--code-number) 75%, transparent);
+  text-underline-offset: 4px;
+}
+.zet-source-backdrop .src-style-filler {
+  text-decoration: underline dotted color-mix(in oklab, var(--szark-gold) 85%, transparent);
+  text-underline-offset: 4px;
+}
+
+/* Rendered page additions */
+.prose-zet mark {
+  background: color-mix(in oklab, var(--szark-gold) 30%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 0.12em;
+}
+.prose-zet a.zet-wiki { text-decoration-style: dotted; }
+.prose-zet a.zet-tag {
+  text-decoration: none;
+  background: var(--color-muted);
+  border-radius: 999px;
+  padding: 0.05em 0.5em;
+  font-family: var(--font-sans);
+  font-size: 0.82em;
+}
+.zet-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; margin: 1em 0; }
+.zet-table-wrap table { margin: 0; }
+.prose-zet section[data-footnotes] {
+  margin-top: 2.4em;
+  padding-top: 1em;
+  border-top: 1px solid var(--border);
+  font-size: 0.88em;
+  color: var(--muted-foreground);
+}
+.prose-zet section[data-footnotes] h2 { display: none; }
+.prose-zet sup a { text-decoration: none; padding: 0 0.15em; }
+.prose-zet input[type="checkbox"] { width: 1em; height: 1em; cursor: pointer; }
+.prose-zet li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }

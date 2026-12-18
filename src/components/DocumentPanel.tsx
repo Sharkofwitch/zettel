@@ -107,11 +107,11 @@ export function DocumentPanel(p: Props) {
 
 function Create({ p }: { p: Props }) {
   const items: TileProps[] = [
-    { title: "New page", desc: "A clean, empty zettel.", accent: "bg-foreground text-background", onClick: p.onNewPage, kbd: "" },
+    { title: "New page", desc: "A clean, empty note.", accent: "bg-foreground text-background", onClick: p.onNewPage, kbd: "" },
     { title: "Presentation mode", desc: "Turn this page into slides with laser pointer, timer & PPTX export.", accent: "bg-primary/10 text-primary", onClick: p.onOpenPresentation, kbd: "F5" },
     { title: "Learn mode", desc: "Interactive guide to markdown, math, code and diagrams.", accent: "bg-emerald-500/10 text-emerald-600", onClick: p.onOpenLearn },
     { title: "Settings", desc: "Appearance, editor typography, extensions, collaboration.", accent: "bg-muted text-foreground", onClick: p.onOpenSettings },
-    { title: "Load sample document", desc: "See math, code, mermaid and HTML together.", accent: "bg-amber-500/10 text-amber-700", onClick: p.onOpenSample },
+    { title: "Load sample document", desc: "See math, code and diagrams together.", accent: "bg-amber-500/10 text-amber-700", onClick: p.onOpenSample },
   ];
   return (
     <Group title="What next?" desc="Everything you can do with this page.">
@@ -146,7 +146,7 @@ function Import({ p }: { p: Props }) {
   const items: TileProps[] = [
     { title: "Open file…", desc: "Markdown, PDF, HTML, .zet.json bundles or images. PDFs keep text, tables & images.", onClick: p.onOpenFile },
     { title: "Insert image", desc: "Pick, then crop, rotate, adjust brightness before embedding.", onClick: p.onPickImage },
-    { title: "Paste from clipboard", desc: "Replace this page with whatever's on your clipboard.", onClick: p.onPasteFromClipboard },
+    { title: "Paste from clipboard", desc: "Open the clipboard text as a new note.", onClick: p.onPasteFromClipboard },
   ];
   return (
     <Group title="Bring content in" desc="Drop files anywhere on the page too.">
@@ -161,10 +161,10 @@ function Export({ p }: { p: Props }) {
   const items: TileProps[] = [
     { title: "Export panel", desc: "PDF, HTML, PPTX, markdown, rich text and share links with previews.", accent: "bg-primary/10 text-primary", onClick: p.onOpenExport },
     { title: "Quick .md", desc: "Save the raw markdown file.", onClick: p.onQuickMd, kbd: "⌘S" },
-    { title: "Quick .pdf", desc: "Typeset A4 with cover, page numbers, serif body.", onClick: p.onQuickPdf, kbd: "⌘⇧P" },
+    { title: "Print / PDF", desc: "Typeset A4 print layout — save as PDF in the dialog.", onClick: p.onQuickPdf, kbd: "⌘⇧P" },
     { title: "Copy markdown", desc: "Send raw text to your clipboard." , onClick: p.onCopyMarkdown },
-    { title: "Copy as rich text", desc: "Paste formatted into email, Notion, Google Docs.", onClick: p.onCopyRich },
-    { title: "Copy share link", desc: "URL that reopens this document anywhere.", onClick: p.onCopyShareLink, kbd: "⌘K" },
+    { title: "Copy as rich text", desc: "Paste formatted into email or a document.", onClick: p.onCopyRich },
+    { title: "Copy share link", desc: "URL that carries this note; opens as a new note.", onClick: p.onCopyShareLink, kbd: "" },
   ];
   return (
     <Group title="Export & share" desc="Take your page anywhere.">
@@ -184,9 +184,9 @@ function Insert({ p }: { p: Props }) {
     { title: "Runnable Python", desc: "Executes in-browser.", snippet: "```python\nimport math\nprint('τ =', 2 * math.pi)\n```" },
     { title: "Mermaid flowchart", desc: "Diagram from text.", snippet: "```mermaid\nflowchart LR\n  A[Idea] --> B{Draft?}\n  B -- yes --> C[Publish]\n  B -- no --> A\n```" },
     { title: "Math block", desc: "Display equation with KaTeX.", snippet: "$$\n\\int_{-\\infty}^{\\infty} e^{-x^{2}}\\,dx = \\sqrt{\\pi}\n$$" },
-    { title: "Details / collapsible", desc: "Hide content behind a summary.", snippet: "<details>\n  <summary>Summary</summary>\n\n  Hidden content.\n\n</details>" },
+    { title: "Highlight", desc: "Mark the point with ==highlight==.", snippet: "The ==point== of the paragraph." },
+    { title: "Wiki link", desc: "Link another note; backlinks appear in the library.", snippet: "See [[Another note]] for details." },
     { title: "Slide separator", desc: "New slide in presentation mode.", snippet: "---" },
-    { title: "Two-column layout", desc: "Side by side via inline HTML.", snippet: "<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:1rem\">\n\n**Left**\n\nContent A\n\n<div></div>\n\n**Right**\n\nContent B\n\n</div>" },
   ];
   return (
     <Group title="Insert a block" desc="Drops at your cursor.">

@@ -35,13 +35,37 @@ const LANG_ALIAS: Record<string, string> = {
   md: "markdown",
 };
 
+const highlightCache = new Map<string, string>();
+const cacheKey = (lang: string, code: string) => `${lang}\n${code}`;
+
+/** Warm the highlight cache so static export markup (no effects)
+ *  contains coloured code, like the diagram prerender. */
+export async function prerenderHighlight(source: string): Promise<void> {
+  const blocks = [...source.matchAll(/```([\w+-]*)\n([\s\S]*?)```/g)];
+  if (!blocks.length) return;
+  const hljs = await getHljs().catch(() => null);
+  if (!hljs) return;
+  for (const [, rawLang, rawCode] of blocks) {
+    const lang = rawLang.toLowerCase();
+    const code = rawCode.replace(/\n$/, "");
+    const target = LANG_ALIAS[lang] ?? lang;
+    if (target && hljs.getLanguage(target)) {
+      try {
+        highlightCache.set(cacheKey(lang, code), hljs.highlight(code, { language: target, ignoreIllegals: true }).value);
+      } catch {}
+    }
+  }
+}
+
 export function CodeBlock({ className, children, runnable = true, mermaidEnabled = true, highlight = true }: Props) {
   const lang = ((className ?? "").match(/language-([\w+-]+)/)?.[1] ?? "").toLowerCase();
   const code = useMemo(() => nodeToText(children).replace(/\n$/, ""), [children]);
   const [out, setOut] = useState<{ stdout: string; result: string; error?: string } | null>(null);
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [highlighted, setHighlighted] = useState<string | null>(
+    () => highlightCache.get(cacheKey(lang, code)) ?? null,
+  );
 
   // Re-highlight whenever code/lang changes.
   useEffect(() => {
@@ -54,9 +78,10 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
         let html = "";
         if (target && hljs.getLanguage(target)) {
           html = hljs.highlight(code, { language: target, ignoreIllegals: true }).value;
-        } else {
-          html = hljs.highlightAuto(code).value;
+          highlightCache.set(cacheKey(lang, code), html);
         }
+        // Unknown or missing language stays plain: guessing a
+        // language coloured ordinary prose as code.
         if (!cancelled) setHighlighted(html);
       } catch {
         if (!cancelled) setHighlighted(null);

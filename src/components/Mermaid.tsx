@@ -13,7 +13,7 @@ function getMermaid() {
 function initMermaid(mermaid: any, dark: boolean) {
   mermaid.initialize({
     startOnLoad: false,
-    securityLevel: "loose",
+    securityLevel: "strict",
     theme: "base",
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
     themeVariables: dark
@@ -125,13 +125,21 @@ export function Mermaid({ code }: { code: string }) {
   // markup show the diagram on first paint, no async gap.
   const [svg, setSvg] = useState<string>(() => svgCache.get(cacheKey(code, isDark())) ?? "");
 
+  const [dark, setDark] = useState(isDark());
+  useEffect(() => {
+    const mo = new MutationObserver(() => setDark(isDark()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, []);
   useEffect(() => {
     let cancelled = false;
-    renderMermaid(code)
+    const cached = svgCache.get(cacheKey(code, dark));
+    if (cached) { setSvg(cached); setErr(null); return; }
+    renderMermaid(code, dark)
       .then((out) => { if (!cancelled) { setSvg(out); setErr(null); } })
       .catch((e: any) => { if (!cancelled) setErr(e?.message ?? String(e)); });
     return () => { cancelled = true; };
-  }, [code]);
+  }, [code, dark]);
 
   if (err) {
     return (

@@ -1,0 +1,199 @@
+import { useMemo, useState } from "react";
+import {
+  backlinksOf,
+  noteSnippet,
+  noteTitle,
+  outlineOf,
+  searchNotes,
+  tagsOf,
+  type Note,
+} from "@/lib/notes";
+
+// The library: every note, search across all of them, tags, outline
+// and backlinks — one quiet rail. On narrow screens the same panel
+// becomes a sheet (the parent positions it).
+
+export function LibraryPanel({
+  notes,
+  activeId,
+  onOpen,
+  onNew,
+  onDelete,
+  onJumpHeading,
+  activeHeadingLine,
+  initialTag,
+}: {
+  notes: Note[];
+  activeId: string;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+  onDelete: (id: string) => void;
+  onJumpHeading: (at: number, line: number) => void;
+  activeHeadingLine?: number;
+  initialTag?: string | null;
+}) {
+  const [query, setQuery] = useState("");
+  const [tag, setTag] = useState<string | null>(initialTag ?? null);
+  const [tab, setTab] = useState<"notes" | "outline">("notes");
+
+  const active = notes.find((n) => n.id === activeId);
+  const allTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const n of notes) for (const t of tagsOf(n.text)) counts.set(t, (counts.get(t) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [notes]);
+
+  const visible = useMemo(() => {
+    let list = [...notes].sort((a, b) => b.updatedAt - a.updatedAt);
+    if (tag) list = list.filter((n) => tagsOf(n.text).includes(tag));
+    if (query.trim().length >= 2) {
+      const hitIds = new Set(searchNotes(notes, query).map((h) => h.note.id));
+      list = list.filter((n) => hitIds.has(n.id));
+    } else if (query.trim()) {
+      const q = query.trim().toLowerCase();
+      list = list.filter((n) => noteTitle(n).toLowerCase().includes(q));
+    }
+    return list;
+  }, [notes, query, tag]);
+
+  const headings = useMemo(() => (active ? outlineOf(active.text) : []), [active]);
+  const backlinks = useMemo(
+    () => (active ? backlinksOf(notes, active) : []),
+    [notes, active],
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center gap-1 px-3 pb-2 pt-3">
+        <div className="flex rounded-full bg-muted/60 p-0.5 text-[11.5px]">
+          {(["notes", "outline"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`rounded-full px-3 py-1 capitalize transition ${
+                tab === t ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={onNew}
+          title="New note (⌥⌘N)"
+          className="ml-auto rounded-full bg-foreground px-3 py-1 text-[11.5px] font-medium text-background transition hover:opacity-90"
+        >
+          + Note
+        </button>
+      </div>
+
+      {tab === "notes" ? (
+        <>
+          <div className="px-3 pb-2">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search all notes…"
+              aria-label="Search all notes"
+              className="w-full rounded-xl bg-muted/50 px-3 py-2 text-[13px] outline-none placeholder:text-muted-foreground/60 focus:bg-muted"
+            />
+            {allTags.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {allTags.slice(0, 14).map(([t, count]) => (
+                  <button
+                    key={t}
+                    onClick={() => setTag(tag === t ? null : t)}
+                    className={`rounded-full px-2 py-0.5 text-[11px] transition ${
+                      tag === t ? "bg-foreground text-background" : "bg-muted/60 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    #{t} {count > 1 ? count : ""}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="scroll-clean min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
+            {visible.length === 0 && (
+              <p className="px-2 py-6 text-[12.5px] leading-5 text-muted-foreground">
+                {query || tag ? "No notes match." : "No notes yet — write the first one."}
+              </p>
+            )}
+            {visible.map((n) => (
+              <div
+                key={n.id}
+                className={`group relative mb-0.5 rounded-2xl px-3 py-2.5 transition ${
+                  n.id === activeId ? "bg-muted shadow-soft" : "hover:bg-muted/50"
+                }`}
+              >
+                <button onClick={() => onOpen(n.id)} className="block w-full text-left">
+                  <span className="block truncate font-serif text-[14.5px] font-semibold leading-snug">
+                    {noteTitle(n)}
+                  </span>
+                  <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-4 text-muted-foreground">
+                    {noteSnippet(n.text) || "Empty note"}
+                  </span>
+                  <span className="mt-1 block text-[10.5px] tabular-nums text-muted-foreground/80">
+                    {new Date(n.updatedAt).toLocaleDateString(undefined, {
+                      month: "short", day: "numeric",
+                    })}
+                    {tagsOf(n.text).length > 0 && ` · ${tagsOf(n.text).map((t) => `#${t}`).join(" ")}`}
+                  </span>
+                </button>
+                {notes.length > 1 && (
+                  <button
+                    onClick={() => {
+                      if (window.confirm(`Delete “${noteTitle(n)}”? A snapshot is kept in history.`)) onDelete(n.id);
+                    }}
+                    aria-label={`Delete ${noteTitle(n)}`}
+                    className="absolute right-2 top-2 rounded-full px-1.5 text-[11px] text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
+            {backlinks.length > 0 && (
+              <div className="mt-4 border-t border-border/60 px-2 pt-3">
+                <div className="pb-1.5 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  Linked from
+                </div>
+                {backlinks.map((n) => (
+                  <button
+                    key={n.id}
+                    onClick={() => onOpen(n.id)}
+                    className="block w-full truncate rounded-lg px-2 py-1 text-left text-[12.5px] text-foreground/85 transition hover:bg-muted/60"
+                  >
+                    ← {noteTitle(n)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="scroll-clean min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
+          {headings.length === 0 ? (
+            <p className="px-2 py-6 text-[12.5px] leading-5 text-muted-foreground">
+              Headings appear here as you write. Start a line with ##.
+            </p>
+          ) : (
+            headings.map((h, i) => (
+              <button
+                key={`${h.at}-${i}`}
+                onClick={() => onJumpHeading(h.at, h.line)}
+                aria-current={activeHeadingLine === h.line ? "true" : undefined}
+                className={`block w-full truncate rounded-lg px-2 py-1 text-left transition hover:bg-muted/60 ${
+                  activeHeadingLine === h.line ? "bg-muted text-foreground" : "text-foreground/80"
+                } ${h.level === 1 ? "font-serif text-[13.5px] font-semibold" : "text-[12.5px]"}`}
+                style={{ paddingLeft: `${8 + (h.level - 1) * 14}px` }}
+              >
+                {h.title}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

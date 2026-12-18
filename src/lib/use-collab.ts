@@ -24,6 +24,10 @@ const NAMES = ["Otter", "Falcon", "Lynx", "Heron", "Marten", "Wren", "Vixen", "B
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const roomId = () => `zt-${crypto.getRandomValues(new Uint32Array(2)).join("-").replaceAll("-", "")}`;
 
+// A shared room, honestly: the whole text is broadcast through a
+// realtime relay and the last writer wins. There is no merge — two
+// people typing at once overwrite each other — and anyone with the
+// room link can write. The UI says exactly this.
 export function useCollab(text: string, setText: (v: string) => void) {
   const meRef = useRef({ name: pick(NAMES), color: pick(COLORS) });
   const clientIdRef = useRef(Math.floor(Math.random() * 2_000_000_000));
@@ -73,15 +77,18 @@ export function useCollab(text: string, setText: (v: string) => void) {
       peers: Math.max(1, remotes.length + 1),
       remotes,
       status: s.enabled ? "connected" : "off",
-      transport: { broadcast: false, webrtc: false, websocket: true },
+      transport: { broadcast: true, webrtc: false, websocket: true },
     }));
   }, []);
 
+  const lastSelectionRef = useRef({ anchor: 0, head: 0 });
   const announcePresence = useCallback(() => {
+    // The heartbeat re-sends the last real selection; sending 0,0
+    // used to teleport every remote cursor to the top each 8 s.
     channelRef.current?.send({
       type: "broadcast",
       event: "presence",
-      payload: { clientId: clientIdRef.current, user: meRef.current, cursor: { anchor: 0, head: 0 } },
+      payload: { clientId: clientIdRef.current, user: meRef.current, cursor: lastSelectionRef.current },
     });
   }, []);
 
@@ -141,7 +148,7 @@ export function useCollab(text: string, setText: (v: string) => void) {
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          setState((s) => ({ ...s, status: "connected", transport: { broadcast: false, webrtc: false, websocket: true } }));
+          setState((s) => ({ ...s, status: "connected", transport: { broadcast: true, webrtc: false, websocket: true } }));
           announcePresence();
           channel.send({ type: "broadcast", event: "doc:request", payload: { clientId: clientIdRef.current } });
           window.setTimeout(() => {
@@ -172,6 +179,7 @@ export function useCollab(text: string, setText: (v: string) => void) {
   }, [state.enabled, announcePresence, refreshRemotes]);
 
   const updateSelection = useCallback((anchor: number, head: number) => {
+    lastSelectionRef.current = { anchor, head };
     channelRef.current?.send({
       type: "broadcast",
       event: "cursor",

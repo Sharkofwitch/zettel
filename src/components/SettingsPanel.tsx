@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_FEATURES, type MdFeatures } from "./MarkdownPreview";
+import { SHORTCUTS } from "@/lib/shortcuts";
 
 type LiveConfig = {
   alwaysEditing: boolean;
   autoPreview: boolean;
   mobileDefault: boolean;
-  showButton: boolean;
 };
 
 type Section =
@@ -38,10 +38,18 @@ type Props = {
   collabRoom: string | null;
   collabStatus: string;
   collabPeers: number;
+  typewriter: boolean;
+  setTypewriter: (b: boolean) => void;
+  focusSentence: boolean;
+  setFocusSentence: (b: boolean) => void;
+  styleCheck: boolean;
+  setStyleCheck: (b: boolean) => void;
+  goalWords: number;
+  setGoalWords: (n: number) => void;
 };
 
 const NAV: { id: Section; label: string; icon: ReactNode; hint: string }[] = [
-  { id: "appearance", label: "Appearance", hint: "Theme, density, focus", icon: <Dot /> },
+  { id: "appearance", label: "Appearance", hint: "Theme and focus", icon: <Dot /> },
   { id: "editor", label: "Editor", hint: "Typography & writing surface", icon: <Dot /> },
   { id: "markdown", label: "Markdown", hint: "Syntax & extensions", icon: <Dot /> },
   { id: "live", label: "Live mode", hint: "Single-pane behaviour", icon: <Dot /> },
@@ -164,7 +172,9 @@ function Appearance({ p }: { p: Props }) {
         ))}
       </div>
 
-      <RowToggle title="Focus mode" desc="Hide all chrome to clear the page." value={p.focus} onChange={p.setFocus} />
+      <RowToggle title="Focus mode" desc="Only the page: the current paragraph stays, the rest fades. Chrome returns when you move the mouse." value={p.focus} onChange={p.setFocus} />
+      <RowToggle title="Focus by sentence" desc="Fade everything except the sentence you are writing." value={p.focusSentence} onChange={p.setFocusSentence} />
+      <RowToggle title="Typewriter mode" desc="The line you write rests in the middle of the screen; the text moves beneath it." value={p.typewriter} onChange={p.setTypewriter} />
     </Group>
   );
 }
@@ -200,6 +210,20 @@ function Editor({ p }: { p: Props }) {
         />
         <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>12</span><span>22</span></div>
       </Sub>
+
+      <RowToggle title="Style hints" desc="Underline adverbs and filler words while you write. A hint, not a judgement." value={p.styleCheck} onChange={p.setStyleCheck} />
+
+      <Sub title="Word goal" desc="Progress shows next to the word count. 0 turns it off.">
+        <input
+          type="number"
+          min={0}
+          step={100}
+          value={p.goalWords || ""}
+          placeholder="e.g. 1000"
+          onChange={(e) => p.setGoalWords(Math.max(0, Number(e.target.value) || 0))}
+          className="w-32 rounded-md bg-muted/60 px-3 py-2 text-sm outline-none focus:bg-muted"
+        />
+      </Sub>
     </Group>
   );
 }
@@ -222,7 +246,6 @@ function Markdown({ p }: { p: Props }) {
         ["highlight", "Syntax highlighting", "Color-coded code blocks"],
         ["runnable", "Runnable Python", "Pyodide in the browser"],
         ["mermaid", "Mermaid diagrams", "Flowcharts, sequence, pie"],
-        ["html", "Inline HTML", "Drop in raw HTML when needed"],
       ],
     },
     {
@@ -264,7 +287,7 @@ function Markdown({ p }: { p: Props }) {
 function Live({ p }: { p: Props }) {
   const set = (k: keyof LiveConfig) => (v: boolean) => p.setLiveConfig((c) => ({ ...c, [k]: v }));
   return (
-    <Group title="Live mode" desc="WYSIWYG-style single pane. Great on phones.">
+    <Group title="Live mode" desc="The rendered page; tap a paragraph to edit it in place. Great on phones.">
       <RowToggle title="Always editing" desc="Skip tap-to-edit; the editor is always live." value={p.liveConfig.alwaysEditing} onChange={set("alwaysEditing")} />
       <RowToggle title="Auto-preview on blur" desc="Return to preview when focus leaves the editor." value={p.liveConfig.autoPreview} onChange={set("autoPreview")} />
       <RowToggle title="Default on mobile" desc="Use Live as the starting mode on phones." value={p.liveConfig.mobileDefault} onChange={set("mobileDefault")} />
@@ -274,7 +297,7 @@ function Live({ p }: { p: Props }) {
 
 function Collab({ p }: { p: Props }) {
   return (
-    <Group title="Collaboration" desc="Live cursors and shared edits over a Cloud room.">
+    <Group title="Collaboration" desc="A shared room: the whole text is relayed and the last writer wins. Anyone with the link can write — there is no merge and no read-only link.">
       <Sub title="Display name" desc="What other people see next to your cursor.">
         <input
           value={p.userName || p.collabName}
@@ -296,25 +319,23 @@ function Collab({ p }: { p: Props }) {
 }
 
 function Shortcuts() {
-  const rows: [string, string][] = [
-    ["⌘P", "Cycle write · live · read"],
-    ["⌘S", "Export markdown"],
-    ["⌘⇧P", "Export PDF"],
-    ["⌘K", "Copy share link"],
-    ["⇧⌘S", "Snapshot version"],
-    ["⌘B / ⌘I", "Bold / italic"],
-    ["⌘.", "Toggle focus mode"],
-    ["Tab", "Insert two spaces"],
-  ];
   return (
     <Group title="Keyboard" desc="Everything you can do without leaving the page.">
       <div className="overflow-hidden rounded-xl border border-border">
-        {rows.map(([k, d], i) => (
-          <div key={k} className={`flex items-center justify-between gap-3 px-3 py-2 text-[12.5px] ${i ? "border-t border-border" : ""}`}>
-            <span>{d}</span>
-            <kbd className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground/80">{k}</kbd>
+        {SHORTCUTS.map((s, i) => (
+          <div key={s.id} className={`flex items-center justify-between gap-3 px-3 py-2 text-[12.5px] ${i ? "border-t border-border" : ""}`}>
+            <span>{s.label}</span>
+            <kbd className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground/80">{s.keys}</kbd>
           </div>
         ))}
+        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-[12.5px]">
+          <span>Indent / outdent lines</span>
+          <kbd className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground/80">Tab / ⇧Tab</kbd>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-[12.5px]">
+          <span>Close panel / leave focus</span>
+          <kbd className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground/80">Esc</kbd>
+        </div>
       </div>
     </Group>
   );
@@ -322,15 +343,15 @@ function Shortcuts() {
 
 function About() {
   return (
-    <Group title="zettel" desc="A single page for writing, math, code, diagrams and presentations.">
+    <Group title="zettel" desc="Notes for writing, math, code, diagrams and presentations.">
       <p className="text-[13px] leading-6 text-muted-foreground">
-        Everything stays in your browser until you choose to export or share. Your text is never sent to a server. Live rooms use a peer relay, not a database — close the tab and nothing is left behind.
+        Your notes live in this browser until you export or share them. A share link carries the text itself. A room is different: while it is open, the text is relayed through a realtime server so others in the room can read and write along — last writer wins, and anyone with the link can write. Fonts, the Python runtime and PDF import load from a CDN when first used.
       </p>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <Stat label="Render engine" value="react-markdown · KaTeX" />
         <Stat label="Code runtime" value="Pyodide · Mermaid" />
         <Stat label="Storage" value="Local · IndexedDB" />
-        <Stat label="Transport" value="Cloud realtime" />
+        <Stat label="Rooms" value="Relayed, last writer wins" />
       </div>
     </Group>
   );

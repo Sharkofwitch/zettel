@@ -1,44 +1,65 @@
 # zet-tel
 
-A single page that becomes everything: a calm notes app in the
-browser with a serious writing surface. Write a text like a document,
-present the same text as slides (`---` starts a new slide), export it
-as a finished PDF, HTML page, slide deck or plain markdown — free for
-everyone, no account, no learning curve.
+Calm notes in the browser with a serious writing surface. Write a
+note like a document, present the same note as slides (`---` starts
+a new slide), export it as print/PDF, HTML, a slide deck or plain
+markdown — free for everyone, no account, no learning curve.
 
-Your words stay on your device: texts live in the browser's
-localStorage (keys `zet.tel:*`, unchanged since the first version, so
-old texts keep working), shareable as a link that carries the text
-itself (`#s=<base64>`), or live with others in a peer-to-peer room
-(`#room=<id>`, Yjs/WebRTC).
+Your notes stay on your device: they live in the browser's
+localStorage (keys `zet.tel:*`; the original single-document keys
+`zet.tel:doc` / `zet.tel:name` are still mirrored from the active
+note, so old texts and links keep working). A share link carries the
+text itself (`#s=` base64, `#s2=` gzipped when shorter) and opens as
+a new note for the reader — it never overwrites their own notes.
+
+Rooms (`#room=<id>`) are the one exception to "on your device":
+while a room is open, the note's text is relayed through a realtime
+server so everyone in the room sees it. It is deliberately simple —
+the whole text is broadcast and the last writer wins. There is no
+merge, no read-only link, and anyone with the link can write.
 
 ## What it does
 
-- **Write** — quiet markdown editor (write / split / read / live views),
-  focus mode, typewriter mode, GFM tables and tasks, KaTeX maths,
-  syntax highlighting, Mermaid diagrams, runnable Python (Pyodide),
-  images by paste, drop or picker with a small editor
-- **Present** — slides from the same text, keyboard navigation,
-  overview grid (`G`), speaker notes (`<!-- notes: … -->`), timer,
-  laser pointer and ink, fullscreen, `.pptx` export
-- **Publish** — typeset A4 PDF with cover and page numbers,
-  self-contained HTML, markdown, plain text, rich-text clipboard,
-  full workspace bundle (`.zet.json`)
-- **Find** — full-text search (`⇧⌘F`) across the current page and all
-  local snapshots; autosave plus version history throughout
-- **Look** — the szark.org family: warm ivory, ink, gold line, serif
-  headlines, liquid glass with opaque fallbacks, light and dark
+- **Write** — a quiet markdown editor (write / split / read / live
+  views) with syntax highlighting in the source, focus mode (current
+  paragraph or sentence stays, the rest fades), typewriter mode
+  (your line rests mid-screen), optional style hints, list
+  continuation, auto-pairs and undo-safe formatting
+- **Library** — many notes with full-text search, `[[wiki links]]`
+  with backlinks, `#tags`, an outline, and a quick opener (⌘K)
+- **Rich text** — GFM tables and tasks (tickable in the preview),
+  footnotes, `==highlight==`, KaTeX maths, syntax-highlighted code,
+  diagrams, runnable Python, images by paste, drop or picker with a
+  crop/rotate/tone editor
+- **Present** — slides from the same text, overview grid (`G`),
+  speaker notes (`<!-- notes: … -->`) with next-slide preview,
+  timer with target, laser pointer and per-slide ink, fullscreen,
+  `.pptx` export with notes, tables and images
+- **Publish** — typeset print layout (save as PDF in the print
+  dialog), HTML with images and diagrams embedded (math styles load
+  from a CDN), markdown with images inlined, plain text, rich-text
+  clipboard, and a full bundle (`.zet.json`: all notes, images,
+  settings, history)
+- **Safety** — raw HTML in a note is shown as text, never executed;
+  link schemes are allowlisted; maths and diagrams render without
+  script trust. Opening a share link, a room, a template or a file
+  always creates a new note instead of replacing one. If the browser
+  refuses to save, the app says so and offers a bundle export.
+- **Look** — the szark.org family: warm ivory, ink, one gold accent,
+  serif page, quiet chrome that hides while you write, light and
+  dark as equals
 
 ## Tech stack
 
-- [TanStack Start](https://tanstack.com/start) (React 19, TanStack
-  Router + Query) with Vite and TypeScript
-- Tailwind CSS 4 with shadcn/ui (Radix) components
-- Markdown pipeline: remark/rehype with GFM, KaTeX, highlighting, Mermaid
-- Yjs (y-webrtc / y-websocket) for realtime collaboration
-- Supabase scaffolding (`supabase/`) — the writing experience itself
-  needs no backend and no account
+- TanStack Start (React 19, TanStack Router) with Vite and TypeScript
+- Tailwind CSS 4
+- Markdown pipeline: remark/rehype with GFM, KaTeX, highlighting, diagrams
+- Supabase Realtime broadcast for rooms (see above — no merge)
 - Bun as package manager (`bun.lock`)
+
+Some scaffold dependencies from the original template are still in
+`package.json` although the app no longer uses them; removing them
+needs a lockfile regeneration and is tracked separately.
 
 ## Getting started
 
@@ -58,10 +79,10 @@ variables — keep them in a local, uncommitted `.env` file.
 ```text
 src/
 ├── routes/       # file-based routes (__root.tsx, index.tsx)
-├── components/   # editor, preview, presentation, panels
+├── components/   # editor, library, preview, presentation, panels
 ├── hooks/        # React hooks
 ├── integrations/ # external service integrations (Supabase)
-├── lib/          # helpers (docs, images, collab, pdf import)
+├── lib/          # notes, shortcuts, slides, images, collab, docs
 ├── router.tsx    # router setup
 ├── server.ts     # server entry
 └── start.ts      # app start configuration

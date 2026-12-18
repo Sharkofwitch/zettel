@@ -11,14 +11,14 @@ lives in your browser until you choose to export or share.
 
 > New here? Read this page top-to-bottom. It only takes five minutes.
 
-## 1 · The three views
+## 1 · The four views
 
 Use the segmented control in the header to switch between:
 
 - **Write** — just the editor.
 - **Split** — editor + live preview, side by side. (Best on desktop.)
 - **Read** — just the rendered page.
-- **Live** — what-you-see-is-what-you-get. Tap to edit, blur to preview.
+- **Live** — the rendered page. Tap a paragraph to edit it in place.
   Recommended on phones.
 
 On mobile, **Live** is the default — you write in a single column and the
@@ -71,10 +71,13 @@ Start a line with one to six \`#\` characters:
 
 ## 5 · Saving, sharing and exporting
 
-- **Autosave** — every keystroke is saved to this browser.
-- **Share link** — the *Share* button copies a link that contains your text.
-- **Export** — use *More → Export* for \`.md\`, \`.html\` or a beautifully
-  typeset \`.pdf\`.
+- **Autosave** — every keystroke is saved to this browser. You can keep
+  many notes; ⌘K opens any of them, [[double brackets]] link notes,
+  and #tags organise them.
+- **Share link** — copies a link that contains this note's text. Opening
+  one adds a note; it never overwrites the reader's own notes.
+- **Export** — use *More → Export* for \`.md\`, \`.html\`, slides, or a
+  typeset print layout (save as PDF in the print dialog).
 - **Snapshot** — \`⇧⌘S\` saves a version you can restore later.
 
 ## 6 · What next?
@@ -113,8 +116,9 @@ type Zettel<T> = { id: string; body: T };
 const note: Zettel<string> = { id: "a1", body: "hi" };
 \`\`\`
 
-Python blocks get a **Run** button — the code executes in your browser via
-Pyodide, no server needed:
+Python blocks get a **Run** button — the runtime loads from a CDN once,
+then the code executes in your browser. Variables persist between blocks
+in a session; an endless loop will hang the tab, so keep loops bounded:
 
 \`\`\`python
 import math
@@ -152,16 +156,10 @@ Footnotes [^1] are handy for citations.
 
 [^1]: Like this one.
 
-## Inline HTML
+## Highlighting and safety
 
-When markdown isn't enough you can drop raw HTML in:
-
-<details>
-  <summary>Click to expand</summary>
-
-  Anything inside here renders as HTML, including <kbd>⌘K</kbd>, <mark>marks</mark>,
-  and tables with custom styling.
-</details>
+\`==highlight==\` marks ==the point==. Raw HTML is shown as text, never
+executed — a shared link must not be able to run script in your browser.
 
 ## Images
 
@@ -173,16 +171,15 @@ Three ways to add an image:
 
 Each image opens in an editor where you can crop, rotate, flip and tune
 brightness / contrast before it lands in the document. Images are stored
-locally and referenced by content hash, so exports stay self-contained.
+locally and referenced by content hash; HTML, print and bundle exports embed them.
 
 ## Live collaboration
 
-Open *More → Start collaboration* to get a link. Anyone who opens it joins
-your document over peer-to-peer WebRTC — no account, no server. You'll see:
-
-- Coloured **live cursors** in the editor.
-- A **Live · N** chip in the header with the participant count.
-- The transport in use (\`tabs\` for same-browser, \`p2p\` across devices).
+Open *More → Start room* to get a link. While the room is open, the text
+is relayed through a realtime server and the **last writer wins** — there
+is no merge, so take turns in the same paragraph. Anyone with the link can
+write; there is no read-only link. You will see coloured live cursors and
+the participant count in the header.
 
 Set your display name under *Settings → Collaboration*.
 
@@ -192,23 +189,27 @@ Set your display name under *Settings → Collaboration*.
 |---|---|
 | \`.md\` | Git, other markdown tools |
 | \`.html\` | Posting on the web, email |
-| \`.pdf\` | Printing, sharing a polished deliverable |
-| \`.zet.json\` | Full workspace bundle (text + versions + settings) |
+| Print / PDF | Printing, sharing a polished deliverable |
+| \`.zet.json\` | Full bundle: all notes, images, settings, history |
 
-PDF export uses a typographic A4 layout with a cover page, page numbers and
-serif body type.
+Print uses a typographic A4 layout with an optional cover page; choose
+“Save as PDF” in the print dialog.
 
 ## Keyboard shortcuts
 
 | | |
 |---|---|
-| Cycle write · split · read · live | ⌘P |
-| Export \`.md\` | ⌘S |
-| Export \`.pdf\` | ⇧⌘P |
+| Quick open | ⌘K |
+| Search & replace | ⇧⌘F |
+| New note | ⌥⌘N |
+| Cycle write · split · read · live | ⌥⌘P |
+| Download \`.md\` | ⌘S |
+| Print / PDF | ⇧⌘P |
 | Bold / italic | ⌘B / ⌘I |
-| Copy share link | ⌘K |
+| Insert link | ⇧⌘K |
 | Snapshot version | ⇧⌘S |
 | Focus mode | ⌘. |
+| Typewriter mode | ⌥⌘T |
 `;
 
 export const GUIDE_CHEATSHEET = `# Markdown cheatsheet

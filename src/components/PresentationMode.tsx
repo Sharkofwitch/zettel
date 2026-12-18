@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
+import { splitSlides, exportPptx } from "@/lib/slides";
 
 type Props = {
   source: string;
@@ -8,18 +9,6 @@ type Props = {
   onClose: () => void;
 };
 
-type Slide = { title: string; body: string };
-
-function splitSlides(source: string): Slide[] {
-  const explicit = source.split(/\n\s*---\s*\n/g).map((s) => s.trim()).filter(Boolean);
-  const chunks =
-    explicit.length > 1 ? explicit : source.split(/\n(?=#{1,2}\s+)/g).map((s) => s.trim()).filter(Boolean);
-  const slides = (chunks.length ? chunks : [source]).map((body, i) => ({
-    title: body.match(/^#{1,3}\s+(.+)$/m)?.[1]?.trim() || `Slide ${i + 1}`,
-    body,
-  }));
-  return slides.length ? slides : [{ title: "Untitled", body: "# Untitled" }];
-}
 
 type Tool = "cursor" | "laser" | "pen";
 
@@ -30,7 +19,10 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   const [penColor, setPenColor] = useState("#b08d4f");
   const [chromeHidden, setChromeHidden] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [running, setRunning] = useState(true);
+  // The timer waits for the presenter instead of running while the
+  // deck is still being set up.
+  const [running, setRunning] = useState(false);
+  const [targetMin, setTargetMin] = useState(0); // 0 = no target
   const [notesOpen, setNotesOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [exporting, setExporting] = useState<"pptx" | null>(null);
@@ -81,14 +73,37 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
 
-  // ── clear canvas whenever the slide changes ──────────────
-  const clearInk = useCallback(() => {
+  // Ink belongs to its slide: strokes are kept per slide and redrawn
+  // on return, resize and tool change instead of being wiped.
+  type Stroke = { color: string; points: { x: number; y: number }[] };
+  const [ink, setInk] = useState<Record<number, Stroke[]>>({});
+  const inkRef = useRef(ink);
+  inkRef.current = ink;
+  const redrawInk = useCallback(() => {
     const c = canvasRef.current;
-    if (!c) return;
+    const stage = stageRef.current;
+    if (!c || !stage) return;
     const ctx = c.getContext("2d");
-    ctx?.clearRect(0, 0, c.width, c.height);
-  }, []);
-  useEffect(() => { clearInk(); }, [index, clearInk]);
+    if (!ctx) return;
+    const r = stage.getBoundingClientRect();
+    ctx.clearRect(0, 0, r.width, r.height);
+    for (const stroke of inkRef.current[index] ?? []) {
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      stroke.points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      ctx.stroke();
+    }
+  }, [index]);
+  const clearInk = useCallback(() => {
+    setInk((prev) => ({ ...prev, [index]: [] }));
+  }, [index]);
+  const undoInk = useCallback(() => {
+    setInk((prev) => ({ ...prev, [index]: (prev[index] ?? []).slice(0, -1) }));
+  }, [index]);
+  useEffect(() => { redrawInk(); }, [ink, redrawInk, tool]);
 
   // ── resize canvas to stage ───────────────────────────────
   useEffect(() => {
@@ -102,13 +117,14 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       c.style.width = `${r.width}px`;
       c.style.height = `${r.height}px`;
       const ctx = c.getContext("2d");
-      ctx?.scale(devicePixelRatio, devicePixelRatio);
+      ctx?.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      redrawInk();
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(stage);
     return () => ro.disconnect();
-  }, [tool]);
+  }, [tool, redrawInk]);
 
   // ── laser + drawing pointer handlers ─────────────────────
   const drawing = useRef(false);
@@ -124,16 +140,17 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       laserRef.current.style.opacity = "1";
     }
     if (tool === "pen" && drawing.current && last.current) {
-      const ctx = canvasRef.current?.getContext("2d");
-      if (!ctx) return;
-      ctx.strokeStyle = penColor;
-      ctx.lineWidth = 3;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(last.current.x, last.current.y);
-      ctx.lineTo(x, y);
-      ctx.stroke();
+      const from = last.current;
+      setInk((prev) => {
+        const strokes = [...(prev[index] ?? [])];
+        const current = strokes[strokes.length - 1];
+        if (current && current.color === penColor) {
+          strokes[strokes.length - 1] = { ...current, points: [...current.points, { x, y }] };
+        } else {
+          strokes.push({ color: penColor, points: [from, { x, y }] });
+        }
+        return { ...prev, [index]: strokes };
+      });
       last.current = { x, y };
     }
   };
@@ -143,6 +160,10 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     const r = stage.getBoundingClientRect();
     drawing.current = true;
     last.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    setInk((prev) => ({
+      ...prev,
+      [index]: [...(prev[index] ?? []), { color: penColor, points: [last.current!] }],
+    }));
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onPointerUp = () => { drawing.current = false; last.current = null; };
@@ -168,7 +189,14 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         onClose();
         return;
       }
-      if (overview && e.key.toLowerCase() !== "g" && e.key.toLowerCase() !== "o") return;
+      if (overview) {
+        const k0 = e.key.toLowerCase();
+        if (k0 === "g" || k0 === "o") { setOverview(false); return; }
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
+        if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => Math.max(0, i - 1)); return; }
+        if (e.key === "Enter") { setOverview(false); return; }
+        return;
+      }
       if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") setIndex((i) => Math.min(slides.length - 1, i + 1));
       if (e.key === "ArrowLeft" || e.key === "PageUp") setIndex((i) => Math.max(0, i - 1));
       if (e.key === "Home") setIndex(0);
@@ -189,60 +217,23 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     return () => window.removeEventListener("keydown", onKey, true);
   }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen]);
 
-  // ── PPTX export ──────────────────────────────────────────
-  const exportPptx = useCallback(async () => {
+  // ── PPTX export: the one shared implementation ──────────
+  const exportPptxLocal = useCallback(async () => {
     setExporting("pptx");
     try {
-      const mod = await import("pptxgenjs");
-      const PptxGenJS = (mod as any).default ?? mod;
-      const pptx = new PptxGenJS();
-      pptx.title = filename.replace(/\.md$/i, "");
-      pptx.author = "zet-tel";
-      pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5
-
-      slides.forEach((s) => {
-        const slide = pptx.addSlide();
-        slide.background = { color: "F7F2E9" };
-        const body = s.body
-          .replace(/^#{1,6}\s+.*$/m, "")
-          .replace(/```[\s\S]*?```/g, (m) => m.replace(/```/g, "").trim())
-          .replace(/^\s*[-*]\s+/gm, "• ")
-          .replace(/^\s*\d+\.\s+/gm, (m) => m)
-          .replace(/\*\*(.+?)\*\*/g, "$1")
-          .replace(/\*(.+?)\*/g, "$1")
-          .replace(/`([^`]+)`/g, "$1")
-          .replace(/!\[[^\]]*]\([^)]+\)/g, "")
-          .replace(/\[([^\]]+)]\(([^)]+)\)/g, "$1 ($2)")
-          .trim();
-        slide.addText(s.title, {
-          x: 0.5, y: 0.4, w: 12.3, h: 1.0,
-          fontSize: 36, bold: true, fontFace: "Georgia", color: "2B2620",
-        });
-        slide.addText(body || " ", {
-          x: 0.5, y: 1.6, w: 12.3, h: 5.4,
-          fontSize: 20, fontFace: "Georgia", color: "2B2620", valign: "top",
-          paraSpaceAfter: 8,
-        });
-        slide.addText(`${filename.replace(/\.md$/i, "")}`, {
-          x: 0.5, y: 7.05, w: 6, h: 0.3, fontSize: 10, color: "7A6F5F",
-        });
-      });
-
-      await pptx.writeFile({ fileName: `${filename.replace(/\.md$/i, "") || "presentation"}.pptx` });
+      await exportPptx(source, filename);
     } finally {
       setExporting(null);
     }
-  }, [filename, slides]);
+  }, [filename, source]);
 
   const timeStr = useMemo(() => {
     const m = Math.floor(elapsed / 60), s = elapsed % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }, [elapsed]);
 
-  const notes = useMemo(() => {
-    const m = active.body.match(/<!--\s*notes?:\s*([\s\S]*?)-->/i);
-    return m?.[1]?.trim() ?? "";
-  }, [active]);
+  const notes = active.notes;
+  const next = slides[index + 1];
 
   // No page scrollbar behind the stage.
   useEffect(() => {
@@ -330,8 +321,20 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
               <span>Speaker notes</span>
               <span>Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to a slide</span>
             </div>
-            <div className="max-h-28 overflow-y-auto whitespace-pre-wrap text-foreground/90">
-              {notes || <span className="text-muted-foreground">No notes for this slide.</span>}
+            <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
+              <div className="max-h-32 overflow-y-auto whitespace-pre-wrap text-foreground/90">
+                {notes || <span className="text-muted-foreground">No notes for this slide.</span>}
+              </div>
+              <div>
+                <div className="mb-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                  {next ? `Next · ${next.title}` : "Last slide"}
+                </div>
+                {next && (
+                  <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-surface">
+                    <ScaledSlide body={next.body} features={features} thumb />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -359,7 +362,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             </button>
             <span className="min-w-0 flex-1 truncate text-center text-[11.5px] tabular-nums text-muted-foreground">
               {index + 1} / {slides.length}
-              <span className="hidden sm:inline"> · {filename.replace(/\.md$/i, "")} · {timeStr}</span>
+              <span className="hidden sm:inline"> · {filename.replace(/\.md$/i, "")} · <span className={targetMin > 0 && elapsed > targetMin * 60 ? "font-semibold text-destructive" : ""}>{timeStr}{targetMin > 0 ? ` / ${targetMin}:00` : ""}</span>{running ? "" : " · paused"}</span>
             </span>
             <button
               disabled={atEnd}
@@ -399,14 +402,23 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                         className={`h-5 w-5 rounded-full ring-1 ring-black/10 ${penColor === c ? "outline outline-2 outline-foreground/60" : ""}`}
                       />
                     ))}
-                    <button onClick={clearInk} className="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent">Clear ink</button>
+                    <button onClick={undoInk} className="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent">Undo stroke</button>
+                    <button onClick={clearInk} className="rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent">Clear</button>
                   </div>
                 )}
                 <div className="my-1 h-px bg-border" />
                 <MoreItem onClick={() => setRunning((r) => !r)} hint={timeStr}>{running ? "Pause timer" : "Resume timer"}</MoreItem>
                 <MoreItem onClick={() => setElapsed(0)}>Reset timer</MoreItem>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                  <span>Target</span>
+                  {[0, 5, 10, 20].map((m) => (
+                    <button key={m} onClick={() => setTargetMin(m)} className={`rounded-full px-2 py-0.5 ${targetMin === m ? "bg-foreground text-background" : "bg-muted"}`}>
+                      {m === 0 ? "off" : `${m}m`}
+                    </button>
+                  ))}
+                </div>
                 <div className="my-1 h-px bg-border" />
-                <MoreItem onClick={() => { exportPptx(); setMore(false); }} hint=".pptx">{exporting === "pptx" ? "Exporting…" : "Export PowerPoint"}</MoreItem>
+                <MoreItem onClick={() => { exportPptxLocal(); setMore(false); }} hint=".pptx">{exporting === "pptx" ? "Exporting…" : "Export PowerPoint"}</MoreItem>
                 <MoreItem onClick={() => { window.print(); setMore(false); }}>Print</MoreItem>
                 <MoreItem onClick={() => { toggleFullscreen(); setMore(false); }} hint="F">{fullscreen ? "Exit fullscreen" : "Fullscreen"}</MoreItem>
                 <MoreItem onClick={() => { setHelpOpen(true); setMore(false); }} hint="?">Shortcuts</MoreItem>
@@ -428,7 +440,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                 ["F", "Fullscreen"],
                 ["L", "Laser pointer"],
                 ["P", "Draw / annotate"],
-                ["C", "Clear ink"],
+                ["C", "Clear ink on this slide"],
                 ["N", "Speaker notes"],
                 ["G", "Slide overview"],
                 ["T", "Pause / resume timer"],

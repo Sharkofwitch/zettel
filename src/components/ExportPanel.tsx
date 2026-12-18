@@ -21,15 +21,15 @@ type Props = {
 };
 
 const FORMATS: { id: Format; title: string; desc: string; tag: string }[] = [
-  { id: "pdf", title: "PDF", desc: "Typeset A4 with cover page, page numbers and serif body.", tag: "Print-ready" },
-  { id: "pptx", title: "PowerPoint", desc: "Editable .pptx — one slide per heading or ­--- separator.", tag: "Slides" },
-  { id: "html", title: "HTML", desc: "Self-contained web page with KaTeX & code styles inlined.", tag: "Web" },
-  { id: "md", title: "Markdown", desc: "Plain .md — perfect for git and other tools.", tag: "Portable" },
-  { id: "bundle", title: "Zettel bundle", desc: ".zet.json — text, features and versions in one file.", tag: "Workspace" },
+  { id: "pdf", title: "Print / PDF", desc: "Opens the print dialog with a typeset A4 layout — choose “Save as PDF” there. Images and diagrams are embedded.", tag: "Print-ready" },
+  { id: "pptx", title: "PowerPoint", desc: "Editable .pptx — --- starts a slide; notes, tables and images come along.", tag: "Slides" },
+  { id: "html", title: "HTML", desc: "One web page with images and diagrams embedded. Math styling loads from a CDN.", tag: "Web" },
+  { id: "md", title: "Markdown", desc: "Plain .md for git and other tools. Embedded images travel as data URLs.", tag: "Portable" },
+  { id: "bundle", title: "Zettel bundle", desc: ".zet.json — all notes, images, settings and history in one file.", tag: "Workspace" },
   { id: "txt", title: "Plain text", desc: "Just the words, no syntax.", tag: "Minimal" },
   { id: "copy-md", title: "Copy markdown", desc: "Send the raw text to your clipboard.", tag: "Clipboard" },
-  { id: "copy-rich", title: "Copy as rich text", desc: "Paste into email, Notion, Google Docs with formatting.", tag: "Clipboard" },
-  { id: "link", title: "Share link", desc: "URL that re-opens this document anywhere.", tag: "Link" },
+  { id: "copy-rich", title: "Copy as rich text", desc: "Paste into email or a document with formatting.", tag: "Clipboard" },
+  { id: "link", title: "Share link", desc: "URL that carries this note’s text (images stay behind). Opening it never overwrites the reader’s notes.", tag: "Link" },
 ];
 
 export function ExportPanel(p: Props) {
@@ -109,7 +109,7 @@ export function ExportPanel(p: Props) {
                 <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id}>
                   {f.id === "pdf" ? <Option label="Cover page" value={pdfCover} onChange={setPdfCover} /> : f.id === "html" ? (
                     <>
-                      <Option label="Self-contained (inline images)" value={htmlSelfContained} onChange={setHtmlSelfContained} />
+                      <Option label="Embed images" value={htmlSelfContained} onChange={setHtmlSelfContained} />
                       <div className="inline-flex items-center gap-2.5 text-[11px]">
                         <span className="text-muted-foreground">Theme</span>
                         <div className="flex gap-1">
@@ -150,7 +150,7 @@ export function ExportPanel(p: Props) {
 }
 
 const ACTION: Record<Format, string> = {
-  pdf: "Download PDF",
+  pdf: "Print…",
   pptx: "Download .pptx",
   html: "Download HTML",
   md: "Download .md",

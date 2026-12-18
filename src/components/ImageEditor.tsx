@@ -11,12 +11,14 @@ export type ImageEdits = {
   invert: number;     // 0   – 1
   blur: number;       // px  0 – 6
   scale: number;      // 0.25 – 1 (final downscale)
+  cropL: number; cropR: number; cropT: number; cropB: number; // 0 – 0.45 each
 };
 
 const DEFAULTS: ImageEdits = {
   rotate: 0, flipH: false, flipV: false,
   brightness: 1, contrast: 1, saturate: 1,
   grayscale: 0, invert: 0, blur: 0, scale: 1,
+  cropL: 0, cropR: 0, cropT: 0, cropB: 0,
 };
 
 function fileToImg(file: Blob): Promise<HTMLImageElement> {
@@ -33,8 +35,12 @@ async function render(img: HTMLImageElement, e: ImageEdits, mime = "image/png"):
   const rot = e.rotate;
   const swap = rot === 90 || rot === 270;
   const w0 = img.naturalWidth, h0 = img.naturalHeight;
-  const sw = Math.max(64, Math.round((swap ? h0 : w0) * e.scale));
-  const sh = Math.max(64, Math.round((swap ? w0 : h0) * e.scale));
+  // Crop first (fractions of the source), then rotate/scale.
+  const sx = Math.round(w0 * e.cropL), sy = Math.round(h0 * e.cropT);
+  const cw = Math.max(16, Math.round(w0 * (1 - e.cropL - e.cropR)));
+  const ch = Math.max(16, Math.round(h0 * (1 - e.cropT - e.cropB)));
+  const sw = Math.max(16, Math.round((swap ? ch : cw) * e.scale));
+  const sh = Math.max(16, Math.round((swap ? cw : ch) * e.scale));
   const canvas = document.createElement("canvas");
   canvas.width = sw; canvas.height = sh;
   const ctx = canvas.getContext("2d")!;
@@ -44,7 +50,7 @@ async function render(img: HTMLImageElement, e: ImageEdits, mime = "image/png"):
   ctx.scale(e.flipH ? -1 : 1, e.flipV ? -1 : 1);
   const dw = (swap ? sh : sw);
   const dh = (swap ? sw : sh);
-  ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+  ctx.drawImage(img, sx, sy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   return await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), mime, 0.92));
 }
 
@@ -83,15 +89,24 @@ export function ImageEditor({
     return () => { cancelled = true; };
   }, [img, edits]);
 
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onCancel]);
+
   const set = <K extends keyof ImageEdits>(k: K, v: ImageEdits[K]) =>
     setEdits((e) => ({ ...e, [k]: v }));
 
   const confirm = async () => {
     if (!img) return;
     setBusy(true);
-    const blob = await render(img, edits, "image/png");
+    // Keep the source format: a JPEG photo must not become a PNG.
+    const mime = ["image/jpeg", "image/png", "image/webp"].includes(file.type) ? file.type : "image/png";
+    const ext = mime === "image/jpeg" ? ".jpg" : mime === "image/webp" ? ".webp" : ".png";
+    const blob = await render(img, edits, mime);
     setBusy(false);
-    onConfirm(blob, file.name.replace(/\.(jpe?g|png|webp|gif|bmp)$/i, "") + ".png");
+    onConfirm(blob, file.name.replace(/\.(jpe?g|png|webp|gif|bmp)$/i, "") + ext);
   };
 
   return (
@@ -136,6 +151,11 @@ export function ImageEditor({
             <Range label="Invert"     min={0}   max={1}   step={1}    value={edits.invert}     onChange={(v) => set("invert", v)} />
             <Range label="Blur (px)"  min={0}   max={6}   step={0.25} value={edits.blur}       onChange={(v) => set("blur", v)} />
             <Range label="Scale"      min={0.25} max={1}  step={0.05} value={edits.scale}      onChange={(v) => set("scale", v)} />
+            <div className="mt-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Crop</div>
+            <Range label="Crop left"   min={0} max={0.45} step={0.01} value={edits.cropL} onChange={(v) => set("cropL", v)} />
+            <Range label="Crop right"  min={0} max={0.45} step={0.01} value={edits.cropR} onChange={(v) => set("cropR", v)} />
+            <Range label="Crop top"    min={0} max={0.45} step={0.01} value={edits.cropT} onChange={(v) => set("cropT", v)} />
+            <Range label="Crop bottom" min={0} max={0.45} step={0.01} value={edits.cropB} onChange={(v) => set("cropB", v)} />
             <div className="mt-1 flex flex-wrap gap-1.5">
               <Preset label="None"     onClick={() => setEdits({ ...DEFAULTS })} />
               <Preset label="Mono"     onClick={() => setEdits({ ...DEFAULTS, grayscale: 1, contrast: 1.1 })} />
