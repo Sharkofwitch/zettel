@@ -84,6 +84,9 @@ function padEmptyTasks(source: string): string {
  *  schemes the link renderer turns into in-app navigation. Code
  *  fences and inline code are left alone. */
 function linkifySource(source: string): string {
+  // A tag repeated in the body renders once: the second chip is
+  // noise, not information. First occurrence stays, repeats drop.
+  const seenTags = new Set<string>();
   const parts = source.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/g);
   return parts
     .map((part, i) => {
@@ -96,9 +99,12 @@ function linkifySource(source: string): string {
             .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, target, label) =>
               `[${label || target}](#wiki:${encodeURIComponent(String(target).trim())})`,
             )
-            .replace(/(?<![\w#\[(/])#([A-Za-z][\w/-]*)/g, (_m, tag) =>
-              `[#${tag}](#tag:${encodeURIComponent(tag)})`,
-            );
+            .replace(/(?<![\w#\[(/])#([A-Za-z][\w/-]*)/g, (_m, tag) => {
+              const key = String(tag).toLowerCase();
+              if (seenTags.has(key)) return "";
+              seenTags.add(key);
+              return `[#${tag}](#tag:${encodeURIComponent(tag)})`;
+            });
         })
         .join("");
     })

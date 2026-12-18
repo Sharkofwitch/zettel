@@ -197,8 +197,26 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
         if (e.key === "Enter") { setOverview(false); return; }
         return;
       }
-      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") setIndex((i) => Math.min(slides.length - 1, i + 1));
-      if (e.key === "ArrowLeft" || e.key === "PageUp") setIndex((i) => Math.max(0, i - 1));
+      // An overlong slide scrolls first: arrows and Page keys move
+      // through the slide until its end, only then change slides.
+      // (ArrowDown previously did nothing on stage and PageDown
+      // jumped straight past the unread lines.)
+      const denseEl = rootRef.current?.querySelector<HTMLElement>(".present-dense");
+      const scrollDense = (dir: 1 | -1, page: boolean): boolean => {
+        if (!denseEl) return false;
+        const max = denseEl.scrollHeight - denseEl.clientHeight;
+        if (max <= 1) return false;
+        const before = denseEl.scrollTop;
+        const step = page ? denseEl.clientHeight * 0.85 : 120;
+        denseEl.scrollTop = Math.min(max, Math.max(0, before + dir * step));
+        return Math.abs(denseEl.scrollTop - before) > 1;
+      };
+      if (e.key === "ArrowDown") { e.preventDefault(); if (!scrollDense(1, false)) setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); if (!scrollDense(-1, false)) setIndex((i) => Math.max(0, i - 1)); return; }
+      if (e.key === "PageDown") { e.preventDefault(); if (!scrollDense(1, true)) setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
+      if (e.key === "PageUp") { e.preventDefault(); if (!scrollDense(-1, true)) setIndex((i) => Math.max(0, i - 1)); return; }
+      if (e.key === "ArrowRight" || e.key === " ") setIndex((i) => Math.min(slides.length - 1, i + 1));
+      if (e.key === "ArrowLeft") setIndex((i) => Math.max(0, i - 1));
       if (e.key === "Home") setIndex(0);
       if (e.key === "End") setIndex(slides.length - 1);
       const k = e.key.toLowerCase();
@@ -436,6 +454,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
               {([
                 ["→ / Space", "Next slide"],
                 ["←", "Previous slide"],
+                ["↓ / ↑", "Scroll long slide, then change"],
                 ["1 – 9", "Jump to slide"],
                 ["F", "Fullscreen"],
                 ["L", "Laser pointer"],
@@ -511,7 +530,23 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
   if (dense) {
     return (
       <div ref={boxRef} className="absolute inset-0 overflow-hidden bg-surface">
-        <div className="present-dense h-full px-6 py-14 sm:px-12">
+        <div
+          className="present-dense h-full px-6 pb-24 pt-14 sm:px-12"
+          tabIndex={0}
+          aria-label="Long slide, scrollable"
+          style={{ touchAction: "pan-y" }}
+          onWheel={(e) => {
+            // Explicit: the wheel scrolls this slide, never the
+            // deck. Native scrolling should do this, but the
+            // stage's pointer handlers and fixed overlay left
+            // wheel delivery ambiguous in validation — lines
+            // 19-25 of a 25-line slide were unreachable.
+            const el = e.currentTarget;
+            const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? el.clientHeight : 1;
+            el.scrollTop += e.deltaY * unit;
+            e.stopPropagation();
+          }}
+        >
           {/* height:auto + flex-start, never the stage's height:100%
               centring: a centred flex column taller than its scroll
               box overflows past the top edge, and that overflow is

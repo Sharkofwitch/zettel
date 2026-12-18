@@ -692,7 +692,22 @@ function Index() {
     a.click();
     URL.revokeObjectURL(url);
   }
-  const baseName = () => filename.replace(/\.md$/i, "") || "zettel";
+  const baseName = () => {
+    const stem = filename.replace(/\.md$/i, "");
+    // A generic working name (untitled-5) makes a meaningless
+    // export file name; the note's title is the name the reader
+    // knows. A name the writer chose is respected as-is.
+    if (/^(untitled|shared|pasted|imported|blank)(-\d+)?$/i.test(stem)) {
+      const slug = noteTitle(active)
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s-]/gu, "")
+        .trim()
+        .replace(/\s+/g, "-")
+        .slice(0, 60);
+      if (slug && slug !== "untitled") return slug;
+    }
+    return stem || "zettel";
+  };
 
   const downloadMd = async () => {
     // Images travel as data URLs so the file is complete anywhere.
@@ -1069,9 +1084,16 @@ ${EXPORT_HEAD}
       const frac = endLine > startLine
         ? Math.min(1, Math.max(0, (line - startLine) / (endLine - startLine)))
         : 0;
+      // Interpolate over the distance to the next block's top,
+      // not the block's own height: margins and blank lines are
+      // part of the line span, and ignoring them drifted the
+      // preview several paragraphs mid-document.
+      const span = next
+        ? Math.max(1, next.getBoundingClientRect().top - target.getBoundingClientRect().top)
+        : target.offsetHeight;
       const top = preview.scrollTop
         + target.getBoundingClientRect().top - preview.getBoundingClientRect().top
-        + frac * target.offsetHeight - 12;
+        + frac * span - 12;
       preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
       paneScroll.current.preview = preview.scrollTop;
     }
@@ -1111,6 +1133,13 @@ ${EXPORT_HEAD}
         const { line, source } = paneScroll.current;
         const ta = editorRef.current;
         if (ta) {
+          // Landing at the right scroll position is not enough:
+          // after Live -> Write the focus stayed on the mode
+          // button and typing did nothing. Focus the editor
+          // (without scrolling) before placing caret and scroll.
+          if (mode === "write" || mode === "split" || (mode === "live" && liveEditing)) {
+            ta.focus({ preventScroll: true });
+          }
           if (source === "preview" && line > 1) {
             scrollEditorToLine(line);
             const offset = text.split("\n").slice(0, Math.floor(line) - 1)
@@ -1126,12 +1155,17 @@ ${EXPORT_HEAD}
         }
         const preview = previewRef.current;
         if (preview && line > 1) jumpToLine(line);
-        else if (preview && paneScroll.current.preview > 0) preview.scrollTop = paneScroll.current.preview;
+        else if (preview) preview.scrollTop = paneScroll.current.preview;
+        // A fresh note (template, quick open, library switch)
+        // opens at the top: paneScroll was reset on activation,
+        // but the panes kept the previous note's scroll because
+        // this effect only ran on mode changes.
+        if (line <= 1 && ta && paneScroll.current.editor === 0) ta.scrollTop = 0;
       });
     });
     return () => { cancelAnimationFrame(raf); cancelAnimationFrame(raf2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, liveEditing]);
+  }, [mode, liveEditing, activeId]);
 
   const onOutlineJump = (at: number, line: number) => {
     setTopLine(line);
@@ -1308,8 +1342,11 @@ ${EXPORT_HEAD}
             const nextLine = i + 1 < els.length
               ? Number(els[i + 1].dataset.line) || startLine + 1
               : startLine + 1;
-            const frac = rect.height > 0
-              ? Math.min(1, Math.max(0, (pTop + 12 - rect.top) / rect.height))
+            const span = i + 1 < els.length
+              ? Math.max(1, els[i + 1].getBoundingClientRect().top - rect.top)
+              : rect.height;
+            const frac = span > 0
+              ? Math.min(1, Math.max(0, (pTop + 12 - rect.top) / span))
               : 0;
             line = startLine + frac * Math.max(0, nextLine - startLine);
           } else break;
@@ -1767,6 +1804,7 @@ ${EXPORT_HEAD}
             else if (cmd === "settings") setSettingsOpen(true);
             else if (cmd === "share") void shareLink();
             else if (cmd === "snapshot") snapshot("manual");
+            else if (cmd === "templates") setDocPanelOpen(true);
           }}
         />
       )}
@@ -1931,6 +1969,7 @@ function QuickOpen({
     { id: "share", label: "Copy share link", hint: "" },
     { id: "export", label: "Export…", hint: "" },
     { id: "snapshot", label: "Snapshot now", hint: shortcutKeys("snapshot") },
+    { id: "templates", label: "Templates…", hint: "" },
     { id: "settings", label: "Settings…", hint: "" },
   ];
   const query = q.trim().toLowerCase();

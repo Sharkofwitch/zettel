@@ -299,7 +299,9 @@ export function ProductPage() {
           continue;
         }
         const total = Math.max(1, rect.height - vh);
-        const p = Math.min(1, Math.max(0, -rect.top / total));
+        // At or above the scene top the progress is exactly 0 —
+        // the hero is fully opaque there, never a leftover fade.
+        const p = rect.top >= 0 ? 0 : Math.min(1, Math.max(0, -rect.top / total));
         scene.style.setProperty("--p", p.toFixed(4));
       }
     };
@@ -310,15 +312,35 @@ export function ProductPage() {
       measure();
       onScroll();
     };
+    // --p must never stick at a mid-scene value: the hero stayed
+    // washed out after scrolling back up and after reload (scroll
+    // restoration lands mid-scene, and a lone rAF update can be
+    // coalesced away). Recompute on scrollend, pageshow, load,
+    // visibility return and visual-viewport changes too, and run
+    // the first update after layout settles.
+    const settle = () => { measure(); update(); };
     measure();
     update();
+    requestAnimationFrame(() => requestAnimationFrame(settle));
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scrollend", settle);
+    window.addEventListener("pageshow", settle);
+    window.addEventListener("load", settle);
     window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", settle);
+    window.visualViewport?.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("scroll", onScroll);
     return () => {
       io.disconnect();
       window.clearTimeout(revealFallback);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scrollend", settle);
+      window.removeEventListener("pageshow", settle);
+      window.removeEventListener("load", settle);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", settle);
+      window.visualViewport?.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
@@ -354,7 +376,7 @@ export function ProductPage() {
             className="pp-anim mx-auto max-w-5xl text-center"
             style={{
               transform: "translateY(calc(var(--p) * -72px)) scale(calc(1 - var(--p) * 0.05))",
-              opacity: "max(0, calc(1 - var(--p) * 1.5))",
+              opacity: "max(0, calc(1 - max(0, calc(var(--p) - 0.18)) * 1.9))",
             }}
           >
             <Eyebrow>Write · Present · Publish</Eyebrow>

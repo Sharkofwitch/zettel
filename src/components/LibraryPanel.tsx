@@ -174,7 +174,7 @@ export function LibraryPanel({
                   </button>
                 )}
                 {confirmDeleteId === n.id && (
-                  <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-background px-1 py-0.5 shadow-soft">
+                  <span className="mt-2 flex items-center gap-1">
                     <button
                       onClick={() => { setConfirmDeleteId(null); onDelete(n.id); }}
                       aria-label={`Confirm delete ${noteTitle(n)}`}
