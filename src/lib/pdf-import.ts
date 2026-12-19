@@ -30,8 +30,15 @@ function reinjectMath(text: string): string {
     return `$$\n${inner}\n$$`;
   }
   // Wrap obvious LaTeX-token chunks. Conservative: only when the token list dominates.
-  if (/\\(frac|sum|int|sqrt|alpha|beta|gamma|theta|infty|pi|cdot|leq|geq|neq|approx|in|forall|exists)/.test(text)) {
-    return text.replace(/(\\[A-Za-z]+(?:\{[^{}]*\})*(?:\s*[\^_]\{[^{}]*\})?(?:\s*\\[A-Za-z]+(?:\{[^{}]*\})?)*)/g, (m) => `$${m}$`);
+  if (
+    /\\(frac|sum|int|sqrt|alpha|beta|gamma|theta|infty|pi|cdot|leq|geq|neq|approx|in|forall|exists)/.test(
+      text,
+    )
+  ) {
+    return text.replace(
+      /(\\[A-Za-z]+(?:\{[^{}]*\})*(?:\s*[\^_]\{[^{}]*\})?(?:\s*\\[A-Za-z]+(?:\{[^{}]*\})?)*)/g,
+      (m) => `$${m}$`,
+    );
   }
   return text;
 }
@@ -116,11 +123,7 @@ async function imageToPngBlob(img: any): Promise<Blob | null> {
   }
 }
 
-export type PdfImportResult = {
-  markdown: string;
-  pages: number;
-  images: number;
-};
+export type PdfImportResult = { markdown: string; pages: number; images: number };
 
 export async function pdfToMarkdown(file: File | ArrayBuffer): Promise<string> {
   const r = await pdfToMarkdownRich(file);
@@ -178,7 +181,12 @@ export async function pdfToMarkdownRich(file: File | ArrayBuffer): Promise<PdfIm
     const base = [...freq.entries()].sort((a, b) => b[1] - a[1])[0][0];
 
     let buf = "";
-    const flush = () => { if (buf.trim()) { out.push(reinjectMath(buf.trim())); buf = ""; } };
+    const flush = () => {
+      if (buf.trim()) {
+        out.push(reinjectMath(buf.trim()));
+        buf = "";
+      }
+    };
     for (const { text, h } of rendered) {
       const ratio = h / base;
       if (ratio >= 1.45) {

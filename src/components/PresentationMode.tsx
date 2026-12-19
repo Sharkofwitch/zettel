@@ -1,51 +1,151 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
+import { SlideLayout } from "./SlideLayout";
+import { findImages } from "@/lib/image-syntax";
+import { preloadImageSrc, preloadZettelImage } from "@/lib/image-store";
+import { splitSlides, exportPptx, SLIDE_THEMES, type SlideTheme } from "@/lib/slides";
+import {
+  classifySlide,
+  displayBody,
+  LAYOUT_NAMES,
+  type ClassifiedSlide,
+  type SlideLayoutName,
+} from "@/lib/slide-layout";
 
 type Props = {
   source: string;
+  /** Note title for the presenter bar — never the working file
+   *  name (untitled-4 tells the presenter nothing). */
+  title: string;
   filename: string;
   features: MdFeatures;
   onClose: () => void;
+  /** Auto-layout on/off (settings). Off = the centred stack. */
+  autoLayout?: boolean;
+  /** Add image files to a slide; resolves a message + undo. */
+  onAddImages?: (
+    files: File[],
+    slideIndex: number,
+  ) => Promise<{ message: string; undo?: () => void } | null>;
+  /** Open the image-from-URL dialog for a slide. */
+  onRequestImageUrl?: (slideIndex: number) => void;
+  /** Write a layout directive into a slide. */
+  onSetLayout?: (slideIndex: number, layout: SlideLayoutName | "auto") => void;
+  /** Slide theme, one tap in the More menu. */
+  slideTheme?: SlideTheme;
+  onSetSlideTheme?: (theme: SlideTheme) => void;
+  /** Titles deck: headings are slides, paragraphs are notes. */
+  titlesDeck?: boolean;
+  onToggleTitlesDeck?: () => void;
+  /** Show speaker notes as subtitles on the stage. */
+  subtitles?: boolean;
 };
-
-type Slide = { title: string; body: string };
-
-function splitSlides(source: string): Slide[] {
-  const explicit = source.split(/\n\s*---\s*\n/g).map((s) => s.trim()).filter(Boolean);
-  const chunks =
-    explicit.length > 1 ? explicit : source.split(/\n(?=#{1,2}\s+)/g).map((s) => s.trim()).filter(Boolean);
-  const slides = (chunks.length ? chunks : [source]).map((body, i) => ({
-    title: body.match(/^#{1,3}\s+(.+)$/m)?.[1]?.trim() || `Slide ${i + 1}`,
-    body,
-  }));
-  return slides.length ? slides : [{ title: "Untitled", body: "# Untitled" }];
-}
 
 type Tool = "cursor" | "laser" | "pen";
 
-export function PresentationMode({ source, filename, features, onClose }: Props) {
-  const slides = useMemo(() => splitSlides(source), [source]);
+export function PresentationMode({
+  source,
+  title,
+  filename,
+  features,
+  onClose,
+  autoLayout = true,
+  onAddImages,
+  onRequestImageUrl,
+  onSetLayout,
+  slideTheme = "paper",
+  onSetSlideTheme,
+  titlesDeck,
+  onToggleTitlesDeck,
+  subtitles: subtitlesProp = false,
+}: Props) {
+  const [subtitles, setSubtitles] = useState(subtitlesProp);
+  const slides = useMemo(() => splitSlides(source, autoLayout), [source, autoLayout]);
+  const [dragOver, setDragOver] = useState(false);
+  const [notice, setNotice] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [layoutMenu, setLayoutMenu] = useState(false);
   const [index, setIndex] = useState(0);
+  const prevIndex = useRef(0);
+  const dirRef = useRef<1 | -1>(1);
+  // Latch the direction at navigation time. Deriving it per render
+  // (index >= prev) flipped back to +1 on the very next render —
+  // the presenter timer ticks every second — swapping the class
+  // to zet-slide-in mid-animation and restarting a Previous
+  // transition from the right, exactly like Next.
+  if (index !== prevIndex.current) {
+    dirRef.current = index > prevIndex.current ? 1 : -1;
+    prevIndex.current = index;
+  }
+  const slideDir = dirRef.current;
   const [tool, setTool] = useState<Tool>("cursor");
-  const [penColor, setPenColor] = useState("#ef4444");
+  const [penColor, setPenColor] = useState("#b08d4f");
   const [chromeHidden, setChromeHidden] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  // The timer runs from the moment the deck opens; pausing is
+  // one key (T) or the More menu, and the bar says "paused"
+  // whenever it is not running.
   const [running, setRunning] = useState(true);
+  const [targetMin, setTargetMin] = useState(0); // 0 = no target
   const [notesOpen, setNotesOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [exporting, setExporting] = useState<"pptx" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [overview, setOverview] = useState(false);
+  const [more, setMore] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const laserRef = useRef<HTMLDivElement>(null);
   const active = slides[Math.min(index, slides.length - 1)];
 
-  // ── timer ────────────────────────────────────────────────
+  // Decode the neighbouring slides' images before they are shown,
+  // so a slide change never waits on the decoder or flashes a
+  // placeholder. Overview preloads the whole deck once.
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => setElapsed((e) => e + 1), 1000);
+    const bodies = overview
+      ? slides.map((sl) => sl.body)
+      : [slides[index - 1]?.body, slides[index + 1]?.body, slides[index + 2]?.body];
+    for (const body of bodies) {
+      if (!body) continue;
+      for (const img of findImages(body)) {
+        if (img.src.startsWith("zettel://")) preloadZettelImage(img.src);
+        else if (/^(https?:|data:image\/)/i.test(img.src)) preloadImageSrc(img.src);
+      }
+    }
+  }, [index, overview, slides]);
+
+  // ── timer ────────────────────────────────────────────────
+  // Timestamp-based, running from the moment the deck opens:
+  // elapsed derives from the start stamp, so a throttled or
+  // coalesced interval can never leave it sitting at 00:00.
+  const startedAt = useRef<number | null>(null);
+  const banked = useRef(0);
+  useEffect(() => {
+    if (!running) {
+      startedAt.current = null;
+      return;
+    }
+    if (startedAt.current === null) startedAt.current = Date.now();
+    const tick = () => {
+      if (startedAt.current !== null) {
+        setElapsed(banked.current + Math.floor((Date.now() - startedAt.current) / 1000));
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
+  }, [running]);
+  const toggleTimer = useCallback(() => {
+    if (running && startedAt.current !== null) {
+      banked.current += Math.floor((Date.now() - startedAt.current) / 1000);
+      setElapsed(banked.current);
+    }
+    setRunning((r) => !r);
+  }, [running]);
+  const resetTimer = useCallback(() => {
+    banked.current = 0;
+    startedAt.current = running ? Date.now() : null;
+    setElapsed(0);
   }, [running]);
 
   // ── auto-hide chrome after inactivity ────────────────────
@@ -79,14 +179,39 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
 
-  // ── clear canvas whenever the slide changes ──────────────
-  const clearInk = useCallback(() => {
+  // Ink belongs to its slide: strokes are kept per slide and redrawn
+  // on return, resize and tool change instead of being wiped.
+  type Stroke = { color: string; points: { x: number; y: number }[] };
+  const [ink, setInk] = useState<Record<number, Stroke[]>>({});
+  const inkRef = useRef(ink);
+  inkRef.current = ink;
+  const redrawInk = useCallback(() => {
     const c = canvasRef.current;
-    if (!c) return;
+    const stage = stageRef.current;
+    if (!c || !stage) return;
     const ctx = c.getContext("2d");
-    ctx?.clearRect(0, 0, c.width, c.height);
-  }, []);
-  useEffect(() => { clearInk(); }, [index, clearInk]);
+    if (!ctx) return;
+    const r = stage.getBoundingClientRect();
+    ctx.clearRect(0, 0, r.width, r.height);
+    for (const stroke of inkRef.current[index] ?? []) {
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      stroke.points.forEach((pt, i) =>
+        i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
+      );
+      ctx.stroke();
+    }
+  }, [index]);
+  const clearInk = useCallback(() => setInk((prev) => ({ ...prev, [index]: [] })), [index]);
+  const undoInk = useCallback(() => {
+    setInk((prev) => ({ ...prev, [index]: (prev[index] ?? []).slice(0, -1) }));
+  }, [index]);
+  useEffect(() => {
+    redrawInk();
+  }, [ink, redrawInk, tool]);
 
   // ── resize canvas to stage ───────────────────────────────
   useEffect(() => {
@@ -100,13 +225,14 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       c.style.width = `${r.width}px`;
       c.style.height = `${r.height}px`;
       const ctx = c.getContext("2d");
-      ctx?.scale(devicePixelRatio, devicePixelRatio);
+      ctx?.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      redrawInk();
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(stage);
     return () => ro.disconnect();
-  }, [tool]);
+  }, [tool, redrawInk]);
 
   // ── laser + drawing pointer handlers ─────────────────────
   const drawing = useRef(false);
@@ -122,16 +248,17 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       laserRef.current.style.opacity = "1";
     }
     if (tool === "pen" && drawing.current && last.current) {
-      const ctx = canvasRef.current?.getContext("2d");
-      if (!ctx) return;
-      ctx.strokeStyle = penColor;
-      ctx.lineWidth = 3;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(last.current.x, last.current.y);
-      ctx.lineTo(x, y);
-      ctx.stroke();
+      const from = last.current;
+      setInk((prev) => {
+        const strokes = [...(prev[index] ?? [])];
+        const current = strokes[strokes.length - 1];
+        if (current && current.color === penColor) {
+          strokes[strokes.length - 1] = { ...current, points: [...current.points, { x, y }] };
+        } else {
+          strokes.push({ color: penColor, points: [from, { x, y }] });
+        }
+        return { ...prev, [index]: strokes };
+      });
       last.current = { x, y };
     }
   };
@@ -141,9 +268,16 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
     const r = stage.getBoundingClientRect();
     drawing.current = true;
     last.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    setInk((prev) => ({
+      ...prev,
+      [index]: [...(prev[index] ?? []), { color: penColor, points: [last.current!] }],
+    }));
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
-  const onPointerUp = () => { drawing.current = false; last.current = null; };
+  const onPointerUp = () => {
+    drawing.current = false;
+    last.current = null;
+  };
   const onPointerLeave = () => {
     if (laserRef.current) laserRef.current.style.opacity = "0";
     drawing.current = false;
@@ -153,12 +287,101 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   // ── keyboard ─────────────────────────────────────────────
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (e.key === "Escape") {
+        // Capture phase + stopPropagation: Escape always leaves the
+        // innermost layer (menu, overview, help), never the deck,
+        // whatever element currently has focus.
+        e.preventDefault();
+        e.stopPropagation();
+        if (more) {
+          setMore(false);
+          return;
+        }
+        if (notesOpen) {
+          setNotesOpen(false);
+          return;
+        }
+        if (overview) {
+          setOverview(false);
+          return;
+        }
+        if (helpOpen) {
+          setHelpOpen(false);
+          return;
+        }
         if (document.fullscreenElement) return; // let browser handle
         onClose();
+        return;
       }
-      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") setIndex((i) => Math.min(slides.length - 1, i + 1));
-      if (e.key === "ArrowLeft" || e.key === "PageUp") setIndex((i) => Math.max(0, i - 1));
+      if (overview) {
+        const k0 = e.key.toLowerCase();
+        if (k0 === "g" || k0 === "o") {
+          setOverview(false);
+          return;
+        }
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+          e.preventDefault();
+          setIndex((i) => Math.min(slides.length - 1, i + 1));
+          return;
+        }
+        if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+          e.preventDefault();
+          setIndex((i) => Math.max(0, i - 1));
+          return;
+        }
+        if (e.key === "Enter") {
+          setOverview(false);
+          return;
+        }
+        return;
+      }
+      // An overlong slide scrolls first: arrows and Page keys move
+      // through the slide until its end, only then change slides.
+      // (ArrowDown previously did nothing on stage and PageDown
+      // jumped straight past the unread lines.)
+      const denseEl = rootRef.current?.querySelector<HTMLElement>(".present-dense");
+      const scrollDense = (dir: 1 | -1, page: boolean): boolean => {
+        if (!denseEl) return false;
+        const max = denseEl.scrollHeight - denseEl.clientHeight;
+        // A dense slide exists: arrows/Page keys belong to it
+        // until its very end (or start), even if layout has not
+        // settled enough for scrollHeight to exceed the box yet.
+        // Returning false early changed slides before the last
+        // lines of a 25-line single-block slide were shown.
+        if (dir > 0 && denseEl.scrollTop >= max - 2 && max > 1) return false;
+        if (dir < 0 && denseEl.scrollTop <= 2) return false;
+        const before = denseEl.scrollTop;
+        const step = page ? denseEl.clientHeight * 0.85 : 120;
+        denseEl.scrollTop = Math.min(Math.max(0, max), Math.max(0, before + dir * step));
+        return true;
+      };
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!scrollDense(1, false)) setIndex((i) => Math.min(slides.length - 1, i + 1));
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!scrollDense(-1, false)) setIndex((i) => Math.max(0, i - 1));
+        return;
+      }
+      if (e.key === "PageDown") {
+        e.preventDefault();
+        if (!scrollDense(1, true)) setIndex((i) => Math.min(slides.length - 1, i + 1));
+        return;
+      }
+      if (e.key === "PageUp") {
+        e.preventDefault();
+        if (!scrollDense(-1, true)) setIndex((i) => Math.max(0, i - 1));
+        return;
+      }
+      if (e.key === "ArrowRight" || (e.key === " " && !(target instanceof HTMLButtonElement))) {
+        if (e.key === " ") e.preventDefault();
+        setIndex((i) => Math.min(slides.length - 1, i + 1));
+      }
+      if (e.key === "ArrowLeft") setIndex((i) => Math.max(0, i - 1));
       if (e.key === "Home") setIndex(0);
       if (e.key === "End") setIndex(slides.length - 1);
       const k = e.key.toLowerCase();
@@ -167,211 +390,622 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       if (k === "p") setTool((t) => (t === "pen" ? "cursor" : "pen"));
       if (k === "c") clearInk();
       if (k === "n") setNotesOpen((n) => !n);
-      if (k === "t") setRunning((r) => !r);
+      if (k === "g" || k === "o") setOverview((v) => !v);
+      if (k === "t") toggleTimer();
       if (k === "?") setHelpOpen((v) => !v);
       const digit = Number(e.key);
-      if (!Number.isNaN(digit) && digit >= 1 && digit <= 9) setIndex(Math.min(slides.length - 1, digit - 1));
+      if (!Number.isNaN(digit) && digit >= 1 && digit <= 9)
+        setIndex(Math.min(slides.length - 1, digit - 1));
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [slides.length, onClose, toggleFullscreen, clearInk]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen, toggleTimer]);
 
-  // ── PPTX export ──────────────────────────────────────────
-  const exportPptx = useCallback(async () => {
+  // ── PPTX export: the one shared implementation ──────────
+  const exportPptxLocal = useCallback(async () => {
     setExporting("pptx");
     try {
-      const mod = await import("pptxgenjs");
-      const PptxGenJS = (mod as any).default ?? mod;
-      const pptx = new PptxGenJS();
-      pptx.title = filename.replace(/\.md$/i, "");
-      pptx.author = "zettel";
-      pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5
-
-      slides.forEach((s) => {
-        const slide = pptx.addSlide();
-        slide.background = { color: "FFFFFF" };
-        const body = s.body
-          .replace(/^#{1,6}\s+.*$/m, "")
-          .replace(/```[\s\S]*?```/g, (m) => m.replace(/```/g, "").trim())
-          .replace(/^\s*[-*]\s+/gm, "• ")
-          .replace(/^\s*\d+\.\s+/gm, (m) => m)
-          .replace(/\*\*(.+?)\*\*/g, "$1")
-          .replace(/\*(.+?)\*/g, "$1")
-          .replace(/`([^`]+)`/g, "$1")
-          .replace(/!\[[^\]]*]\([^)]+\)/g, "")
-          .replace(/\[([^\]]+)]\(([^)]+)\)/g, "$1 ($2)")
-          .trim();
-        slide.addText(s.title, {
-          x: 0.5, y: 0.4, w: 12.3, h: 1.0,
-          fontSize: 36, bold: true, fontFace: "Calibri", color: "0D0D0D",
-        });
-        slide.addText(body || " ", {
-          x: 0.5, y: 1.6, w: 12.3, h: 5.4,
-          fontSize: 20, fontFace: "Calibri", color: "1F2937", valign: "top",
-          paraSpaceAfter: 8,
-        });
-        slide.addText(`${filename.replace(/\.md$/i, "")}`, {
-          x: 0.5, y: 7.05, w: 6, h: 0.3, fontSize: 10, color: "9CA3AF",
-        });
+      const { warnings } = await exportPptx(source, filename, autoLayout, slideTheme);
+      setNotice({
+        message: warnings.length
+          ? `PowerPoint exported. ${warnings.join(" ")}`
+          : "PowerPoint exported — notes are in the notes field.",
       });
-
-      await pptx.writeFile({ fileName: `${filename.replace(/\.md$/i, "") || "presentation"}.pptx` });
+    } catch (e: any) {
+      setNotice({ message: `PPTX failed: ${e?.message ?? e}` });
     } finally {
       setExporting(null);
     }
-  }, [filename, slides]);
+  }, [filename, source, autoLayout, slideTheme]);
+
+  // Adding an image is the one write Present makes: an explicit
+  // drop, paste or menu choice, applied to the current slide,
+  // announced with an undo. No caret, no mode surprise.
+  const addImagesHere = useCallback(async (files: File[]) => {
+    if (!onAddImages || !files.length) return;
+    const result = await onAddImages(files, index);
+    if (result) setNotice(result);
+  }, [onAddImages, index]);
+  const pickImageHere = useCallback(() => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.multiple = true;
+    inp.onchange = () => {
+      const files = Array.from(inp.files ?? []);
+      if (files.length) void addImagesHere(files);
+    };
+    inp.click();
+  }, [addImagesHere]);
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), notice.undo ? 7000 : 5200);
+    return () => window.clearTimeout(t);
+  }, [notice]);
 
   const timeStr = useMemo(() => {
     const m = Math.floor(elapsed / 60), s = elapsed % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }, [elapsed]);
 
-  const notes = useMemo(() => {
-    const m = active.body.match(/<!--\s*notes?:\s*([\s\S]*?)-->/i);
-    return m?.[1]?.trim() ?? "";
-  }, [active]);
+  const notes = active.notes;
+  const next = slides[index + 1];
+
+  // No page scrollbar behind the stage.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const atStart = index <= 0;
+  const atEnd = index >= slides.length - 1;
 
   return (
-    <section ref={rootRef} className="fixed inset-0 z-[70] bg-background text-foreground">
-      <div className="flex h-full flex-col">
-        {/* ─── top bar ─── */}
-        <header className={`flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface/90 px-3 backdrop-blur transition-opacity sm:px-5 ${chromeHidden && fullscreen ? "opacity-0" : "opacity-100"}`}>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold tracking-tight">Presentation</div>
-            <div className="truncate text-[11px] text-muted-foreground">
-              {filename.replace(/\.md$/i, "")} · slide {index + 1} of {slides.length} · <span className="tabular-nums">{timeStr}</span>
+    <section
+      ref={rootRef}
+      className={`slide-theme-${slideTheme} fixed inset-0 z-[70] overflow-hidden bg-surface text-foreground`}
+      onDragOver={(e) => {
+        if (onAddImages && Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          setDragOver(true);
+        }
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const files = Array.from(e.dataTransfer.files ?? []);
+        if (files.length) void addImagesHere(files);
+      }}
+      onPaste={(e) => {
+        const files = Array.from(e.clipboardData?.items ?? [])
+          .filter((it) => it.type.startsWith("image/"))
+          .map((it) => it.getAsFile())
+          .filter((f): f is File => !!f);
+        if (files.length) {
+          e.preventDefault();
+          void addImagesHere(files);
+        }
+      }}
+    >
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-background/60">
+          <div className="sheet rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center">
+            <div className="text-base font-medium tracking-tight">
+              Add image to slide {index + 1}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              It lands at the end of this slide; the layout adjusts.
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <ToolBtn active={tool === "laser"} onClick={() => setTool((t) => (t === "laser" ? "cursor" : "laser"))} title="Laser pointer (L)">
-              <LaserIcon />
-            </ToolBtn>
-            <ToolBtn active={tool === "pen"} onClick={() => setTool((t) => (t === "pen" ? "cursor" : "pen"))} title="Draw (P)">
-              <PenIcon />
-            </ToolBtn>
-            {tool === "pen" && (
-              <div className="flex items-center gap-1 rounded-full bg-muted/60 p-0.5">
-                {["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#111827"].map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setPenColor(c)}
-                    style={{ background: c }}
-                    className={`h-4 w-4 rounded-full ring-1 ring-black/10 ${penColor === c ? "outline outline-2 outline-foreground/60" : ""}`}
-                  />
-                ))}
-                <button onClick={clearInk} title="Clear ink (C)" className="ml-1 rounded-full bg-background px-2 py-0.5 text-[10px] hover:bg-muted">Clear</button>
+        </div>
+      )}
+      {notice && (
+        <div className="absolute inset-x-0 bottom-20 z-50 flex justify-center px-3">
+          <div className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop">
+            <span className="min-w-0">{notice.message}</span>
+            {notice.undo && (
+              <button
+                onClick={() => {
+                  notice.undo?.();
+                  setNotice(null);
+                }}
+                className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background"
+              >
+                Undo
+              </button>
+            )}
+            <button
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss"
+              className="shrink-0 rounded-full px-2 py-1 text-muted-foreground hover:text-foreground"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="flex h-full flex-col">
+        {/* ─── stage: the slide fills the viewport ─── */}
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={stageRef}
+            onPointerMove={onPointerMove}
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerLeave={onPointerLeave}
+            className="present-frame relative"
+            style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
+          >
+            <ScaledSlide
+              body={active.body}
+              classified={active.classified}
+              features={features}
+              animate
+              dir={slideDir}
+              slideKey={index}
+            />
+            {subtitles && notes && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+                <p className="max-w-3xl rounded-2xl bg-black/55 px-4 py-2 text-center text-[15px] leading-6 text-[#f7f2e9]">
+                  {notes.length > 280 ? `${notes.slice(0, 280)}…` : notes}
+                </p>
               </div>
             )}
-            <div className="mx-1 h-5 w-px bg-border" />
-            <button onClick={() => setRunning((r) => !r)} title="Timer (T)" className="rounded-md border border-border px-2 py-1 text-[11px] tabular-nums hover:bg-muted">
-              {running ? "Pause" : "Resume"} · {timeStr}
-            </button>
-            <button onClick={() => { setElapsed(0); }} title="Reset timer" className="rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted">↺</button>
-            <div className="mx-1 h-5 w-px bg-border" />
-            <button onClick={() => setNotesOpen((n) => !n)} title="Notes (N)" className={`rounded-md border border-border px-2 py-1 text-[11px] ${notesOpen ? "bg-muted" : "hover:bg-muted"}`}>Notes</button>
-            <button onClick={exportPptx} disabled={!!exporting} title="Export as PowerPoint (.pptx)" className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-muted disabled:opacity-50">
-              {exporting === "pptx" ? "Exporting…" : ".pptx"}
-            </button>
-            <button onClick={() => window.print()} className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-muted">Print</button>
-            <button onClick={toggleFullscreen} title="Fullscreen (F)" className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-muted">
-              {fullscreen ? "Exit full" : "Fullscreen"}
-            </button>
-            <button onClick={() => setHelpOpen(true)} title="Shortcuts (?)" className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted">?</button>
-            <button onClick={onClose} className="rounded-md bg-foreground px-3 py-1 text-[11px] font-medium text-background hover:opacity-90">Close</button>
-          </div>
-        </header>
-
-        {/* ─── stage + sidebar ─── */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[210px_1fr]">
-          <aside className={`scroll-clean order-2 flex gap-2 overflow-x-auto border-t border-border bg-muted/25 p-2 transition-opacity md:order-1 md:block md:overflow-y-auto md:border-r md:border-t-0 ${chromeHidden && fullscreen ? "md:opacity-0" : ""}`}>
-            {slides.map((slide, i) => (
-              <button
-                key={`${slide.title}-${i}`}
-                onClick={() => setIndex(i)}
-                className={`min-w-[150px] rounded-lg border p-2 text-left transition md:mb-2 md:min-w-0 md:w-full ${i === index ? "border-primary bg-primary/10" : "border-border bg-surface hover:bg-muted"}`}
-              >
-                <div className="mb-1 text-[10px] font-medium text-muted-foreground">{String(i + 1).padStart(2, "0")}</div>
-                <div className="line-clamp-2 text-xs font-semibold tracking-tight">{slide.title}</div>
-              </button>
-            ))}
-          </aside>
-
-          <div className="order-1 grid min-h-0 place-items-center bg-background p-3 md:order-2 md:p-8">
+            <canvas ref={canvasRef} className="pointer-events-none absolute inset-0" />
             <div
-              ref={stageRef}
-              onPointerMove={onPointerMove}
-              onPointerDown={onPointerDown}
-              onPointerUp={onPointerUp}
-              onPointerLeave={onPointerLeave}
-              className="present-frame relative"
-              style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
-            >
-              <article className="present-slide scroll-clean overflow-y-auto">
-                <MarkdownPreview source={active.body} features={features} />
-              </article>
-              <canvas
-                ref={canvasRef}
-                className="pointer-events-none absolute inset-0 rounded-2xl"
-              />
-              {/* laser dot */}
-              <div
-                ref={laserRef}
-                aria-hidden
-                className="pointer-events-none absolute left-0 top-0 -ml-3 -mt-3 h-6 w-6 rounded-full opacity-0 transition-opacity"
-                style={{
-                  background: "radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.6) 40%, rgba(239,68,68,0) 70%)",
-                  boxShadow: "0 0 18px 6px rgba(239,68,68,0.55)",
-                  display: tool === "laser" ? "block" : "none",
-                }}
-              />
-              <div className="present-count">{index + 1} / {slides.length}</div>
-            </div>
-
-            <div className={`mt-3 flex items-center gap-2 transition-opacity md:mt-4 ${chromeHidden && fullscreen ? "opacity-0" : "opacity-100"}`}>
-              <button className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted" onClick={() => setIndex((i) => Math.max(0, i - 1))}>‹ Prev</button>
-              <button className="rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90" onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}>Next ›</button>
-            </div>
+              ref={laserRef}
+              aria-hidden
+              className="pointer-events-none absolute left-0 top-0 -ml-3 -mt-3 h-6 w-6 rounded-full opacity-0 transition-opacity"
+              style={{
+                background: "radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.6) 40%, rgba(239,68,68,0) 70%)",
+                boxShadow: "0 0 18px 6px rgba(239,68,68,0.55)",
+                display: tool === "laser" ? "block" : "none",
+              }}
+            />
           </div>
+
+          {/* ─── overview: 16:9 filmstrip grid ─── */}
+          {overview && (
+            <div className="scroll-clean absolute inset-0 z-20 overflow-y-auto bg-background p-4 sm:p-8">
+              <div className="mx-auto max-w-5xl">
+                <div className="mb-5 flex items-center justify-between">
+                  <div className="font-serif text-2xl font-semibold">All slides</div>
+                  <button
+                    onClick={() => setOverview(false)}
+                    className="sheet rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Back · G
+                  </button>
+                </div>
+                <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {slides.map((slide, i) => (
+                    <button
+                      key={`${slide.title}-${i}`}
+                      onClick={() => {
+                        setIndex(i);
+                        setOverview(false);
+                      }}
+                      className="group block w-full p-0 text-left"
+                    >
+                      {/* The thumbnail itself is exactly 16:9 and the
+                          slide fills it edge to edge. The caption sits
+                          below the card like a filmstrip label — as an
+                          overlay pill it covered the quote on dense
+                          slides. Selection is an inset shadow, not an
+                          outline, so the measured card stays 16:9. */}
+                      <div
+                        style={{ aspectRatio: "16 / 9" }}
+                        className={`sheet relative w-full overflow-hidden rounded-2xl ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
+                      >
+                        <div
+                          className="pointer-events-none absolute inset-0 bg-surface"
+                          aria-hidden="true"
+                        >
+                          <ScaledSlide
+                            body={slide.body}
+                            classified={slide.classified}
+                            features={features}
+                            thumb
+                          />
+                        </div>
+                      </div>
+                      <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                        <span className="shrink-0 tabular-nums">
+                          {String(i + 1).padStart(2, "0")} / {slides.length}
+                        </span>
+                        <span className="truncate normal-case tracking-normal text-foreground/75">
+                          {slide.title}
+                        </span>
+                        <span className="ml-auto shrink-0 normal-case tracking-normal">
+                          {slide.classified.layout}
+                          {slide.classified.long ? " · long" : ""}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ─── notes drawer ─── */}
         {notesOpen && (
-          <div className="border-t border-border bg-muted/30 px-4 py-3 text-[12.5px]">
-            <div className="mb-1 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+          <div className="sheet border-t border-border px-4 py-3 text-[13px]">
+            <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
               <span>Speaker notes</span>
-              <span>Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to a slide</span>
+              <span>
+                Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to
+                a slide
+              </span>
             </div>
-            <div className="max-h-28 overflow-y-auto whitespace-pre-wrap text-foreground/90">
-              {notes || <span className="text-muted-foreground">No notes for this slide.</span>}
+            <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
+              <div className="max-h-32 overflow-y-auto whitespace-pre-wrap text-foreground/90">
+                {notes || <span className="text-muted-foreground">No notes for this slide.</span>}
+              </div>
+              <div>
+                <div className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  {next ? `Next · ${next.title}` : "Last slide"}
+                </div>
+                {next && (
+                  <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-surface">
+                    <ScaledSlide
+                      body={next.body}
+                      classified={next.classified}
+                      features={features}
+                      thumb
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
+
+        {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
+        <footer
+          aria-hidden={chromeHidden && !more && !overview}
+          className={`relative z-30 shrink-0 bg-surface px-3 pb-3 pt-2 zet-trans ${
+            overview
+              ? "hidden"
+              : chromeHidden && !more
+                ? "pointer-events-none opacity-0"
+                : "opacity-100"
+          }`}
+        >
+          {/* Transparent click-catcher only: the dimming/blur scrim
+              sat in the footer's stacking context above the whole
+              stage and blanked the slide behind the tools menu. */}
+          {more && (
+            <div
+              className="fixed inset-0 z-0"
+              onMouseDown={() => setMore(false)}
+              aria-hidden="true"
+            />
+          )}
+          <div className="relative z-10 mx-auto w-full max-w-[560px]">
+            <div className="sheet relative flex h-12 w-full items-center gap-1 overflow-hidden rounded-full border border-border px-1.5">
+              {/* Progress lives inside the pill — one element, one gold
+                  line along its lower edge, not a second bar floating
+                  under the slide. */}
+              {/* Centred under the counter, so it reads as progress —
+                  spanning the pill made it look like an underline
+                  under Prev on the first slide. */}
+              <div
+                className="pointer-events-none absolute bottom-[5px] left-1/2 h-[2px] w-24 max-w-[30%] -translate-x-1/2 overflow-hidden rounded-full bg-muted"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full w-full origin-left rounded-full bg-primary zet-trans"
+                  style={{ transform: `scaleX(${(index + 1) / slides.length})` }}
+                />
+              </div>
+              <button
+                disabled={atStart}
+                onClick={() => setIndex((i) => Math.max(0, i - 1))}
+                className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                ‹ Prev
+              </button>
+              <span className="min-w-0 flex-1 truncate text-center text-[12px] tabular-nums text-muted-foreground">
+                {index + 1} / {slides.length}
+                <span className="hidden sm:inline">
+                  {" "}
+                  · {title} ·{" "}
+                  <span
+                    className={
+                      targetMin > 0 && elapsed > targetMin * 60
+                        ? "font-semibold text-destructive"
+                        : ""
+                    }
+                  >
+                    {timeStr}
+                    {targetMin > 0 ? ` / ${targetMin}:00` : ""}
+                  </span>
+                  {running ? "" : " · paused"}
+                </span>
+              </span>
+              <button
+                disabled={atEnd}
+                onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}
+                className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                Next ›
+              </button>
+              <span className="h-5 w-px shrink-0 bg-border" />
+              <button
+                onClick={() => setMore((v) => !v)}
+                aria-label="More presenter tools"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground zet-trans hover:bg-muted hover:text-foreground ${more ? "bg-muted text-foreground" : ""}`}
+              >
+                <DotsIcon />
+              </button>
+              <button
+                onClick={onClose}
+                className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted"
+              >
+                Close
+              </button>
+            </div>
+
+            {more && (
+              <div
+                data-pop
+                className="sheet zet-pop absolute bottom-full right-0 z-20 mb-2 max-h-[76dvh] w-[260px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop"
+              >
+                <MoreItem
+                  onClick={() => {
+                    setOverview(true);
+                    setMore(false);
+                  }}
+                  hint="G"
+                >
+                  Slide overview
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    setNotesOpen((n) => !n);
+                    setMore(false);
+                  }}
+                  hint={notesOpen ? "on · N" : "N"}
+                >
+                  Speaker notes
+                </MoreItem>
+                <div className="my-1 h-px bg-border" />
+                <MoreItem
+                  onClick={() => setTool((t) => (t === "laser" ? "cursor" : "laser"))}
+                  hint={tool === "laser" ? "on · L" : "L"}
+                >
+                  Laser pointer
+                </MoreItem>
+                <MoreItem
+                  onClick={() => setTool((t) => (t === "pen" ? "cursor" : "pen"))}
+                  hint={tool === "pen" ? "on · P" : "P"}
+                >
+                  Draw
+                </MoreItem>
+                {tool === "pen" && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5">
+                    {["#b08d4f", "#a63d2f", "#4f6b4a", "#2b2620", "#f0e8d8"].map((c) => (
+                      <button
+                        key={c}
+                        onClick={() => setPenColor(c)}
+                        style={{ background: c }}
+                        aria-label={`Pen colour ${c}`}
+                        className={`h-5 w-5 rounded-full ring-1 ring-black/10 ${penColor === c ? "outline outline-2 outline-foreground/60" : ""}`}
+                      />
+                    ))}
+                    <button
+                      onClick={undoInk}
+                      className="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent"
+                    >
+                      Undo stroke
+                    </button>
+                    <button
+                      onClick={clearInk}
+                      className="rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+                <div className="my-1 h-px bg-border" />
+                <MoreItem onClick={toggleTimer} hint={timeStr}>
+                  {running ? "Pause timer" : "Resume timer"}
+                </MoreItem>
+                <MoreItem onClick={resetTimer}>Reset timer</MoreItem>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                  <span>Target</span>
+                  {[0, 5, 10, 20].map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setTargetMin(m)}
+                      className={`rounded-full px-2 py-0.5 ${targetMin === m ? "bg-foreground text-background" : "bg-muted"}`}
+                    >
+                      {m === 0 ? "off" : `${m}m`}
+                    </button>
+                  ))}
+                </div>
+                <div className="my-1 h-px bg-border" />
+                {onAddImages && (
+                  <MoreItem
+                    onClick={() => {
+                      pickImageHere();
+                      setMore(false);
+                    }}
+                  >
+                    Add image to this slide…
+                  </MoreItem>
+                )}
+                {onRequestImageUrl && (
+                  <MoreItem
+                    onClick={() => {
+                      onRequestImageUrl(index);
+                      setMore(false);
+                    }}
+                  >
+                    Image from URL to this slide…
+                  </MoreItem>
+                )}
+                {onSetLayout && (
+                  <>
+                    <MoreItem
+                      onClick={() => setLayoutMenu((v) => !v)}
+                      hint={active.classified.directive ?? `auto · ${active.classified.layout}`}
+                    >
+                      Slide layout…
+                    </MoreItem>
+                    {layoutMenu && (
+                      <div className="mx-1 mb-1 grid grid-cols-2 gap-0.5 rounded-2xl bg-muted/50 p-1">
+                        {(["auto", ...LAYOUT_NAMES] as const).map((name) => (
+                          <button
+                            key={name}
+                            onClick={() => {
+                              onSetLayout(index, name);
+                              setLayoutMenu(false);
+                              setMore(false);
+                              setNotice({
+                                message:
+                                  name === "auto"
+                                    ? "Layout: automatic for this slide."
+                                    : `Layout directive written: ${name}. It travels with the text.`,
+                              });
+                            }}
+                            className={`rounded-xl px-2 py-1 text-left text-[12px] zet-trans hover:bg-accent ${
+                              (active.classified.directive ?? "auto") === name
+                                ? "bg-background font-medium shadow-soft"
+                                : "text-foreground/80"
+                            }`}
+                          >
+                            {name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="px-2.5 py-1.5">
+                  <div className="mb-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+                    Slide theme
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {SLIDE_THEMES.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => onSetSlideTheme?.(t.id)}
+                        aria-pressed={slideTheme === t.id}
+                        className={`rounded-full px-2.5 py-1 text-[12px] zet-trans ${
+                          slideTheme === t.id
+                            ? "bg-foreground font-medium text-background"
+                            : "bg-muted text-foreground/80 hover:bg-accent"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {onToggleTitlesDeck && (
+                  <MoreItem
+                    onClick={() => {
+                      onToggleTitlesDeck();
+                      setNotice({
+                        message: titlesDeck
+                          ? "Titles deck off — slides follow --- again."
+                          : "Titles deck on: headings are slides, paragraphs are your speaker notes.",
+                      });
+                    }}
+                    hint={titlesDeck ? "on" : "off"}
+                  >
+                    Titles as slides, paragraphs as notes
+                  </MoreItem>
+                )}
+                <MoreItem onClick={() => setSubtitles((v) => !v)} hint={subtitles ? "on" : "off"}>
+                  Notes as subtitles
+                </MoreItem>
+                <div className="my-1 h-px bg-border" />
+                <MoreItem
+                  onClick={() => {
+                    exportPptxLocal();
+                    setMore(false);
+                  }}
+                  hint=".pptx"
+                >
+                  {exporting === "pptx" ? "Exporting…" : "Export PowerPoint"}
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    window.print();
+                    setMore(false);
+                  }}
+                >
+                  Print
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    toggleFullscreen();
+                    setMore(false);
+                  }}
+                  hint="F"
+                >
+                  {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    setHelpOpen(true);
+                    setMore(false);
+                  }}
+                  hint="?"
+                >
+                  Shortcuts
+                </MoreItem>
+              </div>
+            )}
+          </div>
+        </footer>
       </div>
 
       {helpOpen && (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-background/70 backdrop-blur" onClick={() => setHelpOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-[min(28rem,92vw)] rounded-2xl border border-border bg-surface p-5 shadow-pop">
+        <div
+          className="scrim fixed inset-0 z-[80] grid place-items-center px-3"
+          onClick={() => setHelpOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sheet w-[min(28rem,92vw)] rounded-3xl p-5 shadow-pop"
+          >
             <div className="mb-3 text-sm font-semibold">Presenter shortcuts</div>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12.5px]">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px]">
               {([
                 ["→ / Space", "Next slide"],
-                ["← ", "Previous slide"],
+                ["←", "Previous slide"],
+                ["↓ / ↑", "Scroll long slide, then change"],
                 ["1 – 9", "Jump to slide"],
                 ["F", "Fullscreen"],
                 ["L", "Laser pointer"],
                 ["P", "Draw / annotate"],
-                ["C", "Clear ink"],
+                ["C", "Clear ink on this slide"],
                 ["N", "Speaker notes"],
+                ["G", "Slide overview"],
                 ["T", "Pause / resume timer"],
                 ["Esc", "Close"],
               ] as [string, string][]).map(([k, d]) => (
                 <div key={k} className="flex items-center justify-between gap-3">
                   <span className="text-muted-foreground">{d}</span>
-                  <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px]">{k}</kbd>
+                  <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">{k}</kbd>
                 </div>
               ))}
             </div>
-            <button onClick={() => setHelpOpen(false)} className="mt-4 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background">Close</button>
+            <button
+              onClick={() => setHelpOpen(false)}
+              className="mt-4 rounded-full bg-foreground px-4 py-1.5 text-xs font-medium text-background"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
@@ -379,31 +1013,212 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   );
 }
 
-function ToolBtn({ active, onClick, title, children }: { active: boolean; onClick: () => void; title: string; children: React.ReactNode }) {
+/* One design size (1120×630), scaled to fit its box — the whole
+   slide is always visible, centred, never clipped by chrome.
+   Used for the stage, overview thumbnails and the product page.
+   Auto-layout slides render their zones at exactly 1120×630;
+   `stack` keeps the measured centred flow, dense scroll included. */
+export function ScaledSlide({
+  body,
+  features,
+  animate,
+  thumb,
+  classified,
+  dir = 1,
+  slideKey,
+}: {
+  body: string;
+  features: MdFeatures;
+  animate?: boolean;
+  thumb?: boolean;
+  classified?: ClassifiedSlide;
+  dir?: 1 | -1;
+  slideKey?: number;
+}) {
+  const slide = classified ?? classifySlide(body);
+  const layoutSlide = slide.layout !== "stack";
+  const boxRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState<number | null>(null);
+  // The measured height is keyed to its body and never revised
+  // downwards for that body. The old unkeyed state plus a
+  // ResizeObserver that kept running after the dense branch
+  // unmounted the measured element read offsetHeight 0 from the
+  // detached node, dropped contentH back to 630, flipped dense
+  // off, remounted the scroller and snapped a long slide blank
+  // to its top on wheel/keyboard/scrollbar input.
+  const [measured, setMeasured] = useState<{ body: string; h: number } | null>(null);
+  const contentH = layoutSlide ? 630 : measured?.body === body ? measured.h : 630;
+  const dense = !thumb && (layoutSlide ? slide.long : contentH > 630 * 1.55);
+
+  useEffect(() => {
+    // Once dense, stop measuring entirely: the dense branch has
+    // no scaled inner to measure, and any stale measurement can
+    // only flip the slide back and destroy its scroll position.
+    if (dense) return;
+    const box = boxRef.current;
+    const inner = innerRef.current;
+    if (!box || !inner) return;
+    const fit = () => {
+      const bw = box.clientWidth;
+      const bh = box.clientHeight;
+      if (!bw || !bh) return;
+      if (layoutSlide) {
+        // Zones are exactly the design size; fit the whole stage.
+        setScale(Math.min(bw / 1120, bh / 630));
+        return;
+      }
+      // One rule for stage and thumbnails: scale the whole
+      // 1120-wide slide to fit the box. A sparse slide is exactly
+      // 630 tall and fills a 16:9 card edge to edge; a dense slide
+      // is taller than 630 and scales down a touch instead of
+      // clipping its heading and quote against the card edges
+      // (scaling thumbnails by width alone did exactly that).
+      // Natural height = prose + the slide's 64px top/bottom
+      // padding. Measuring the slide element itself goes stale once
+      // it fills the wrapper (height: 100%), which left sparse
+      // slides top-anchored over a void.
+      if (!inner.isConnected) return;
+      const child = inner.firstElementChild as HTMLElement | null;
+      const natural = child ? child.offsetHeight + 128 : inner.offsetHeight;
+      const ch = Math.max(630, natural);
+      setMeasured((prev) => prev?.body === body && prev.h >= ch ? prev : { body, h: ch });
+      setScale(Math.min(bw / 1120, bh / ch));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(inner);
+    let cancelled = false;
+    document.fonts?.ready
+      .then(() => {
+        if (!cancelled) fit();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  }, [body, thumb, dense, layoutSlide]);
+
+  // Honest handling of an overlong slide: past roughly 1.55x the
+  // design height (or when the classifier estimates overflow),
+  // fitting everything would shrink the type below reading size.
+  // On the stage (not in thumbnails) such a slide renders at a
+  // fixed readable size and scrolls, with a hint to split it.
+  // Never microtext, never clipped lines. `dense` is latched per
+  // body above, so the scroller mounts once and keeps position.
+  const denseRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Every dense slide starts at its first line, visibly.
+    if (denseRef.current) denseRef.current.scrollTop = 0;
+  }, [body, dense]);
+  if (dense) {
+    return (
+      <div
+        ref={boxRef}
+        className="absolute inset-0 flex flex-col overflow-hidden bg-surface"
+        style={{ opacity: 1 }}
+      >
+        {/* Hint in flow, never an overlay: it cannot cover a line
+            mid-scroll, and the scroll box below it is the only
+            scroller. No reveal/entrance animation, no scaled or
+            centred wrapper — a tall single-paragraph block faded
+            to a blank cream slide under the old structure. */}
+        <div className="flex shrink-0 justify-center px-4 pt-3">
+          <div className="rounded-full border border-border bg-surface px-3 py-1 text-center text-[11px] text-muted-foreground shadow-soft">
+            Long slide — scrolls at reading size. Split it with --- for the stage.
+          </div>
+        </div>
+        <div
+          ref={denseRef}
+          className="present-dense min-h-0 flex-1 px-6 pb-16 pt-8 sm:px-12"
+          tabIndex={0}
+          aria-label="Long slide, scrollable"
+          style={{ touchAction: "pan-y", opacity: 1, transform: "none", animation: "none" }}
+        >
+          <div className="present-dense-inner mx-auto" style={{ width: "100%", maxWidth: 880 }}>
+            <MarkdownPreview source={displayBody(slide.body)} features={features} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={boxRef} className="absolute inset-0 overflow-hidden">
+      {/* Centring lives on this wrapper; the slide-in animation on the
+          inner element must never override the translate/scale, or the
+          slide anchors to the bottom-right quadrant and clips. */}
+      <div
+        style={{
+          position: "absolute",
+          left: "50%",
+          top: "50%",
+          width: 1120,
+          height: contentH,
+          opacity: scale === null ? 0 : 1,
+          transform: `translate(-50%, -50%) scale(${scale ?? 0.5})`,
+          transformOrigin: "center",
+        }}
+      >
+        <div
+          key={slideKey ?? body}
+          ref={innerRef}
+          className={
+            layoutSlide
+              ? `present-frame ${animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""}`
+              : `present-slide ${thumb ? "present-slide-thumb" : ""} ${
+                  animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""
+                }`
+          }
+          style={layoutSlide ? { width: 1120, height: 630 } : undefined}
+        >
+          {layoutSlide ? (
+            <SlideLayout slide={slide} features={features} />
+          ) : (
+            <MarkdownPreview source={displayBody(slide.body)} features={features} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MoreItem({
+  children,
+  onClick,
+  hint,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  hint?: string;
+}) {
   return (
     <button
       onClick={onClick}
-      title={title}
-      className={`inline-flex h-7 w-7 items-center justify-center rounded-md border text-foreground/80 transition ${active ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}
+      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-foreground/90 zet-trans hover:bg-accent"
     >
-      {children}
+      <span>{children}</span>
+      {hint && <span className="text-[10px] tabular-nums text-muted-foreground">{hint}</span>}
     </button>
   );
 }
 
-function LaserIcon() {
+function DotsIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
-      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
-    </svg>
-  );
-}
-function PenIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <circle cx="5" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="19" cy="12" r="1.4" />
     </svg>
   );
 }

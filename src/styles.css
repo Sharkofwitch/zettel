@@ -2,9 +2,11 @@
 @source "../src";
 @import "tw-animate-css";
 @import "katex/dist/katex.min.css";
-@import "highlight.js/styles/github-dark.css";
 
 @custom-variant dark (&:is(.dark *));
+
+/* zet-tel design system — the szark.org family:
+   warm ivory, ink, gold line, serif headlines, quiet glass. */
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -38,90 +40,141 @@
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "SF Pro Display", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --font-serif: "Newsreader", ui-serif, Georgia, serif;
+  --font-serif: "New York", "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
 
-  --shadow-glass: 0 1px 0 0 rgba(255,255,255,0.6) inset, 0 0 0 1px rgba(15,15,20,0.04), 0 8px 30px -8px rgba(15,15,20,0.12);
-  --shadow-soft: 0 1px 2px rgba(15,15,20,0.04), 0 4px 12px -2px rgba(15,15,20,0.06);
-  --shadow-pop: 0 10px 40px -10px rgba(15,15,20,0.18);
+  --shadow-glass: 0 1px 0 0 rgba(255, 252, 245, 0.65) inset, 0 0 0 1px rgba(43, 38, 32, 0.05), 0 10px 34px -10px rgba(43, 38, 32, 0.18);
+  --shadow-soft: 0 1px 2px rgba(43, 38, 32, 0.05), 0 4px 14px -2px rgba(43, 38, 32, 0.07);
+  --shadow-pop: 0 14px 44px -12px rgba(43, 38, 32, 0.28);
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.875rem;
-  --background: oklch(0.985 0.003 250);
-  --foreground: oklch(0.18 0.02 260);
-  --surface: oklch(1 0 0);
-  --surface-elevated: oklch(0.995 0.002 250);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.02 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.02 260);
-  --primary: oklch(0.58 0.18 264);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.008 250);
-  --secondary-foreground: oklch(0.22 0.02 260);
-  --muted: oklch(0.965 0.005 250);
-  --muted-foreground: oklch(0.5 0.02 260);
-  --accent: oklch(0.93 0.04 250);
-  --accent-foreground: oklch(0.22 0.02 260);
-  --destructive: oklch(0.6 0.22 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.92 0.006 250);
-  --input: oklch(0.92 0.006 250);
-  --ring: oklch(0.58 0.18 264);
+  --szark-bg: #f7f2e9;
+  --szark-ink: #2b2620;
+  --szark-gold: #b08d4f;
+  --background: #f7f2e9;
+  --foreground: #2b2620;
+  --surface: #fffcf5;
+  --surface-elevated: #fffdf8;
+  --card: #fffcf5;
+  --card-foreground: #2b2620;
+  --popover: #fffcf5;
+  --popover-foreground: #2b2620;
+  --primary: #9a7a3e;
+  --primary-foreground: #fffcf5;
+  --secondary: #efe7d8;
+  --secondary-foreground: #2b2620;
+  --muted: #efe7d8;
+  --muted-foreground: #665a49;
+  --gold-text: #85652c;
+  --accent: #e9dfc9;
+  --accent-foreground: #2b2620;
+  --destructive: oklch(0.55 0.19 25);
+  --destructive-foreground: #fffcf5;
+  --border: rgba(176, 141, 79, 0.28);
+  --input: rgba(176, 141, 79, 0.35);
+  --ring: #b08d4f;
+  --code-bg: #f5eddc;
+  --code-ink: #2b2620;
+  --code-keyword: #85652c;
+  --code-string: #4f6b4a;
+  --code-number: #a63d2f;
+  --code-comment: #8a7c66;
+  --code-title: #6b4f2a;
 }
 
 .dark {
-  --background: oklch(0.16 0.012 260);
-  --foreground: oklch(0.96 0.004 250);
-  --surface: oklch(0.20 0.014 260);
-  --surface-elevated: oklch(0.23 0.015 260);
-  --card: oklch(0.20 0.014 260);
-  --card-foreground: oklch(0.96 0.004 250);
-  --popover: oklch(0.20 0.014 260);
-  --popover-foreground: oklch(0.96 0.004 250);
-  --primary: oklch(0.72 0.16 264);
-  --primary-foreground: oklch(0.15 0.02 260);
-  --secondary: oklch(0.26 0.015 260);
-  --secondary-foreground: oklch(0.96 0.004 250);
-  --muted: oklch(0.24 0.014 260);
-  --muted-foreground: oklch(0.66 0.012 250);
-  --accent: oklch(0.30 0.04 264);
-  --accent-foreground: oklch(0.96 0.004 250);
-  --destructive: oklch(0.66 0.22 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 10%);
-  --ring: oklch(0.72 0.16 264);
+  color-scheme: dark;
+  --szark-bg: #171410;
+  --szark-ink: #f0e8d8;
+  --szark-gold: #c9a45c;
+  --background: #171410;
+  --foreground: #f0e8d8;
+  --surface: #201b15;
+  --surface-elevated: #262019;
+  --card: #201b15;
+  --card-foreground: #f0e8d8;
+  --popover: #262019;
+  --popover-foreground: #f0e8d8;
+  --primary: #c9a45c;
+  --primary-foreground: #171410;
+  --secondary: #2b241b;
+  --secondary-foreground: #f0e8d8;
+  --muted: #2b241b;
+  --muted-foreground: #bcae97;
+  --gold-text: #d6b26e;
+  --accent: #372d20;
+  --accent-foreground: #f0e8d8;
+  --destructive: oklch(0.68 0.17 25);
+  --destructive-foreground: #171410;
+  --border: rgba(201, 164, 92, 0.22);
+  --input: rgba(201, 164, 92, 0.3);
+  --ring: #c9a45c;
+  --code-bg: #262019;
+  --code-ink: #f0e8d8;
+  --code-keyword: #d6b26e;
+  --code-string: #a8c09a;
+  --code-number: #e0a08e;
+  --code-comment: #a99c86;
+  --code-title: #e8cf9f;
+  --shadow-glass: 0 1px 0 0 rgba(240, 232, 216, 0.08) inset, 0 0 0 1px rgba(0, 0, 0, 0.35), 0 10px 34px -10px rgba(0, 0, 0, 0.55);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px -2px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 14px 44px -12px rgba(0, 0, 0, 0.65);
 }
 
 @layer base {
   * { border-color: var(--color-border); }
   html, body, #root { height: 100%; }
+  html { scroll-padding-top: 92px; }
   body {
     background: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* No background transition: the theme class flips every var at
+       once, and a lagging body background painted a cream shell
+       around a dark column on first load. */
   }
+  ::selection { background: color-mix(in oklab, var(--szark-gold) 35%, transparent); }
 }
 
 @layer utilities {
+  /* Liquid glass — opaque by default (WKWebView-safe), translucent
+     only where backdrop-filter actually works. */
+  /* Chrome may be glass; anything you read or tap inside is opaque. */
   .glass {
-    background: color-mix(in oklab, var(--surface) 70%, transparent);
-    backdrop-filter: saturate(180%) blur(24px);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    background: var(--surface);
     box-shadow: var(--shadow-glass);
   }
-  .glass-strong {
-    background: color-mix(in oklab, var(--surface) 88%, transparent);
-    backdrop-filter: saturate(180%) blur(28px);
-    -webkit-backdrop-filter: saturate(180%) blur(28px);
+  .glass-strong, .sheet {
+    background: var(--surface-elevated);
     box-shadow: var(--shadow-glass);
+  }
+  /* Chrome is opaque: document text must never ghost through the
+     header pill, dock or menus. The glass reading comes from the
+     radius, hairline and shadow, not from translucency. */
+  .glass { background: var(--surface); }
+  .scrim {
+    /* A real dim, so the document never peeks around a sheet. */
+    background: color-mix(in oklab, var(--foreground) 34%, transparent);
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .scrim {
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+    }
+  }
+  .gold-line {
+    height: 2px;
+    width: 72px;
+    background: var(--szark-gold);
+    border-radius: 999px;
   }
   .scroll-clean::-webkit-scrollbar { width: 10px; height: 10px; }
   .scroll-clean::-webkit-scrollbar-thumb {
-    background: color-mix(in oklab, var(--foreground) 14%, transparent);
+    background: color-mix(in oklab, var(--foreground) 16%, transparent);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
@@ -129,89 +182,282 @@
   .scroll-clean::-webkit-scrollbar-track { background: transparent; }
 }
 
-/* Prose */
+/* Motion: one family. 180ms for chrome state, 320ms for entrances,
+   one easing curve everywhere. Nothing transitions layout. */
+:root {
+  --zet-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --zet-dur-state: 180ms;
+  --zet-dur-enter: 320ms;
+}
+.zet-trans {
+  transition-property: background-color, color, opacity, transform, box-shadow, border-color, outline-color, left;
+  transition-duration: var(--zet-dur-state);
+  transition-timing-function: var(--zet-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .zet-trans { transition: none; }
+}
+
+/* Quiet entrance + slide motion, off for reduced-motion users. */
+@keyframes zet-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes zet-slide-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes zet-slide-in-back {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.zet-rise { animation: zet-rise var(--zet-dur-enter) var(--zet-ease) both; }
+.zet-rise-1 { animation-delay: 0.06s; }
+.zet-rise-2 { animation-delay: 0.12s; }
+.zet-rise-3 { animation-delay: 0.18s; }
+.zet-slide-in { animation: zet-slide-in var(--zet-dur-enter) var(--zet-ease) both; }
+.zet-slide-in-back { animation: zet-slide-in-back var(--zet-dur-enter) var(--zet-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .zet-rise, .zet-slide-in, .zet-slide-in-back { animation: none; }
+  body { transition: none; }
+}
+
+/* Prose — the rendered page */
 .prose-zet {
   color: var(--color-foreground);
   font-family: var(--font-serif);
-  font-size: 17px;
-  line-height: 1.7;
+  font-size: 17.5px;
+  line-height: 1.72;
+  /* A long unbreakable token (URL, hash, identifier) must wrap
+     inside its pane, never widen it and squeeze the editor. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
+.prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4,
+.prose-zet p, .prose-zet li, .prose-zet blockquote,
+.prose-zet td, .prose-zet th, .prose-zet figcaption {
+  overflow-wrap: anywhere;
+}
+.prose-zet a { overflow-wrap: anywhere; }
+.prose-zet .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Tall glyphs (integral, radical) need breathing room inside
+     the scroll box, or overflow-y clips their tops. */
+  padding-block: 0.55em;
+  margin-block: 0.4em;
+}
+.prose-zet .katex { line-height: 1.25; }
+.prose-zet svg, .prose-zet video { max-width: 100%; height: auto; }
+/* KaTeX draws the radical (and other glyphs) as an absolutely
+   positioned SVG sized by its own stylesheet (width:100%,
+   height:inherit). The generic rule above collapsed it to
+   height:auto — the root sign vanished, leaving a gap before pi.
+   KaTeX's own sizing wins inside math, always. */
+.prose-zet .katex svg { max-width: none; height: inherit; }
 .prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4 {
-  font-family: var(--font-sans);
-  letter-spacing: -0.02em;
-  font-weight: 650;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.005em;
   margin-top: 1.6em;
   margin-bottom: 0.6em;
-  line-height: 1.2;
+  line-height: 1.18;
+  color: var(--color-foreground);
+  scroll-margin-top: 104px;
 }
-.prose-zet h1 { font-size: 2rem; }
-.prose-zet h2 { font-size: 1.5rem; }
-.prose-zet h3 { font-size: 1.2rem; }
+/* Heading anchors: invisible until hover, never an underline by default. */
+.prose-zet h1 a, .prose-zet h2 a, .prose-zet h3 a, .prose-zet h4 a {
+  color: inherit;
+  text-decoration: none;
+}
+.prose-zet h1 a:hover, .prose-zet h2 a:hover, .prose-zet h3 a:hover, .prose-zet h4 a:hover {
+  color: var(--gold-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.prose-zet h1 { font-size: 2.15rem; }
+.prose-zet h2 { font-size: 1.55rem; }
+.prose-zet h3 { font-size: 1.22rem; }
 .prose-zet p { margin: 0.8em 0; }
-.prose-zet a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.prose-zet a { color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; }
 .prose-zet blockquote {
-  border-left: 3px solid var(--color-primary);
-  padding: 0.2em 1em;
+  border-left: 3px solid var(--szark-gold);
+  background: var(--code-bg);
+  border-radius: 0 12px 12px 0;
+  padding: 0.35em 1.1em;
   margin: 1em 0;
-  color: var(--color-muted-foreground);
+  color: color-mix(in oklab, var(--color-foreground) 82%, transparent);
   font-style: italic;
 }
-.prose-zet ul, .prose-zet ol { padding-left: 1.4em; margin: 0.8em 0; }
+.prose-zet ul { list-style: disc; padding-left: 1.4em; margin: 0.8em 0; }
+.prose-zet ol { list-style: decimal; padding-left: 1.4em; margin: 0.8em 0; }
+.prose-zet li::marker { color: var(--gold-text); }
 .prose-zet li { margin: 0.3em 0; }
-.prose-zet hr { border: none; border-top: 1px solid var(--color-border); margin: 2em 0; }
-.prose-zet code {
+/* Gold is one accent system everywhere: slide-break rule, present
+   progress, selection outline, markers, links. Nothing else is gold. */
+/* One rule style only: the slide break. A hairline with a gold centre. */
+.prose-zet hr {
+  border: none;
+  height: 1px;
+  margin: 2.4em 0;
+  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--szark-gold) 55%, transparent) 18%, var(--szark-gold) 50%, color-mix(in oklab, var(--szark-gold) 55%, transparent) 82%, transparent);
+}
+.prose-zet :not(pre) > code {
   font-family: var(--font-mono);
   background: var(--color-muted);
   padding: 0.15em 0.4em;
   border-radius: 6px;
   font-size: 0.88em;
+  /* A chip is one token: never break "const x =" / "42" across
+     lines. The line wraps around the chip instead. Scoped to
+     inline code only — unscoped, this nowrap also hit the code
+     inside pre, collapsing every block to one clipped line. */
+  white-space: nowrap;
 }
 .prose-zet pre {
-  background: oklch(0.16 0.012 260);
-  color: oklch(0.95 0.004 250);
+  background: var(--code-bg);
+  color: var(--code-ink);
   padding: 1rem 1.1rem;
   border-radius: 14px;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
   font-size: 0.88em;
   line-height: 1.6;
   margin: 1.2em 0;
-  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  border: 1px solid color-mix(in oklab, var(--szark-gold) 30%, transparent);
 }
-.prose-zet pre code { background: transparent; padding: 0; color: inherit; }
-.prose-zet table { width: 100%; border-collapse: collapse; margin: 1em 0; }
-.prose-zet th, .prose-zet td { border: 1px solid var(--color-border); padding: 0.5em 0.75em; text-align: left; }
-.prose-zet th { background: var(--color-muted); font-family: var(--font-sans); font-weight: 600; }
-.prose-zet img { border-radius: 10px; max-width: 100%; }
+.prose-zet pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+/* CodeBlock/Mermaid carry their own plate (.not-prose): the pre inside
+   must not draw a second inset plate with its own margin and border. */
+.prose-zet .not-prose pre {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+/* Inline math keeps its breathing room — the space after $…$ must
+   never collapse into the next word. */
+.prose-zet .katex { margin-inline: 0.06em; }
+/* Warm syntax palette (no foreign dark theme plate inside the plate). */
+.hljs { background: transparent; color: var(--code-ink); }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name, .hljs-tag { color: var(--code-keyword); }
+.hljs-string, .hljs-attr, .hljs-template-variable { color: var(--code-string); }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: var(--code-number); }
+.hljs-comment, .hljs-quote { color: var(--code-comment); font-style: italic; }
+.hljs-title, .hljs-section, .hljs-type, .hljs-class .hljs-title { color: var(--code-title); }
+.hljs-variable, .hljs-params, .hljs-property { color: var(--code-ink); }
+/* Diagram edge labels sit on the warm plate, never white chips. */
+.prose-zet .edgeLabel rect { fill: var(--code-bg); }
+.prose-zet .edgeLabel foreignObject div {
+  background: var(--code-bg) !important;
+  color: var(--code-ink) !important;
+}
+.prose-zet .edgeLabel span { background: transparent !important; color: var(--code-ink); }
+.prose-zet table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
+.prose-zet th, .prose-zet td { border-bottom: 1px solid color-mix(in oklab, var(--szark-gold) 35%, transparent); padding: 0.5em 0.75em; text-align: left; }
+.prose-zet th { font-family: var(--font-serif); color: var(--gold-text); font-weight: 600; }
+.prose-zet img { border-radius: 12px; max-width: 100%; }
 
+/* Slides — one design size (1120×630), scaled to fit by the
+   component, so content never overflows or gets clipped. */
 .present-frame {
   position: relative;
-  width: min(100%, 1120px);
-  aspect-ratio: 16 / 9;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-pop);
+  width: 100%;
+  height: 100%;
+  background: var(--surface);
   overflow: hidden;
 }
+.present-slide .prose-zet a { text-decoration: none; }
+.present-slide .prose-zet a:hover { text-decoration: underline; }
 .present-slide {
+  width: 1120px;
   height: 100%;
-  padding: clamp(26px, 5vw, 72px);
+  min-height: 630px;
+  padding: 64px 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.present-slide-thumb {
+  /* No fixed height and no overflow clip: a dense slide is taller
+     than 630 and the scaler fits the whole thing into the card.
+     Clipping here cut its heading and quote against the edges. */
+  min-height: 630px;
 }
 .present-slide .prose-zet {
-  font-size: clamp(16px, 1.7vw, 28px);
+  font-size: 27px;
   line-height: 1.45;
+  /* Centred on the stage, not anchored to the left edge. Running
+     text centres; structured blocks (lists, code, tables, quotes)
+     keep a readable left edge inside the centred column. */
+  width: 100%;
+  max-width: 940px;
+  margin-inline: auto;
+  text-align: center;
 }
+.present-slide .prose-zet ul,
+.present-slide .prose-zet ol,
+.present-slide .prose-zet pre,
+.present-slide .prose-zet table,
+.present-slide .prose-zet blockquote {
+  text-align: left;
+}
+.present-slide .prose-zet ul,
+.present-slide .prose-zet ol {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+/* A slide with far too much on it scrolls at a readable size
+   instead of shrinking to microtext. */
+.present-dense {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.present-dense .prose-zet {
+  font-size: 23px;
+  line-height: 1.55;
+  opacity: 1;
+}
+.present-dense-inner .prose-zet > *:first-child { margin-top: 0; }
+.present-dense-inner .prose-zet h1 { font-size: 54px; line-height: 1.05; }
+.present-dense-inner .prose-zet h2 { font-size: 38px; line-height: 1.1; }
+/* Template card previews: miniature prose with hard overrides —
+   utility variants lost to .prose-zet h1 and only the bottom
+   slice of headings showed. */
+.template-preview { overflow: hidden; }
+.template-preview .prose-zet { font-size: 11px; line-height: 1.45; max-width: 100%; overflow-wrap: anywhere; }
+.template-preview .prose-zet > *:first-child { margin-top: 0 !important; }
+.template-preview .prose-zet h1 { font-size: 13px !important; line-height: 1.35 !important; margin: 0 0 4px !important; overflow-wrap: anywhere; }
+.template-preview .prose-zet h2 { font-size: 12px !important; line-height: 1.35 !important; margin: 8px 0 4px !important; }
+.template-preview .prose-zet p, .template-preview .prose-zet ul, .template-preview .prose-zet ol { margin: 4px 0 !important; }
+.template-preview .prose-zet a { overflow-wrap: anywhere; }
+.present-slide .prose-zet > *:first-child { margin-top: 0; }
+.present-slide .prose-zet > *:last-child { margin-bottom: 0; }
 .present-slide .prose-zet h1 {
-  font-size: clamp(34px, 5.3vw, 78px);
+  font-size: 72px;
   line-height: 1.02;
   margin-top: 0;
 }
 .present-slide .prose-zet h2 {
-  font-size: clamp(26px, 3.2vw, 48px);
+  font-size: 46px;
   line-height: 1.08;
 }
 .present-slide .prose-zet pre {
-  font-size: clamp(11px, 1.1vw, 18px);
+  font-size: 17px;
 }
 .present-count {
   position: absolute;
@@ -245,4 +491,682 @@
     border-radius: 0;
     box-shadow: none;
   }
+}
+
+/* Round 2 — quieter chrome, visual product page */
+/* Popover/dock entrance: a soft scale from the glass. */
+@keyframes zet-pop {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.zet-pop { animation: zet-pop var(--zet-dur-state) var(--zet-ease) both; transform-origin: top right; }
+
+/* Scroll reveal on the product page (IntersectionObserver adds .zet-in). */
+.zet-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity var(--zet-dur-enter) var(--zet-ease), transform var(--zet-dur-enter) var(--zet-ease);
+}
+.zet-reveal.zet-in { opacity: 1; transform: translateY(0); }
+
+/* Blinking caret in the drawn editor plate. */
+@keyframes zet-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.zet-caret { animation: zet-blink 1.15s steps(1) infinite; }
+
+/* Product page scrolls without a visible bar. */
+/* Scrolled text fades at the top edge instead of cutting hard
+   against the header pill. Pair with top padding inside the scroller
+   so the first line rests below the fade zone. */
+/* No CSS masks on scroll containers: WebKit paints a masked
+   overflow container as a solid black block (the rendered preview
+   vanished on mobile in Split/Read/Live while Write, unmasked, was
+   clean). The top fade is a sticky gradient overlay in the markup
+   instead — same reading, no mask. */
+.zet-noscroll { scrollbar-width: none; }
+.zet-noscroll::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .zet-pop, .zet-caret { animation: none; }
+  .zet-reveal { opacity: 1; transform: none; transition: none; }
+}
+
+
+/* Capability strip: fade at both edges so the cut reads as scrollable. */
+/* (zet-fade-x mask removed for the same WebKit reason; unused.) */
+
+/* ── Phase B design system ─────────────────────────────────────
+   One family per role: serif for the page, sans for chrome, mono
+   for code. Warm ivory/ink with a single gold accent. Chrome is
+   quiet and gets out of the way; nothing decorative over text. */
+
+.zet-pane {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
+}
+.zet-pane::-webkit-scrollbar { width: 10px; }
+.zet-pane::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.zet-pane::-webkit-scrollbar-track { background: transparent; }
+
+/* Editor backdrop: colour and underline only. Font weight, style
+   and family are identical to the textarea everywhere, so glyph
+   advance widths can never drift from the caret. */
+.zet-source { color: transparent; caret-color: var(--color-foreground); overflow-wrap: break-word; }
+.zet-source::selection {
+  background: color-mix(in oklab, var(--szark-gold) 38%, transparent);
+  color: transparent;
+}
+.zet-source-backdrop { color: var(--color-foreground); overflow-wrap: break-word; }
+.zet-editor-line { transition: opacity var(--zet-dur-state) var(--zet-ease); min-height: 1.75em; }
+@media (prefers-reduced-motion: reduce) {
+  .zet-editor-line { transition: none; }
+}
+.zet-source-backdrop .src-h { color: var(--color-foreground); }
+.zet-source-backdrop .src-mark { color: var(--gold-text); }
+.zet-source-backdrop .src-break { color: var(--gold-text); }
+.zet-source-backdrop .src-strong { color: var(--color-foreground); }
+.zet-source-backdrop .src-em { color: color-mix(in oklab, var(--color-foreground) 88%, var(--szark-gold)); }
+.zet-source-backdrop .src-strike { color: var(--muted-foreground); text-decoration: line-through; }
+.zet-source-backdrop .src-highlight {
+  background: color-mix(in oklab, var(--szark-gold) 26%, transparent);
+  border-radius: 3px;
+}
+.zet-source-backdrop .src-code,
+.zet-source-backdrop .src-code-inline { color: var(--code-title); }
+.zet-source-backdrop .src-link,
+.zet-source-backdrop .src-wiki { color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; }
+.zet-source-backdrop .src-image { color: var(--code-string); }
+.zet-source-backdrop .src-math { color: var(--code-number); }
+.zet-source-backdrop .src-tag { color: var(--gold-text); }
+.zet-source-backdrop .src-footnote { color: var(--muted-foreground); }
+.zet-source-backdrop .src-html { color: var(--muted-foreground); }
+.zet-source-backdrop .src-style-adv {
+  text-decoration: underline dotted color-mix(in oklab, var(--code-number) 75%, transparent);
+  text-underline-offset: 4px;
+}
+.zet-source-backdrop .src-style-filler {
+  text-decoration: underline dotted color-mix(in oklab, var(--szark-gold) 85%, transparent);
+  text-underline-offset: 4px;
+}
+
+/* Rendered page additions */
+.prose-zet mark {
+  background: color-mix(in oklab, var(--szark-gold) 30%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 0.12em;
+}
+.prose-zet a.zet-wiki { text-decoration-style: dotted; }
+.prose-zet a.zet-tag {
+  text-decoration: none;
+  background: var(--color-muted);
+  border-radius: 999px;
+  padding: 0.05em 0.5em;
+  font-family: var(--font-sans);
+  font-size: 0.82em;
+}
+.zet-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; margin: 1em 0; }
+.zet-table-wrap table { margin: 0; }
+.prose-zet section[data-footnotes] {
+  margin-top: 2.4em;
+  padding-top: 1em;
+  border-top: 1px solid var(--border);
+  font-size: 0.88em;
+  color: var(--muted-foreground);
+}
+.prose-zet section[data-footnotes] h2 { display: none; }
+.prose-zet sup a { text-decoration: none; padding: 0 0.15em; }
+.prose-zet input[type="checkbox"] { width: 1em; height: 1em; cursor: pointer; }
+.prose-zet li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
+
+/* ── Product page (/product) ───────────────────────────────────
+   Pinned chapters over native document scroll, in the szark
+   family: warm ivory, ink, one gold accent, serif claims, liquid
+   glass nav. A rAF loop smooths each scene's progress and writes
+   --p; movement is keyframe windows over that value with rest
+   phases between events. No scroll hijacking, staged plates are
+   inert, and reduced-motion readers get the same story standing
+   still. Surfaces are choreographed — ivory, sheet-white, ink —
+   independent of the visitor's theme. */
+.pp-pin { position: relative; --p: 0; --travel: 0px; }
+.pp-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+}
+.pp-live .pp-anim { will-change: transform, opacity; }
+.pp-caption { position: absolute; inset-inline: 0; top: 0; }
+
+/* Type scale: few sizes, dramatic steps. Serif carries the
+   claims, sans carries the support. */
+.pp-display {
+  font-family: var(--font-serif);
+  font-size: clamp(44px, 8.2vw, 104px);
+  font-weight: 600;
+  line-height: 1.0;
+  letter-spacing: -0.02em;
+}
+.pp-display-hero { font-size: clamp(38px, 5.4vw, 76px); letter-spacing: -0.022em; }
+.pp-h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(42px, 6vw, 84px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+}
+.pp-h2-lg { font-size: clamp(44px, 6vw, 84px); }
+.pp-lead {
+  font-size: clamp(18px, 2.1vw, 25px);
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--foreground) 82%, transparent);
+}
+.pp-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted-foreground);
+}
+.pp-spec {
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--gold-text);
+}
+.pp-footnote {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.pp-eyebrow .pp-num {
+  font-family: var(--font-serif);
+  font-style: italic;
+  color: var(--gold-text);
+  margin-right: 0.6em;
+}
+.pp-progress {
+  position: fixed; inset-inline: 0; top: 0; height: 2px; z-index: 50;
+  transform-origin: 0 50%; transform: scaleX(var(--page-p, 0));
+  background: linear-gradient(90deg, var(--szark-gold), var(--gold-text));
+  pointer-events: none;
+}
+.pp-subtitle {
+  display: inline-flex; align-items: center; gap: 0.6em;
+  padding: 0.45em 1em; border-radius: 999px;
+  background: rgba(16, 13, 10, 0.82); color: #f0e8d8;
+  font-size: 13px; letter-spacing: 0.01em;
+  box-shadow: 0 10px 30px -12px rgba(0,0,0,0.6);
+}
+.pp-subtitle .pp-dot {
+  width: 6px; height: 6px; border-radius: 999px; background: var(--szark-gold);
+  flex: none;
+}
+.pp-kbd-plate {
+  display: inline-flex; align-items: center; gap: 0.7em;
+  padding: 0.7em 1.1em; border-radius: 16px;
+  background: var(--surface-elevated); color: var(--foreground);
+  box-shadow: var(--shadow-pop); font-size: 14px;
+}
+.pp-kbd-plate kbd {
+  font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+  padding: 0.15em 0.5em; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--muted);
+}
+.pp-card-num {
+  font-family: var(--font-serif); font-style: italic;
+  font-size: 15px; color: var(--gold-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+/* Choreographed surfaces. The ink chapter re-points the theme
+   variables locally, so real components inside it stay legible
+   in either visitor theme. Dark visitors get the same rhythm
+   transposed — warm ivory-dark, sheet-dark, true ink — never
+   three chapters on one flat black. */
+/* Every surface re-points BOTH the raw variables and their
+   --color-* aliases. The aliases are resolved at :root, so a
+   surface that only sets --foreground still inherits the root
+   theme's --color-foreground — cream text on a cream slide in
+   dark mode. Local aliases resolve against local values. */
+.pp-surface-ivory, .pp-surface-sheet, .pp-surface-ink, .pp-slide-sheet {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface-elevated);
+  --color-popover-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+}
+.pp-surface-ivory { background: var(--background); color: var(--foreground); }
+.pp-surface-sheet { background: var(--surface); color: var(--foreground); }
+.dark .pp-surface-ivory {
+  --background: #1e1913; --foreground: #f0e8d8;
+  --surface: #2a231a; --surface-elevated: #2f281e;
+  --muted: #2b241b; --muted-foreground: #bcae97;
+  --gold-text: #d6b26e; --border: rgba(201, 164, 92, 0.24);
+  --code-bg: #262019; --code-ink: #f0e8d8;
+  background: #1e1913; color: #f0e8d8;
+}
+.dark .pp-surface-sheet {
+  --background: #2c241a; --foreground: #f0e8d8;
+  --surface: #382f22; --surface-elevated: #3f3527;
+  --muted: #372d20; --muted-foreground: #c4b59c;
+  --gold-text: #d6b26e; --border: rgba(201, 164, 92, 0.26);
+  --code-bg: #2b241b; --code-ink: #f0e8d8;
+  background: #2c241a; color: #f0e8d8;
+}
+.pp-surface-ink {
+  --background: #171410;
+  --foreground: #f0e8d8;
+  --surface: #fffcf5;
+  --surface-elevated: #fffdf8;
+  --muted: #2b241b;
+  --muted-foreground: #bcae97;
+  --gold-text: #d6b26e;
+  --border: rgba(201, 164, 92, 0.28);
+  --code-bg: #262019;
+  --code-ink: #f0e8d8;
+  background: #171410;
+  color: #f0e8d8;
+}
+.dark .pp-surface-ink { background: #0d0a08; }
+/* A slide is always a light sheet, in either visitor theme:
+   ink text on paper, clearly separated from the dark stage. */
+.pp-slide-sheet {
+  --background: #fffcf5;
+  --foreground: #2b2620;
+  --surface: #fffcf5;
+  --surface-elevated: #fffdf8;
+  --muted: #efe7d8;
+  --muted-foreground: #665a49;
+  --gold-text: #85652c;
+  --border: rgba(176, 141, 79, 0.28);
+  --code-bg: #f5eddc;
+  --code-ink: #2b2620;
+  background: #fffcf5;
+  color: #2b2620;
+}
+/* Explicit ink-on-paper inside a slide sheet, independent of
+   custom-property alias resolution order on first paint: a dark
+   first visit must never render cream slide text on the cream
+   sheet while the theme settles. */
+.pp-slide-sheet .slide-layout,
+.pp-slide-sheet .present-slide { background: #fffcf5; color: #2b2620; }
+.pp-slide-sheet .prose-zet,
+.pp-slide-sheet .prose-zet h1,
+.pp-slide-sheet .prose-zet h2,
+.pp-slide-sheet .prose-zet h3 { color: #2b2620; }
+.pp-slide-sheet .prose-zet blockquote { color: rgba(43, 38, 32, 0.82); }
+/* Fit a 16:9 slide box inside whatever stage height remains:
+   width follows the smaller of stage width and stage height,
+   so the whole slide is always visible, never squeezed. */
+.pp-fit { container-type: size; min-height: 0; }
+.pp-fit > .pp-slide-box {
+  width: min(100cqw, 177.78cqh);
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  position: relative;
+}
+.pp-pin[id] { scroll-margin-top: 76px; }
+
+/* Plates are sheets on a surface, never framed cards: no border,
+   one soft shadow, content cut by the stage edge. */
+.pp-sheet {
+  background: var(--surface-elevated);
+  border-radius: 28px;
+  box-shadow: 0 24px 70px -24px rgba(43, 38, 32, 0.35);
+}
+.pp-hero-plate { border-radius: 28px; min-height: 0; }
+.pp-stage-dark { background: #201b15; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* The same story, standing still: no pinning, no travel, every
+     caption readable, the horizontal sequence becomes a native
+     sideways scroll the reader controls. */
+  .pp-pin { height: auto !important; }
+  .pp-sticky {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding-block: 4.5rem;
+  }
+  .pp-anim { transform: none !important; opacity: 1 !important; }
+  .pp-caption { position: relative; margin-top: 1rem; }
+  .pp-hscroll { overflow-x: auto; overscroll-behavior-x: contain; }
+  .pp-hero-plate { min-height: 62svh; }
+  .pp-progress { display: none; }
+  /* Staged sheets grow with their content standing still —
+     fixed svh heights would clip the library story. */
+  .pp-lib-sheet { height: auto !important; min-height: 16rem; }
+  /* Standing still, stages grow with content: no size container. */
+  .pp-fit { container-type: normal; }
+  .pp-fit > .pp-slide-box { width: 100%; }
+  .pp-lib-sheet > .pp-anim { position: relative !important; }
+  .pp-lib-sheet > .pp-anim + .pp-anim { margin-top: 1.5rem; }
+}
+
+/* ── Images: figure, caption, selection, missing ─────────────── */
+.prose-zet figure.zet-figure,
+.prose-zet p.zet-figure {
+  margin: 1.4em auto;
+  max-width: 100%;
+}
+.prose-zet figure.zet-figure img,
+.prose-zet p.zet-figure img {
+  /* The figure carries the width; the image fills it. Inline
+     width styles from the attribute block must not shrink twice. */
+  width: 100% !important;
+  height: auto;
+  display: block;
+  border-radius: 14px;
+}
+.prose-zet figcaption {
+  margin-top: 0.55em;
+  font-family: var(--font-sans);
+  font-size: 0.78em;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.prose-zet img { image-orientation: from-image; }
+/* Unknown dimensions: a fixed 3/2 plate, image contained whole.
+   The figure carries the width; the plate fills it, exactly like
+   the img rule above, so width= never shrinks twice. The box is
+   identical before load, after load and on error — no shift for
+   panorama, wide or portrait alike. */
+.prose-zet figure.zet-figure .zet-img-plate,
+.prose-zet p.zet-figure .zet-img-plate,
+.prose-zet figure.zet-figure .zet-img-missing,
+.prose-zet p.zet-figure .zet-img-missing {
+  width: 100% !important;
+}
+.zet-img-plate img { border-radius: 0; }
+/* Cold image, first paint only: a calm, exactly proportioned
+   surface. No pulse — pulsing is flicker with a name. The broken
+   -image glyph and alt text stay invisible inside the box. */
+.zet-img-pending {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+  color: transparent;
+  font-size: 0;
+}
+.zet-img-selectable { cursor: pointer; }
+.zet-img-selectable:hover { outline: 2px solid color-mix(in oklab, var(--szark-gold) 55%, transparent); outline-offset: 3px; }
+.zet-img-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+/* ── Slide auto-layout zones (1120×630 design size) ─────────────
+   One classification, four renderers: these zones are the stage
+   and overview geometry; the .pptx export mirrors the same boxes
+   in inches. Type scales by --slide-scale (the classifier's step),
+   never below readable size — overflow scrolls instead. */
+.slide-layout {
+  width: 1120px;
+  height: 630px;
+  padding: 64px 76px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: calc(27px * var(--slide-scale, 1));
+}
+.slide-layout .prose-zet {
+  font-size: 1em;
+  line-height: 1.45;
+  max-width: none;
+  text-align: left;
+}
+.slide-layout .prose-zet > *:first-child { margin-top: 0; }
+.slide-layout .prose-zet > *:last-child { margin-bottom: 0; }
+.slide-layout .prose-zet h1 { font-size: 2.65em; line-height: 1.02; }
+.slide-layout .prose-zet h2 { font-size: 1.7em; line-height: 1.08; }
+.slide-layout .prose-zet h3 { font-size: 1.25em; line-height: 1.15; }
+.slide-layout .prose-zet pre { font-size: 0.62em; }
+.slide-layout .prose-zet table { font-size: 0.82em; }
+.slide-layout .prose-zet ul,
+.slide-layout .prose-zet ol { width: auto; margin-inline: 0; }
+.slide-zone-title { margin-bottom: 0.9em; }
+.slide-zone-title .prose-zet h1,
+.slide-zone-title .prose-zet h2 { margin: 0; }
+
+.slide-blank { padding: 0; }
+.slide-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.slide-title .prose-zet { text-align: center; }
+.slide-title .prose-zet h1 { font-size: 72px; }
+.slide-subtitle { margin-top: 0.6em; color: var(--muted-foreground); }
+.slide-subtitle .prose-zet { text-align: center; }
+
+.slide-image-full { position: relative; padding: 0; }
+.slide-image-full-img { position: absolute; inset: 0; }
+.slide-image-full-img .prose-zet,
+.slide-image-full-img figure,
+.slide-image-full-img p { height: 100%; margin: 0; max-width: none; }
+.slide-image-full-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  display: block;
+}
+.slide-image-full-img figcaption { display: none; }
+/* Full-bleed is the one deliberate crop: an unknown-ratio plate
+   fills the slide instead of holding 3/2 inside it. */
+.slide-image-full-img .zet-img-plate {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100%;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+}
+.slide-image-full-img .zet-img-plate img { object-fit: cover !important; }
+.slide-image-full-scrim {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 46%;
+  background: linear-gradient(to top, rgba(18, 15, 11, 0.72), transparent);
+}
+.slide-image-full-overlay {
+  position: absolute;
+  left: 76px;
+  right: 76px;
+  bottom: 56px;
+  color: #f7f2e9;
+}
+.slide-image-full-overlay .prose-zet { color: #f7f2e9; }
+.slide-image-full-overlay .prose-zet h1,
+.slide-image-full-overlay .prose-zet h2,
+.slide-image-full-overlay .prose-zet h3 { color: #f7f2e9; margin-bottom: 0.25em; }
+
+.slide-split {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  gap: 48px;
+  align-items: center;
+}
+.slide-split-text { min-width: 0; }
+.slide-split-image { margin: 0; min-width: 0; }
+.slide-split-image .prose-zet,
+.slide-split-image figure,
+.slide-split-image p { margin: 0; max-width: none; }
+.slide-split-image img {
+  width: 100%;
+  max-height: 502px;
+  object-fit: contain;
+  border-radius: 18px;
+  display: block;
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+}
+.slide-split-image .zet-img-plate { width: 100% !important; border-radius: 18px !important; }
+.slide-split-image figcaption {
+  margin-top: 14px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+/* The caption also renders inside the markdown figure; the split
+   zone shows it once, under the image. */
+.slide-split-image .prose-zet figcaption { display: none; }
+
+.slide-two-column { display: flex; flex-direction: column; }
+.slide-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+.slide-column { min-width: 0; }
+
+.slide-quote {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.slide-eyebrow .prose-zet h1,
+.slide-eyebrow .prose-zet h2,
+.slide-eyebrow .prose-zet h3 {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted-foreground);
+  margin: 0 0 28px;
+}
+.slide-quote-body {
+  border-left: 3px solid var(--szark-gold);
+  padding-left: 36px;
+  max-width: 880px;
+}
+.slide-quote-body .prose-zet blockquote {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-size: 1.62em;
+  line-height: 1.32;
+  font-style: normal;
+  color: var(--color-foreground);
+}
+.slide-quote-body .prose-zet p { color: var(--muted-foreground); font-size: 0.78em; }
+
+.slide-code .slide-zone-body .prose-zet pre { font-size: 0.66em; }
+.slide-code .slide-zone-body .prose-zet .katex-display { font-size: 1.5em; }
+.slide-table .slide-zone-body .prose-zet table { width: 100%; }
+.slide-list .slide-zone-body .prose-zet li { margin: 0.42em 0; }
+.slide-title-text .slide-zone-body { max-width: 860px; }
+
+/* Charts: gold bars on paper, ink labels. */
+.zet-chart { margin: 0; }
+.zet-chart-title {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  margin-bottom: 10px;
+  text-align: left;
+}
+.zet-chart-label { font-family: var(--font-serif); font-size: 16px; fill: var(--color-foreground); }
+.zet-chart-value { font-family: var(--font-sans); font-size: 14px; fill: var(--muted-foreground); }
+.zet-chart-bar { fill: var(--szark-gold); }
+.zet-chart-bar-neg { fill: var(--code-number); }
+.slide-chart .zet-chart-label { font-size: 19px; }
+.slide-chart .zet-chart-value { font-size: 16px; }
+.slide-chart .zet-chart-title { font-size: 16px; }
+
+/* Slide themes — one tap, same words. The theme re-points the
+   surface variables inside the stage frame only. */
+.slide-theme-paper { }
+.slide-theme-evening {
+  --color-background: #171410;
+  --color-foreground: #f0e8d8;
+  --color-surface: #171410;
+  --color-surface-elevated: #201b15;
+  --color-muted: #2b241b;
+  --color-muted-foreground: #bcae97;
+  --color-border: rgba(201, 164, 92, 0.25);
+  --color-accent: #372d20;
+  --surface: #171410;
+  --surface-elevated: #201b15;
+  --background: #171410;
+  --foreground: #f0e8d8;
+  --muted: #2b241b;
+  --muted-foreground: #bcae97;
+  --code-bg: #262019;
+  --code-ink: #f0e8d8;
+  --border: rgba(201, 164, 92, 0.25);
+}
+.slide-theme-gold {
+  --color-background: #f3e7cf;
+  --color-foreground: #33291a;
+  --color-surface: #f3e7cf;
+  --color-surface-elevated: #f7edd8;
+  --color-muted: #e8d9ba;
+  --color-muted-foreground: #6f5c3d;
+  --color-accent: #e8d9ba;
+  --surface: #f3e7cf;
+  --surface-elevated: #f7edd8;
+  --background: #f3e7cf;
+  --foreground: #33291a;
+  --muted: #e8d9ba;
+  --muted-foreground: #6f5c3d;
+  --code-bg: #eee0c2;
+  --code-ink: #33291a;
+}
+.slide-theme-sage {
+  --color-background: #eef0e6;
+  --color-foreground: #2c3324;
+  --color-surface: #eef0e6;
+  --color-surface-elevated: #f4f6ec;
+  --color-muted: #dde2cf;
+  --color-muted-foreground: #5d6850;
+  --color-accent: #dde2cf;
+  --surface: #eef0e6;
+  --surface-elevated: #f4f6ec;
+  --background: #eef0e6;
+  --foreground: #2c3324;
+  --muted: #dde2cf;
+  --muted-foreground: #5d6850;
+  --code-bg: #e3e8d4;
+  --code-ink: #2c3324;
 }

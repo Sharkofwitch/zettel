@@ -12,17 +12,13 @@ type Props = {
 type Pos = { top: number; left: number; lineHeight: number };
 
 // Mirror-div technique to measure caret coordinates inside a textarea.
-function measure(
-  ta: HTMLTextAreaElement,
-  mirror: HTMLDivElement,
-  index: number,
-): Pos {
+function measure(ta: HTMLTextAreaElement, mirror: HTMLDivElement, index: number): Pos {
   const cs = window.getComputedStyle(ta);
   const props = [
     "boxSizing", "width", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
-    "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
-    "fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing",
-    "lineHeight", "textTransform", "wordSpacing", "textIndent", "whiteSpace", "wordWrap",
+    "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "fontFamily",
+    "fontSize", "fontWeight", "fontStyle", "letterSpacing", "lineHeight", "textTransform",
+    "wordSpacing", "textIndent", "whiteSpace", "wordWrap",
   ];
   for (const p of props) (mirror.style as any)[p] = (cs as any)[p];
   mirror.style.position = "absolute";
@@ -92,7 +88,7 @@ export function RemoteCursors({ textareaRef, text, peers, fontSize, fontFamily }
           <div key={p.clientId} className="absolute" style={{ top: pos.top, left: pos.left }}>
             <div style={{ width: 2, height: pos.lineHeight, background: p.color }} />
             <div
-              className="absolute -top-[14px] left-0 whitespace-nowrap rounded px-1 py-[1px] text-[9.5px] font-medium text-white shadow"
+              className="absolute -top-[14px] left-0 whitespace-nowrap rounded px-1 py-[1px] text-[10px] font-medium text-white shadow"
               style={{ background: p.color }}
             >
               {p.name}
