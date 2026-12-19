@@ -69,8 +69,8 @@ lockfile regeneration and is tracked separately.
 ## 04 · Getting started
 
 ```bash
-git clone https://github.com/Sharkofwitch/zet-tel.git
-cd zet-tel
+git clone https://github.com/Sharkofwitch/zettel.git
+cd zettel
 bun install
 bun run dev
 ```
