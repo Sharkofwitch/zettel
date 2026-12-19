@@ -59,7 +59,16 @@ async function sha1Hex(buf: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function isZettelImageUrl(u: string | undefined | null): u is string {
+// Branded so negating the guard keeps `string` instead of
+// narrowing to `never` (a plain `u is string` predicate does
+// exactly that once the value is already known to be a string).
+export type ZettelImageUrl = string & {
+  readonly __zettelImageUrl: unique symbol;
+};
+
+export function isZettelImageUrl(
+  u: string | undefined | null,
+): u is ZettelImageUrl {
   return !!u && u.startsWith(SCHEME);
 }
 export function zettelHashFromUrl(u: string): string {

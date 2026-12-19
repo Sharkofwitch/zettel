@@ -12,4 +12,13 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    build: {
+      // CI build ran out of heap: sourcemaps and gzip-size
+      // reporting are the two pure-memory costs we can drop
+      // without changing the shipped bundle.
+      sourcemap: false,
+      reportCompressedSize: false,
+    },
+  },
 });
