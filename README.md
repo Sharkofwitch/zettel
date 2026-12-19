@@ -1,5 +1,7 @@
 # zet-tel
 
+**Live: [zettel.jsz1.me](https://zettel.jsz1.me)** · [Product page](https://zettel.jsz1.me/product)
+
 Calm notes in the browser with a serious writing surface. Write a
 note like a document, present the same note as slides (`---` starts
 a new slide), export it as print/PDF, HTML, a slide deck or plain
