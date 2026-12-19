@@ -102,3 +102,22 @@ src/
 └── start.ts      # app start configuration
 supabase/         # Supabase configuration/migrations
 ```
+
+## Continuous integration
+
+Every pull request and every push to `main` runs
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml): typecheck,
+lint and unit tests (`bun test`, pure-logic smoke tests in
+`src/lib/core.test.ts`) in one job, a production build with a
+bundle-size report in another, and a non-blocking dependency audit.
+Locally the same gate is:
+
+```bash
+bun install --frozen-lockfile
+bun run typecheck && bun run lint && bun run test && bun run build
+```
+
+Recommended branch protection for `main`: require the
+**Typecheck, lint & tests** and **Build** checks (the audit job is
+informational and should not block merges), require branches to be
+up to date before merging, and disallow force pushes.
