@@ -643,17 +643,17 @@
   line-height: 1.0;
   letter-spacing: -0.02em;
 }
-.pp-display-hero { font-size: clamp(40px, 5.6vw, 80px); }
+.pp-display-hero { font-size: clamp(42px, 6.6vw, 96px); letter-spacing: -0.022em; }
 .pp-h2 {
   font-family: var(--font-serif);
-  font-size: clamp(40px, 5.6vw, 76px);
+  font-size: clamp(42px, 6vw, 84px);
   font-weight: 600;
   line-height: 1.02;
   letter-spacing: -0.015em;
 }
-.pp-h2-lg { font-size: clamp(48px, 7vw, 92px); }
+.pp-h2-lg { font-size: clamp(52px, 7.8vw, 108px); }
 .pp-lead {
-  font-size: clamp(17px, 2vw, 24px);
+  font-size: clamp(18px, 2.1vw, 25px);
   line-height: 1.4;
   color: color-mix(in oklab, var(--foreground) 82%, transparent);
 }
@@ -676,12 +676,66 @@
   line-height: 1.55;
   color: var(--muted-foreground);
 }
+.pp-eyebrow .pp-num {
+  font-family: var(--font-serif);
+  font-style: italic;
+  color: var(--gold-text);
+  margin-right: 0.6em;
+}
+.pp-progress {
+  position: fixed; inset-inline: 0; top: 0; height: 2px; z-index: 50;
+  transform-origin: 0 50%; transform: scaleX(var(--page-p, 0));
+  background: linear-gradient(90deg, var(--szark-gold), var(--gold-text));
+  pointer-events: none;
+}
+.pp-subtitle {
+  display: inline-flex; align-items: center; gap: 0.6em;
+  padding: 0.45em 1em; border-radius: 999px;
+  background: rgba(16, 13, 10, 0.82); color: #f0e8d8;
+  font-size: 13px; letter-spacing: 0.01em;
+  box-shadow: 0 10px 30px -12px rgba(0,0,0,0.6);
+}
+.pp-subtitle .pp-dot {
+  width: 6px; height: 6px; border-radius: 999px; background: var(--szark-gold);
+  flex: none;
+}
+.pp-kbd-plate {
+  display: inline-flex; align-items: center; gap: 0.7em;
+  padding: 0.7em 1.1em; border-radius: 16px;
+  background: var(--surface-elevated); color: var(--foreground);
+  box-shadow: var(--shadow-pop); font-size: 14px;
+}
+.pp-kbd-plate kbd {
+  font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+  padding: 0.15em 0.5em; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--muted);
+}
+.pp-card-num {
+  font-family: var(--font-serif); font-style: italic;
+  font-size: 15px; color: var(--gold-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
 
 /* Choreographed surfaces. The ink chapter re-points the theme
    variables locally, so real components inside it stay legible
-   in either visitor theme. */
+   in either visitor theme. Dark visitors get the same rhythm
+   transposed — warm ivory-dark, sheet-dark, true ink — never
+   three chapters on one flat black. */
 .pp-surface-ivory { background: var(--background); color: var(--foreground); }
 .pp-surface-sheet { background: var(--surface); color: var(--foreground); }
+.dark .pp-surface-ivory {
+  --background: #1e1913; --surface: #2a231a; --surface-elevated: #2f281e;
+  --muted: #2b241b; --border: rgba(201, 164, 92, 0.24);
+  background: #1e1913; color: #f0e8d8;
+}
+.dark .pp-surface-sheet {
+  --background: #282118; --surface: #332a1f; --surface-elevated: #382f22;
+  --muted: #372d20; --border: rgba(201, 164, 92, 0.26);
+  background: #282118; color: #f0e8d8;
+}
+.dark .pp-surface-ink { background: #100d0a; }
 .pp-surface-ink {
   --background: #171410;
   --foreground: #f0e8d8;
@@ -726,6 +780,12 @@
   .pp-caption { position: relative; margin-top: 1rem; }
   .pp-hscroll { overflow-x: auto; overscroll-behavior-x: contain; }
   .pp-hero-plate { min-height: 62svh; }
+  .pp-progress { display: none; }
+  /* Staged sheets grow with their content standing still —
+     fixed svh heights would clip the library story. */
+  .pp-lib-sheet { height: auto !important; min-height: 16rem; }
+  .pp-lib-sheet > .pp-anim { position: relative !important; }
+  .pp-lib-sheet > .pp-anim + .pp-anim { margin-top: 1.5rem; }
 }
 
 /* ── Images: figure, caption, selection, missing ─────────────── */

@@ -135,7 +135,7 @@ function StartWriting({ large = false }: { large?: boolean }) {
     <a
       href="/?intent=new"
       className={`inline-flex items-center justify-center rounded-full bg-foreground font-medium text-background shadow-pop zet-trans hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${
-        large ? "px-10 py-4 text-base" : "px-8 py-3.5 text-[15px]"
+        large ? "min-h-[56px] px-12 py-4 text-base" : "min-h-[52px] px-8 py-3.5 text-[15px]"
       }`}
     >
       Start writing
@@ -160,8 +160,13 @@ function Stage({ children, className = "" }: { children: ReactNode; className?: 
   );
 }
 
-function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="pp-eyebrow">{children}</p>;
+function Eyebrow({ num, children }: { num?: string; children: ReactNode }) {
+  return (
+    <p className="pp-eyebrow">
+      {num && <span className="pp-num" aria-hidden="true">{num}</span>}
+      {children}
+    </p>
+  );
 }
 
 /** The hero plate: the markdown script on the left, the slides it
@@ -205,7 +210,7 @@ function HeroPlate() {
   const arrive = win(0.02, 0.3);
   return (
     <div
-      className="pp-anim pp-sheet pp-hero-plate mx-auto mt-6 grid w-full max-w-6xl flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden sm:mt-8 md:grid-cols-2 md:grid-rows-1"
+      className="pp-anim pp-sheet pp-hero-plate mx-auto mt-6 grid w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden sm:mt-8 md:grid-cols-2 md:grid-rows-1"
       style={{
         transform: `translateY(calc((1 - ${arrive}) * 7svh)) scale(calc(0.965 + ${arrive} * 0.035))`,
         transformOrigin: "50% 100%",
@@ -216,7 +221,7 @@ function HeroPlate() {
           value={text}
           onChange={onChange}
           textareaRef={editorRef}
-          fontSize={18}
+          fontSize={19}
           serif
           focus={false}
           focusSentence={false}
@@ -348,6 +353,12 @@ export function ProductPage() {
     };
     const loop = () => {
       computeTargets();
+      const doc = document.documentElement;
+      const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+      root.style.setProperty(
+        "--page-p",
+        Math.min(1, Math.max(0, window.scrollY / max)).toFixed(4),
+      );
       let moving = false;
       for (const scene of scenes) {
         const delta = scene.target - scene.current;
@@ -420,6 +431,7 @@ export function ProductPage() {
 
   return (
     <main ref={rootRef} className="bg-background text-foreground">
+      <div className="pp-progress" aria-hidden="true" />
       {/* Floating glass nav — quiet, no competing call to action */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3">
         <nav
@@ -450,8 +462,8 @@ export function ProductPage() {
         <div className="pp-sticky flex flex-col px-5 pt-24 sm:pt-28">
           {/* The hero words never fade: the plate carries the
               motion, the claim stays fully readable. */}
-          <div className="mx-auto max-w-6xl text-center">
-            <Eyebrow>zet-tel</Eyebrow>
+          <div className="mx-auto max-w-7xl text-center">
+            <Eyebrow num="01">zet-tel</Eyebrow>
             <h1 className="pp-display pp-display-hero mt-4">
               Start with what you want to say.
               <br />
@@ -480,16 +492,22 @@ export function ProductPage() {
         <div className="pp-sticky flex items-center px-5 pb-14 pt-24">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
-              <Eyebrow>Focus</Eyebrow>
+              <Eyebrow num="02">Focus</Eyebrow>
               <h2 className="pp-h2 mt-4">Write in quiet.</h2>
               <div className="relative mt-6 max-w-md">
+                <p className="sr-only">
+                  Everything dims except the paragraph you are in. The line
+                  you write on holds the middle. The page moves; you stay.
+                </p>
                 <p
+                  aria-hidden="true"
                   className="pp-anim pp-lead pp-caption"
                   style={{ opacity: `calc(1 - ${win(0.44, 0.54)})` }}
                 >
                   Everything dims except the paragraph you are in.
                 </p>
                 <p
+                  aria-hidden="true"
                   className="pp-anim pp-lead pp-caption"
                   style={{
                     opacity: win(0.54, 0.64),
@@ -543,7 +561,7 @@ export function ProductPage() {
       <section id="library" data-pp-scene className="pp-pin pp-surface-ivory h-[145svh] sm:h-[160svh]" aria-label="Note library">
         <div className="pp-sticky flex flex-col justify-center px-5 pb-14 pt-24">
           <div className="mx-auto w-full max-w-6xl">
-            <Eyebrow>Library</Eyebrow>
+            <Eyebrow num="03">Library</Eyebrow>
             <h2 className="pp-h2 mt-4 max-w-2xl">Every note. One library.</h2>
             <p className="pp-lead mt-5 max-w-xl">
               Notes that link to each other — and find each other again.
@@ -553,7 +571,7 @@ export function ProductPage() {
             </p>
           </div>
           <Stage className="mx-auto mt-6 grid w-full max-w-6xl gap-5 sm:mt-10 md:grid-cols-[320px_minmax(0,1fr)]">
-            <div className="pp-sheet relative h-[19svh] overflow-hidden md:h-[52svh]">
+            <div className="pp-sheet pp-lib-sheet relative h-[19svh] overflow-hidden md:h-[52svh]">
               <div
                 className="pp-anim absolute inset-0"
                 style={{ opacity: `calc(1 - ${win(0.38, 0.5)})` }}
@@ -581,7 +599,7 @@ export function ProductPage() {
                 />
               </div>
             </div>
-            <div className="pp-sheet relative h-[27svh] overflow-hidden px-7 py-7 md:h-[52svh] sm:px-10 [&_.prose-zet]:text-[18px]">
+            <div className="pp-sheet pp-lib-sheet relative h-[27svh] overflow-hidden px-7 py-7 md:h-[52svh] sm:px-10 [&_.prose-zet]:text-[18px]">
               <div
                 className="pp-anim absolute inset-x-7 top-7 sm:inset-x-10"
                 style={{ opacity: `calc(1 - ${win(0.4, 0.52)})` }}
@@ -609,6 +627,19 @@ export function ProductPage() {
               </div>
             </div>
           </Stage>
+          <div
+            className="pp-anim pointer-events-none mx-auto mt-6 flex w-full max-w-6xl justify-center sm:justify-end"
+            style={{
+              opacity: win(0.56, 0.68),
+              transform: `translateY(calc((1 - ${win(0.56, 0.68)}) * 18px))`,
+            }}
+            aria-hidden="true"
+          >
+            <span className="pp-kbd-plate">
+              <kbd>⌘K</kbd> Field notes
+              <span className="text-muted-foreground">— found by its words</span>
+            </span>
+          </div>
         </div>
       </section>
 
@@ -616,7 +647,7 @@ export function ProductPage() {
       <section data-pp-scene className="pp-pin pp-surface-sheet h-[210svh] sm:h-[235svh]" aria-label="Maths, diagrams and code">
         <div className="pp-sticky flex flex-col justify-center pb-14 pt-24">
           <div className="mx-auto w-full max-w-6xl px-5">
-            <Eyebrow>In the same text</Eyebrow>
+            <Eyebrow num="04">In the same text</Eyebrow>
             <h2 className="pp-h2 mt-4">Math. Diagrams. Code.</h2>
             <div
               className="pp-anim gold-line mt-8"
@@ -642,6 +673,9 @@ export function ProductPage() {
                     key={i}
                     className="pp-sheet h-[56svh] w-[min(84vw,560px)] shrink-0 overflow-hidden p-7 sm:p-9"
                   >
+                    <p className="pp-card-num mb-5" aria-hidden="true">
+                      {String(i + 1).padStart(2, "0")} / 03
+                    </p>
                     <div className="[&_.prose-zet]:text-[17px] [&_.prose-zet_h2]:mt-0">
                       <MarkdownPreview source={body} />
                     </div>
@@ -659,16 +693,23 @@ export function ProductPage() {
       {/* ── Present: the dark chapter ───────────────────────────── */}
       <section id="present" data-pp-scene className="pp-pin pp-surface-ink h-[165svh] sm:h-[185svh]" aria-label="Presenting">
         <div className="pp-sticky flex flex-col items-center justify-center px-5 pb-14 pt-24 text-center">
-          <Eyebrow>Present</Eyebrow>
+          <Eyebrow num="05">Present</Eyebrow>
           <h2 className="pp-h2 pp-h2-lg mt-4">Then the slides.</h2>
           <div className="relative mx-auto mt-5 w-full max-w-xl">
+            <p className="sr-only">
+              Three dashes start a new slide. Nothing to convert. Headings
+              become slides, paragraphs become your notes — if you want it
+              that way.
+            </p>
             <p
+              aria-hidden="true"
               className="pp-anim pp-lead pp-caption"
               style={{ opacity: `calc(1 - ${win(0.46, 0.56)})` }}
             >
               Three dashes start a new slide. Nothing to convert.
             </p>
             <p
+              aria-hidden="true"
               className="pp-anim pp-lead pp-caption"
               style={{ opacity: win(0.56, 0.66) }}
             >
@@ -718,8 +759,21 @@ export function ProductPage() {
               ))}
             </div>
           </Stage>
-          <p className="pp-footnote mt-7">
-            Notes, a timer, laser and ink — and an editable .pptx when you need one.
+          <div
+            className="pp-anim mt-6"
+            style={{
+              opacity: win(0.6, 0.72),
+              transform: `translateY(calc((1 - ${win(0.6, 0.72)}) * 16px))`,
+            }}
+            aria-hidden="true"
+          >
+            <span className="pp-subtitle">
+              <span className="pp-dot" />
+              Your notes, running like subtitles — only you see them.
+            </span>
+          </div>
+          <p className="pp-footnote mt-6">
+            A timer, laser and ink — and an editable .pptx when you need one.
           </p>
         </div>
       </section>
@@ -727,7 +781,7 @@ export function ProductPage() {
       {/* ── Export: the claim, then the evidence ────────────────── */}
       <section className="pp-surface-ivory px-5 py-24 sm:py-32" aria-label="Export and sharing">
         <div className="mx-auto max-w-5xl">
-          <Eyebrow>Export</Eyebrow>
+          <Eyebrow num="06">Export</Eyebrow>
           <h2 data-reveal className="zet-reveal pp-h2 mt-4">Leave in any format.</h2>
           <p data-reveal className="zet-reveal pp-spec mt-8" aria-hidden="true">
             1 file, the whole workspace.
@@ -745,6 +799,7 @@ export function ProductPage() {
               <div
                 key={title}
                 data-reveal
+                style={{ transitionDelay: `${Math.min(i, 4) * 70}ms` }}
                 className={`zet-reveal grid gap-1 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-10 ${i > 0 ? "border-t border-border/60" : ""}`}
               >
                 <h3 className="font-serif text-[22px] font-semibold">{title}</h3>
@@ -760,7 +815,8 @@ export function ProductPage() {
 
       {/* ── Privacy: typography on ink ──────────────────────────── */}
       <section className="pp-surface-ink px-5 py-28 text-center sm:py-36" aria-label="Privacy">
-        <p data-reveal className="zet-reveal pp-spec" aria-hidden="true">0 accounts. 0 uploads.</p>
+        <Eyebrow num="07">Privacy</Eyebrow>
+        <p data-reveal className="zet-reveal pp-spec mt-8" aria-hidden="true">0 accounts. 0 uploads.</p>
         <h2 data-reveal className="zet-reveal pp-display mx-auto mt-8 max-w-4xl text-balance">
           Your words stay on this device.
         </h2>
