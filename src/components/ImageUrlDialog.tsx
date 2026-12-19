@@ -126,7 +126,6 @@ export function ImageUrlDialog({
         )}
         {valid && !url.trim().startsWith("data:") && (
           <div className="mt-3 overflow-hidden rounded-2xl bg-muted/40">
-            {/* eslint-disable-next-line jsx-a11y/alt-text */}
             <img
               src={url.trim()}
               alt=""

@@ -28,7 +28,18 @@ export default tseslint.config(
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
+      // Lint ratchet: legacy findings are warnings, capped by
+      // --max-warnings in the lint script. The cap may only shrink,
+      // so new warnings fail CI. Correctness rules stay errors.
+      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-empty-function": "warn",
+      "@typescript-eslint/no-empty-object-type": "warn",
+      "no-empty": "warn",
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
     },
   },
   eslintPluginPrettier,
+  // Formatting stays a hard gate.
+  { rules: { "prettier/prettier": "error" } },
 );

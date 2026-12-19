@@ -178,7 +178,6 @@ export function ImageEditor({
         <div className="grid grid-cols-1 gap-0 md:grid-cols-[1fr_260px]">
           <div className="flex min-h-[280px] items-center justify-center bg-[oklch(0.18_0.005_260)] p-4">
             {previewUrl ? (
-              // eslint-disable-next-line jsx-a11y/alt-text
               <img
                 src={previewUrl}
                 className="max-h-[60vh] max-w-full rounded-md object-contain shadow-soft"
