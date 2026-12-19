@@ -126,13 +126,13 @@ Nothing to drag into place, no text boxes to push around.
 - Size and alignment live in the markdown line
 - Editing is an offer, not a toll booth
 
-![Gold and green gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23b08d4f'/%3E%3Cstop%20offset='1'%20stop-color='%234f6b4a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url%28%23g%29'/%3E%3C/svg%3E "Placeholder — drop your own image here")
+![Gold and green gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23b08d4f'/%3E%3Cstop%20offset='1'%20stop-color='%234f6b4a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url%28%23g%29'/%3E%3C/svg%3E "Placeholder — drop your own image here"){ratio=800x1000}
 
 <!-- notes: Expected: split-right, because the image follows the text. -->
 
 ---
 
-![Green and gold gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%234f6b4a'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url%28%23g%29'/%3E%3C/svg%3E)
+![Green and gold gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%234f6b4a'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url%28%23g%29'/%3E%3C/svg%3E){ratio=800x1000}
 
 ## Left, because the image comes first
 
@@ -146,7 +146,7 @@ stands on the left — no directive, no setting.
 # The stage belongs to the image
 One sentence is enough as an overlay.
 
-![Wide gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1600'%20height='900'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%232b2620'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='1600'%20height='900'%20fill='url%28%23g%29'/%3E%3C/svg%3E)
+![Wide gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1600'%20height='900'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%232b2620'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='1600'%20height='900'%20fill='url%28%23g%29'/%3E%3C/svg%3E){ratio=1600x900}
 
 <!-- notes: Expected: image-full with the overlay bottom left. -->
 
@@ -386,9 +386,13 @@ function Index() {
   const stateRef = useRef({ notes, activeId, versions });
   stateRef.current = { notes, activeId, versions };
 
+  const toastSeq = useRef(0);
   const flash = useCallback((s: string) => {
+    const id = ++toastSeq.current;
     setToast(s);
-    window.setTimeout(() => setToast((t) => (t === s ? null : t)), 2600);
+    window.setTimeout(() => {
+      if (toastSeq.current === id) setToast(null);
+    }, 3200);
   }, []);
 
   // Print cleanup must never depend on afterprint alone: some
@@ -1051,7 +1055,14 @@ function Index() {
       try {
         const stored = await storeImage(file);
         const ref = stored.url;
-        blocks.push(serializeImage({ alt: altFromFilename(file.name), src: ref }));
+        const dims2 = stored.meta.width && stored.meta.height
+          ? { width: stored.meta.width, height: stored.meta.height }
+          : dims;
+        blocks.push(serializeImage({
+          alt: altFromFilename(file.name),
+          src: ref,
+          ratio: dims2 ? `${dims2.width}x${dims2.height}` : undefined,
+        }));
         if (
           dims &&
           (file.size > 8 * 1024 * 1024 || Math.max(dims.width, dims.height) > 4000)
@@ -1138,6 +1149,7 @@ function Index() {
     replaceText?: string,
   ): Promise<{ ok: boolean; reason?: string }> => {
     let src = url;
+    let ratio: string | undefined;
     let name = url.split(/[?#]/)[0].split("/").pop() ?? "image";
     if (embed) {
       try {
@@ -1149,6 +1161,9 @@ function Index() {
         }
         const stored = await storeImage(blob);
         src = stored.url;
+        if (stored.meta.width && stored.meta.height) {
+          ratio = `${stored.meta.width}x${stored.meta.height}`;
+        }
       } catch {
         return {
           ok: false,
@@ -1156,7 +1171,22 @@ function Index() {
         };
       }
     }
-    const md = serializeImage({ alt: altFromFilename(name), src });
+    if (!embed && !ratio) {
+      // Measure a linked image once, now, so its box is reserved
+      // exactly on every later open. A server that will not load
+      // it here simply leaves the ratio unknown.
+      ratio = await new Promise<string | undefined>((res) => {
+        const img = new Image();
+        const t = window.setTimeout(() => res(undefined), 4000);
+        img.onload = () => {
+          window.clearTimeout(t);
+          res(img.naturalWidth > 0 ? `${img.naturalWidth}x${img.naturalHeight}` : undefined);
+        };
+        img.onerror = () => { window.clearTimeout(t); res(undefined); };
+        img.src = url;
+      });
+    }
+    const md = serializeImage({ alt: altFromFilename(name), src, ratio });
     if (replaceText) {
       const now = currentText();
       const idx = now.indexOf(replaceText);
@@ -1224,6 +1254,7 @@ function Index() {
       caption: merged.caption,
       width: merged.width,
       align: merged.align,
+      ratio: merged.ratio,
     });
     // The stored offsets may be stale after typing; relocate by
     // matching the exact construct nearest the old position.
@@ -1295,6 +1326,9 @@ function Index() {
         rewriteImage(ref, {
           src: stored.url,
           alt: isGenericAlt(ref.alt) ? altFromFilename(file.name) : ref.alt,
+          ratio: stored.meta.width && stored.meta.height
+            ? `${stored.meta.width}x${stored.meta.height}`
+            : undefined,
         });
         flash("Image replaced — size and caption kept");
       })();
@@ -2161,10 +2195,21 @@ ${EXPORT_HEAD}
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (shareUrl) { setShareUrl(null); return; }
+        // One innermost-first chain for every layer, and closing
+        // a dialog hands focus back to the editor — Escape then
+        // typing must work, never type into the void.
+        const backToEditor = () =>
+          requestAnimationFrame(() => editorRef.current?.focus({ preventScroll: true }));
+        if (shareUrl) { setShareUrl(null); backToEditor(); return; }
+        if (imageUrlDialog) { setImageUrlDialog(null); backToEditor(); return; }
         if (menu) { setMenu(null); return; }
-        if (quickOpen) { setQuickOpen(false); return; }
-        if (searchOpen) { setSearchOpen(false); return; }
+        if (selectedImage) { setSelectedImage(null); backToEditor(); return; }
+        if (quickOpen) { setQuickOpen(false); backToEditor(); return; }
+        if (searchOpen) { setSearchOpen(false); backToEditor(); return; }
+        if (docPanelOpen) { setDocPanelOpen(false); backToEditor(); return; }
+        if (settingsOpen) { setSettingsOpen(false); backToEditor(); return; }
+        if (exportOpen) { setExportOpen(false); backToEditor(); return; }
+        if (learn) { setLearn(false); backToEditor(); return; }
         if (anyOverlay) return;
         // Innermost layer first: Live editing returns to preview
         // (as its pill says), then focus leaves.
@@ -2182,8 +2227,14 @@ ${EXPORT_HEAD}
       if (sc.inEditor && !inEditor) return;
       e.preventDefault();
       switch (sc.id) {
-        case "quickOpen": setQuickOpen((v) => !v); break;
-        case "search": setSearchOpen((v) => !v); break;
+        case "quickOpen":
+          setSearchOpen(false);
+          setQuickOpen((v) => !v);
+          break;
+        case "search":
+          setQuickOpen(false);
+          setSearchOpen((v) => !v);
+          break;
         case "newNote": createNote("untitled.md", "# Untitled\n\n"); break;
         case "library": setLibraryOpen((v) => !v); break;
         case "saveMd": void downloadMd(); break;
@@ -2389,7 +2440,9 @@ ${EXPORT_HEAD}
     <main
       className="relative flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground"
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-      onDragLeave={() => setDragOver(false)}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
         setDragOver(false);
@@ -2424,7 +2477,7 @@ ${EXPORT_HEAD}
       {/* Header — floating, quiet, auto-hides while writing. The
           space it floats in is always reserved, so text never jumps. */}
       <header
-        className={`absolute inset-x-0 top-0 z-30 px-2 pt-2 transition-opacity duration-300 sm:pt-3 ${
+        className={`absolute inset-x-0 top-0 z-30 px-2 pt-2 zet-trans sm:pt-3 ${
           chromeVisible || menu ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
@@ -2435,13 +2488,13 @@ ${EXPORT_HEAD}
               onClick={() => setLibraryOpen((v) => !v)}
               title={`Library (${shortcutKeys("library")})`}
               aria-label="Toggle library"
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:bg-muted ${libraryOpen ? "bg-muted text-foreground" : "text-muted-foreground"}`}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full zet-trans hover:bg-muted ${libraryOpen ? "bg-muted text-foreground" : "text-muted-foreground"}`}
             >
               <LibraryIcon />
             </button>
             <button
               onClick={() => { setMenu(null); void navigate({ to: "/product" }); }}
-              className="hidden shrink-0 font-serif text-[17px] font-semibold tracking-tight transition hover:text-primary min-[430px]:block"
+              className="hidden shrink-0 font-serif text-[17px] font-semibold tracking-tight zet-trans hover:text-primary min-[430px]:block"
               title="zet-tel product page"
             >
               zet-tel
@@ -2452,15 +2505,15 @@ ${EXPORT_HEAD}
               onBlur={normalizeFilename}
               spellCheck={false}
               aria-label="Note name"
-              className="hidden w-28 min-w-0 truncate bg-transparent text-[12.5px] text-muted-foreground outline-none transition placeholder:text-muted-foreground/60 focus:text-foreground lg:block"
+              className="hidden w-28 min-w-0 truncate bg-transparent text-[13px] text-muted-foreground outline-none zet-trans placeholder:text-muted-foreground/60 focus:text-foreground lg:block"
               placeholder="untitled.md"
             />
-            <div className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11.5px] sm:flex">
+            <div className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px] sm:flex">
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
-                  className={`rounded-full px-3 py-1 capitalize transition ${
+                  className={`rounded-full px-3 py-1 capitalize zet-trans ${
                     mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -2473,11 +2526,11 @@ ${EXPORT_HEAD}
                 className="hidden items-center gap-1.5 text-[11px] font-medium text-primary md:inline-flex"
                 title={`Room ${collab.state.room} · ${collab.state.status} · last writer wins`}
               >
-                <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500 animate-pulse"}`} />
+                <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500"}`} />
                 Room · {collab.state.peers}
               </span>
             )}
-            <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-muted-foreground" title={goalPct !== null ? `${goalPct}% of your ${goalWords}-word goal` : undefined}>
+            <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground" title={goalPct !== null ? `${goalPct}% of your ${goalWords}-word goal` : undefined}>
               {selectionWords > 0
                 ? `${selectionWords} selected`
                 : `${stats.words} words${goalPct !== null ? ` · ${goalPct}%` : ""} · ${stats.minutes} min`}
@@ -2485,7 +2538,7 @@ ${EXPORT_HEAD}
             <button
               onClick={() => setPresentation(true)}
               title="Present as slides (F5)"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-foreground/85 transition hover:bg-muted"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-foreground/85 zet-trans hover:bg-muted"
             >
               <PresentIcon /> Present
             </button>
@@ -2500,12 +2553,12 @@ ${EXPORT_HEAD}
           </div>
           <div className="flex items-center justify-between gap-2 pb-0.5 pl-3 pr-1 pt-1 sm:hidden">
             <span className="min-w-0 truncate text-[11px] text-muted-foreground">{noteTitle(active ?? { name: filename, text })}</span>
-            <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[11.5px]">
+            <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px]">
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
-                  className={`rounded-full px-3 py-1 capitalize transition ${
+                  className={`rounded-full px-3 py-1 capitalize zet-trans ${
                     mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground"
                   }`}
                 >
@@ -2572,8 +2625,8 @@ ${EXPORT_HEAD}
         {menu === "versions" && (
           <Popover onClose={() => setMenu(null)} alignRight wide tall>
             <div className="flex items-center justify-between px-2.5 pb-1 pt-1">
-              <span className="text-[10.5px] uppercase tracking-wider text-muted-foreground">History</span>
-              <button onClick={() => snapshot("manual")} className="rounded-full bg-foreground px-2 py-0.5 text-[10.5px] font-medium text-background">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">History</span>
+              <button onClick={() => snapshot("manual")} className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background">
                 + Snapshot
               </button>
             </div>
@@ -2586,8 +2639,8 @@ ${EXPORT_HEAD}
                 {versions.map((v) => (
                   <div key={v.id} className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 hover:bg-accent">
                     <div className="min-w-0">
-                      <div className="truncate text-[12.5px] text-foreground/90">{v.name} <span className="text-muted-foreground">· {v.label ?? "snapshot"}</span></div>
-                      <div className="text-[10.5px] text-muted-foreground">{new Date(v.at).toLocaleString()} · {v.text.length} chars</div>
+                      <div className="truncate text-[13px] text-foreground/90">{v.name} <span className="text-muted-foreground">· {v.label ?? "snapshot"}</span></div>
+                      <div className="text-[11px] text-muted-foreground">{new Date(v.at).toLocaleString()} · {v.text.length} chars</div>
                     </div>
                     <div className="flex shrink-0 gap-1 opacity-60 group-hover:opacity-100">
                       <button onClick={() => restore(v)} className="rounded-md bg-muted px-2 py-0.5 text-[11px] hover:bg-accent">Restore</button>
@@ -2606,7 +2659,7 @@ ${EXPORT_HEAD}
 
       {saveError && (
         <div className="absolute inset-x-0 top-[4.75rem] z-40 flex justify-center px-3">
-          <div className="sheet flex max-w-xl items-center gap-3 rounded-2xl border border-destructive/40 px-4 py-2.5 text-[12.5px] shadow-pop">
+          <div className="sheet flex max-w-xl items-center gap-3 rounded-2xl border border-destructive/40 px-4 py-2.5 text-[13px] shadow-pop">
             <span className="min-w-0">{saveError}</span>
             <button onClick={() => void downloadBundle()} className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background">Export bundle</button>
             <button onClick={() => setSaveError(null)} aria-label="Dismiss" className="shrink-0 text-muted-foreground hover:text-foreground">✕</button>
@@ -2626,7 +2679,6 @@ ${EXPORT_HEAD}
               aria-label="Note library"
             >
               <LibraryPanel
-                key={libraryTag ?? "all"}
                 notes={notes}
                 activeId={activeId}
                 onOpen={openNote}
@@ -2658,7 +2710,7 @@ ${EXPORT_HEAD}
           {mode === "live" && (
             <div className="flex h-full w-full max-w-[720px] flex-col">
               <div className="pointer-events-none flex h-7 shrink-0 items-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[10.5px] font-medium uppercase leading-none tracking-[0.14em] text-foreground/80 shadow-soft">
+                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-foreground/80 shadow-soft">
                   <span className={`h-2 w-2 rounded-full ${liveEditing ? "bg-primary" : "bg-muted-foreground/60"}`} />
                   {liveEditing ? "Live · editing — Esc for preview" : "Live · tap a paragraph to edit"}
                 </span>
@@ -2686,11 +2738,11 @@ ${EXPORT_HEAD}
       )}
       {showDock && (
         <div
-          className={`absolute inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-3 transition-opacity duration-300 ${
+          className={`absolute inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-3 zet-trans ${
             chromeVisible || menu === "insert" ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          <div className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[12.5px]">
+          <div className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[13px]">
             <TB title="Heading (cycles ## → ### → none)" onClick={cycleHeading}>H</TB>
             <TB title={`Bold ${shortcutKeys("bold")}`} onClick={() => wrap("**")}><b>B</b></TB>
             <TB title={`Italic ${shortcutKeys("italic")}`} onClick={() => wrap("*")}><i>I</i></TB>
@@ -2703,9 +2755,9 @@ ${EXPORT_HEAD}
             <button
               onMouseDown={(e) => { e.preventDefault(); setMenu(menu === "insert" ? null : "insert"); }}
               title="Insert table, image, code, math…"
-              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 transition ${menu === "insert" ? "bg-muted text-foreground" : "text-foreground/80 hover:bg-muted hover:text-foreground"}`}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 zet-trans ${menu === "insert" ? "bg-muted text-foreground" : "text-foreground/80 hover:bg-muted hover:text-foreground"}`}
             >
-              Insert <span className="text-[9px] text-muted-foreground">▾</span>
+              Insert <span className="text-[10px] text-muted-foreground">▾</span>
             </button>
             {menu === "insert" && (
               <div data-pop className="sheet zet-pop absolute bottom-full right-0 mb-2 max-h-[70dvh] w-[240px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop">
@@ -2774,7 +2826,7 @@ ${EXPORT_HEAD}
                               : `Slide layout directive written: ${name}`,
                           );
                         }}
-                        className="rounded-xl px-2 py-1 text-left text-[11.5px] text-foreground/80 transition hover:bg-accent"
+                        className="rounded-xl px-2 py-1 text-left text-[12px] text-foreground/80 zet-trans hover:bg-accent"
                       >
                         {name}
                       </button>
@@ -2807,7 +2859,7 @@ ${EXPORT_HEAD}
       {focus && chromeVisible && (
         <button
           onClick={() => setFocus(false)}
-          className="sheet fixed right-3 top-3 z-40 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground transition hover:text-foreground"
+          className="sheet fixed right-3 top-3 z-40 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground zet-trans hover:text-foreground"
         >
           {mode === "live" && liveEditing ? "focus on · Esc for preview" : "exit focus · Esc"}
         </button>
@@ -2910,7 +2962,7 @@ ${EXPORT_HEAD}
               value={shareUrl}
               onFocus={(e) => e.currentTarget.select()}
               aria-label="Share link URL"
-              className="mt-3 w-full truncate rounded-xl bg-muted/60 px-3 py-2 font-mono text-[11.5px] outline-none"
+              className="mt-3 w-full truncate rounded-xl bg-muted/60 px-3 py-2 font-mono text-[12px] outline-none"
             />
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <button
@@ -2918,7 +2970,7 @@ ${EXPORT_HEAD}
                   try { await navigator.clipboard.writeText(`${shareUrl}&view=article`); flash("Article link copied — opens in read view"); }
                   catch { flash("Select the link and copy it manually"); }
                 }}
-                className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium transition hover:bg-accent"
+                className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent"
               >
                 Copy as article
               </button>
@@ -2927,7 +2979,7 @@ ${EXPORT_HEAD}
                   try { await navigator.clipboard.writeText(`${shareUrl}&view=slides`); flash("Slideshow link copied — notes show as subtitles"); }
                   catch { flash("Select the link and copy it manually"); }
                 }}
-                className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium transition hover:bg-accent"
+                className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent"
               >
                 Copy as slideshow
               </button>
@@ -2936,11 +2988,11 @@ ${EXPORT_HEAD}
                   try { await navigator.clipboard.writeText(shareUrl); flash("Share link copied"); }
                   catch { flash("Select the link and copy it manually"); }
                 }}
-                className="rounded-full bg-foreground px-4 py-1.5 text-[12px] font-medium text-background transition hover:opacity-90"
+                className="rounded-full bg-foreground px-4 py-1.5 text-[12px] font-medium text-background zet-trans hover:opacity-90"
               >
                 Copy link
               </button>
-              <button onClick={() => setShareUrl(null)} className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium transition hover:bg-accent">
+              <button onClick={() => setShareUrl(null)} className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent">
                 Done
               </button>
             </div>
@@ -3038,11 +3090,22 @@ ${EXPORT_HEAD}
             }
             if (target) {
               // Alt, caption, size and alignment survive the edit.
-              rewriteImage(target, { src: stored.url });
+              rewriteImage(target, {
+                src: stored.url,
+                ratio: stored.meta.width && stored.meta.height
+                  ? `${stored.meta.width}x${stored.meta.height}`
+                  : target.ratio,
+              });
               flash("Image edited — caption and size kept");
             } else {
               insertImageMarkdown(
-                [serializeImage({ alt: altFromFilename(name), src: stored.url })],
+                [serializeImage({
+                  alt: altFromFilename(name),
+                  src: stored.url,
+                  ratio: stored.meta.width && stored.meta.height
+                    ? `${stored.meta.width}x${stored.meta.height}`
+                    : undefined,
+                })],
                 { kind: "end" },
               );
             }
@@ -3252,19 +3315,19 @@ function QuickOpen({
           className="w-full bg-transparent px-2 py-1.5 font-serif text-lg outline-none placeholder:text-muted-foreground/60"
         />
         <div className="scroll-clean mt-2 max-h-[55dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2">
-          {items.length === 0 && <p className="px-2 py-3 text-[12.5px] text-muted-foreground">Nothing matches.</p>}
+          {items.length === 0 && <p className="px-2 py-3 text-[13px] text-muted-foreground">Nothing matches.</p>}
           {items.map((item, i) => (
             <button
               key={`${item.kind}-${item.id}`}
               onMouseEnter={() => setSel(i)}
               onClick={() => choose(i)}
-              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${i === sel ? "bg-muted" : ""}`}
+              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left zet-trans ${i === sel ? "bg-muted" : ""}`}
             >
-              <span className="min-w-0 truncate text-[13.5px]">
+              <span className="min-w-0 truncate text-[14px]">
                 {item.kind === "cmd" && <span className="mr-2 text-muted-foreground">›</span>}
                 {item.label}
               </span>
-              <span className="shrink-0 text-[10.5px] text-muted-foreground">{item.hint}</span>
+              <span className="shrink-0 text-[11px] text-muted-foreground">{item.hint}</span>
             </button>
           ))}
         </div>
@@ -3326,19 +3389,19 @@ function SearchPanel({
         </div>
         <div className="scroll-clean mt-3 max-h-[50dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2">
           {q.trim().length < 2 && (
-            <p className="px-1 py-3 text-[12.5px] text-muted-foreground">
+            <p className="px-1 py-3 text-[13px] text-muted-foreground">
               Type at least two characters. Everything searched lives only in this browser — {notes.length} note{notes.length === 1 ? "" : "s"}.
             </p>
           )}
           {q.trim().length >= 2 && hits.length === 0 && (
-            <p className="px-1 py-3 text-[12.5px] text-muted-foreground">No matches in your notes.</p>
+            <p className="px-1 py-3 text-[13px] text-muted-foreground">No matches in your notes.</p>
           )}
           {hits.map((h, i) => (
             <button
               key={`${h.note.id}-${h.at}-${i}`}
               onMouseEnter={() => setSel(i)}
               onClick={() => onJump(h.note.id, h.at, q.trim().length)}
-              className={`block w-full rounded-xl px-3 py-2 text-left transition ${i === sel ? "bg-muted" : "hover:bg-muted/60"}`}
+              className={`block w-full rounded-xl px-3 py-2 text-left zet-trans ${i === sel ? "bg-muted" : "hover:bg-muted/60"}`}
             >
               <span className="text-[10px] uppercase tracking-wider text-primary">
                 {noteTitle(h.note)}{h.note.id === activeId ? " · this note" : ""}
@@ -3359,7 +3422,7 @@ function IconBtn({ children, onClick, label }: { children: React.ReactNode; onCl
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground zet-trans hover:bg-muted hover:text-foreground"
     >
       {children}
     </button>
@@ -3392,8 +3455,9 @@ function Popover({ children, onClose, alignRight, wide, tall }: {
 function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onClick: () => void; hint?: string }) {
   return (
     <button
-      onMouseDown={(e) => { e.preventDefault(); onClick(); }}
-      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1 text-left leading-5 text-foreground/90 transition hover:bg-accent"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1 text-left leading-5 text-foreground/90 zet-trans hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
     >
       <span>{children}</span>
       {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
@@ -3403,14 +3467,16 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
 
 function Sep() { return <div className="my-0.5 h-px bg-border" />; }
 function MenuGroup({ children }: { children: React.ReactNode }) {
-  return <div className="px-2.5 pb-0 pt-1 text-[10.5px] font-medium uppercase leading-4 tracking-wider text-muted-foreground">{children}</div>;
+  return <div className="px-2.5 pb-0 pt-1 text-[11px] font-medium uppercase leading-4 tracking-wider text-muted-foreground">{children}</div>;
 }
 function TB({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title: string }) {
   return (
     <button
-      onMouseDown={(e) => { e.preventDefault(); onClick(); }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
       title={title}
-      className="inline-flex h-7 min-w-[30px] items-center justify-center rounded-full px-1.5 text-foreground/80 transition hover:bg-muted hover:text-foreground"
+      aria-label={title}
+      className="inline-flex h-7 min-w-[30px] items-center justify-center rounded-full px-1.5 text-foreground/80 zet-trans hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
     >
       {children}
     </button>

@@ -34,6 +34,9 @@ export function LibraryPanel({
 }) {
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(initialTag ?? null);
+  // Tag arrives as a prop, not a remount key: switching tags must
+  // not lose the search query, scroll position or focus.
+  useEffect(() => { setTag(initialTag ?? null); }, [initialTag]);
   const [tab, setTab] = useState<"notes" | "outline">("notes");
   // Inline two-step delete confirm. window.confirm was the old
   // gate and silently did nothing where native dialogs are
@@ -76,12 +79,12 @@ export function LibraryPanel({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 px-3 pb-2 pt-3">
-        <div className="flex rounded-full bg-muted/60 p-0.5 text-[11.5px]">
+        <div className="flex rounded-full bg-muted/60 p-0.5 text-[12px]">
           {(["notes", "outline"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`rounded-full px-3 py-1 capitalize transition ${
+              className={`rounded-full px-3 py-1 capitalize zet-trans ${
                 tab === t ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -92,7 +95,7 @@ export function LibraryPanel({
         <button
           onClick={onNew}
           title="New note (⌥⌘N)"
-          className="ml-auto rounded-full bg-foreground px-3 py-1 text-[11.5px] font-medium text-background transition hover:opacity-90"
+          className="ml-auto rounded-full bg-foreground px-3 py-1 text-[12px] font-medium text-background zet-trans hover:opacity-90"
         >
           + Note
         </button>
@@ -111,7 +114,7 @@ export function LibraryPanel({
             {tag && (
               <button
                 onClick={() => setTag(null)}
-                className="mt-2 rounded-full bg-foreground px-2.5 py-0.5 text-[11px] text-background transition hover:opacity-90"
+                className="mt-2 rounded-full bg-foreground px-2.5 py-0.5 text-[11px] text-background zet-trans hover:opacity-90"
                 title="Clear tag filter"
               >
                 #{tag} ✕
@@ -126,7 +129,7 @@ export function LibraryPanel({
                   <button
                     key={t}
                     onClick={() => setTag(tag === t ? null : t)}
-                    className={`rounded-full px-2 py-0.5 text-[11px] transition ${
+                    className={`rounded-full px-2 py-0.5 text-[11px] zet-trans ${
                       tag === t ? "bg-foreground text-background" : "bg-muted/60 text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -138,25 +141,25 @@ export function LibraryPanel({
           </div>
           <div className="scroll-clean min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
             {visible.length === 0 && (
-              <p className="px-2 py-6 text-[12.5px] leading-5 text-muted-foreground">
+              <p className="px-2 py-6 text-[13px] leading-5 text-muted-foreground">
                 {query || tag ? "No notes match." : "No notes yet — write the first one."}
               </p>
             )}
             {visible.map((n) => (
               <div
                 key={n.id}
-                className={`group relative mb-0.5 rounded-2xl px-3 py-2.5 transition ${
+                className={`group relative mb-0.5 rounded-2xl px-3 py-2.5 zet-trans ${
                   n.id === activeId ? "bg-muted shadow-soft" : "hover:bg-muted/50"
                 }`}
               >
                 <button onClick={() => onOpen(n.id)} className="block w-full text-left">
-                  <span className="block truncate font-serif text-[14.5px] font-semibold leading-snug">
+                  <span className="block truncate font-serif text-[15px] font-semibold leading-snug">
                     {noteTitle(n)}
                   </span>
-                  <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-4 text-muted-foreground">
+                  <span className="mt-0.5 line-clamp-2 block text-[12px] leading-4 text-muted-foreground">
                     {noteSnippet(n.text) || "Empty note"}
                   </span>
-                  <span className="mt-1 block text-[10.5px] tabular-nums text-muted-foreground/80">
+                  <span className="mt-1 block text-[11px] tabular-nums text-muted-foreground/80">
                     {new Date(n.updatedAt).toLocaleDateString(undefined, {
                       month: "short", day: "numeric",
                     })}
@@ -168,7 +171,7 @@ export function LibraryPanel({
                     onClick={() => setConfirmDeleteId(n.id)}
                     aria-label={`Delete ${noteTitle(n)}`}
                     title={`Delete ${noteTitle(n)}`}
-                    className="absolute right-2 top-2 rounded-full px-1.5 text-[11px] text-muted-foreground opacity-60 transition hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                    className="absolute right-2 top-2 rounded-full px-1.5 text-[11px] text-muted-foreground opacity-0 zet-trans hover:text-destructive focus-visible:opacity-100 group-hover:opacity-60"
                   >
                     ✕
                   </button>
@@ -178,14 +181,14 @@ export function LibraryPanel({
                     <button
                       onClick={() => { setConfirmDeleteId(null); onDelete(n.id); }}
                       aria-label={`Confirm delete ${noteTitle(n)}`}
-                      className="rounded-full bg-destructive px-2 py-0.5 text-[10.5px] font-medium text-white transition hover:opacity-90"
+                      className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-medium text-white zet-trans hover:opacity-90"
                     >
                       Delete?
                     </button>
                     <button
                       onClick={() => setConfirmDeleteId(null)}
                       aria-label="Cancel delete"
-                      className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] transition hover:bg-accent"
+                      className="rounded-full bg-muted px-2 py-0.5 text-[11px] zet-trans hover:bg-accent"
                     >
                       Keep
                     </button>
@@ -195,14 +198,14 @@ export function LibraryPanel({
             ))}
             {backlinks.length > 0 && (
               <div className="mt-4 border-t border-border/60 px-2 pt-3">
-                <div className="pb-1.5 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                <div className="pb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                   Linked from
                 </div>
                 {backlinks.map((n) => (
                   <button
                     key={n.id}
                     onClick={() => onOpen(n.id)}
-                    className="block w-full truncate rounded-lg px-2 py-1 text-left text-[12.5px] text-foreground/85 transition hover:bg-muted/60"
+                    className="block w-full truncate rounded-lg px-2 py-1 text-left text-[13px] text-foreground/85 zet-trans hover:bg-muted/60"
                   >
                     ← {noteTitle(n)}
                   </button>
@@ -214,7 +217,7 @@ export function LibraryPanel({
       ) : (
         <div className="scroll-clean min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
           {headings.length === 0 ? (
-            <p className="px-2 py-6 text-[12.5px] leading-5 text-muted-foreground">
+            <p className="px-2 py-6 text-[13px] leading-5 text-muted-foreground">
               Headings appear here as you write. Start a line with ##.
             </p>
           ) : (
@@ -223,9 +226,9 @@ export function LibraryPanel({
                 key={`${h.at}-${i}`}
                 onClick={() => onJumpHeading(h.at, h.line)}
                 aria-current={activeHeadingLine === h.line ? "true" : undefined}
-                className={`block w-full truncate rounded-lg px-2 py-1 text-left transition hover:bg-muted/60 ${
+                className={`block w-full truncate rounded-lg px-2 py-1 text-left zet-trans hover:bg-muted/60 ${
                   activeHeadingLine === h.line ? "bg-muted text-foreground" : "text-foreground/80"
-                } ${h.level === 1 ? "font-serif text-[13.5px] font-semibold" : "text-[12.5px]"}`}
+                } ${h.level === 1 ? "font-serif text-[14px] font-semibold" : "text-[13px]"}`}
                 style={{ paddingLeft: `${8 + (h.level - 1) * 14}px` }}
               >
                 {h.title}

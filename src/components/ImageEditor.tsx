@@ -151,7 +151,7 @@ export function ImageEditor({
             <Range label="Invert"     min={0}   max={1}   step={1}    value={edits.invert}     onChange={(v) => set("invert", v)} />
             <Range label="Blur (px)"  min={0}   max={6}   step={0.25} value={edits.blur}       onChange={(v) => set("blur", v)} />
             <Range label="Scale"      min={0.25} max={1}  step={0.05} value={edits.scale}      onChange={(v) => set("scale", v)} />
-            <div className="mt-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Crop</div>
+            <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Crop</div>
             <Range label="Crop left"   min={0} max={0.45} step={0.01} value={edits.cropL} onChange={(v) => set("cropL", v)} />
             <Range label="Crop right"  min={0} max={0.45} step={0.01} value={edits.cropR} onChange={(v) => set("cropR", v)} />
             <Range label="Crop top"    min={0} max={0.45} step={0.01} value={edits.cropT} onChange={(v) => set("cropT", v)} />

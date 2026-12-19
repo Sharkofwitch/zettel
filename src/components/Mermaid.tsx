@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 
 let mermaidPromise: Promise<any> | null = null;
 function getMermaid() {
@@ -119,7 +119,7 @@ function viewBoxOf(svg: string): { w: number; h: number } | null {
   return w > 0 && h > 0 ? { w, h } : null;
 }
 
-export function Mermaid({ code }: { code: string }) {
+export const Mermaid = memo(function Mermaid({ code }: { code: string }) {
   const [err, setErr] = useState<string | null>(null);
   // Synchronous cache hit: Present, thumbnails and static export
   // markup show the diagram on first paint, no async gap.
@@ -171,4 +171,4 @@ export function Mermaid({ code }: { code: string }) {
       />
     </div>
   );
-}
+});

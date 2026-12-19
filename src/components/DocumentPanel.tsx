@@ -57,11 +57,11 @@ export function DocumentPanel(p: Props) {
     <section className="fixed inset-0 z-[70] flex flex-col bg-background/95 backdrop-blur-xl">
       <header className="flex items-center justify-between border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
-          <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Document</div>
+          <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Document</div>
           <div className="truncate text-base font-semibold tracking-tight">{p.filename}</div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="hidden rounded-full bg-muted px-2.5 py-1 text-[10.5px] text-muted-foreground sm:inline-flex">
+          <span className="hidden rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground sm:inline-flex">
             {p.wordCount.toLocaleString()} words · {p.minutes} min
           </span>
           <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
@@ -75,14 +75,14 @@ export function DocumentPanel(p: Props) {
               <button
                 key={n.id}
                 onClick={() => setSection(n.id)}
-                className={`group flex w-full min-w-fit items-start gap-2 rounded-xl px-3 py-2 text-left text-[12.5px] transition ${
+                className={`group flex w-full min-w-fit items-start gap-2 rounded-xl px-3 py-2 text-left text-[13px] zet-trans ${
                   section === n.id ? "bg-muted/80 text-foreground shadow-soft" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                 }`}
               >
                 <span className={`mt-1 h-1.5 w-1.5 rounded-full ${section === n.id ? "bg-primary" : "bg-foreground/25"}`} />
                 <span className="flex-1">
                   <span className="block font-medium">{n.label}</span>
-                  <span className="hidden text-[10.5px] text-muted-foreground md:block">{n.hint}</span>
+                  <span className="hidden text-[11px] text-muted-foreground md:block">{n.hint}</span>
                 </span>
               </button>
             ))}
@@ -132,10 +132,10 @@ function Templates({ p }: { p: Props }) {
           <button
             key={t.id}
             onClick={() => p.onLoadTemplate(t)}
-            className="group flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4 text-left shadow-soft transition hover:border-primary/40"
+            className="group flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-4 text-left shadow-soft zet-trans hover:border-primary/40"
           >
             <div className="text-[13px] font-semibold tracking-tight">{t.name}</div>
-            <div className="mt-0.5 text-[11.5px] text-muted-foreground">{t.hint}</div>
+            <div className="mt-0.5 text-[12px] text-muted-foreground">{t.hint}</div>
             {/* Rendered, not raw: task checkboxes show as checkboxes.
                 Long titles (a full date) wrap inside the card instead
                 of clipping at its edge; heading margins are zeroed
@@ -211,11 +211,11 @@ function History({ p }: { p: Props }) {
   return (
     <Group title="History" desc="Snapshots stay on this device. Restore anytime.">
       <div className="flex items-center gap-2">
-        <button onClick={p.onSnapshot} className="rounded-md bg-foreground px-3 py-1.5 text-[11.5px] font-medium text-background hover:opacity-90">Snapshot now</button>
+        <button onClick={p.onSnapshot} className="rounded-md bg-foreground px-3 py-1.5 text-[12px] font-medium text-background hover:opacity-90">Snapshot now</button>
         <span className="text-[11px] text-muted-foreground">Auto-saves every couple minutes when you change a lot.</span>
       </div>
       {p.versions.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-[12.5px] text-muted-foreground">
+        <div className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground">
           Nothing saved yet.
         </div>
       ) : (
@@ -223,8 +223,8 @@ function History({ p }: { p: Props }) {
           {p.versions.map((v, i) => (
             <div key={v.id} className={`flex items-center justify-between gap-3 px-3 py-2.5 ${i ? "border-t border-border" : ""}`}>
               <div className="min-w-0">
-                <div className="truncate text-[12.5px] font-medium">{v.name} <span className="text-muted-foreground font-normal">· {v.label ?? "snapshot"}</span></div>
-                <div className="text-[10.5px] text-muted-foreground">{new Date(v.at).toLocaleString()} · {v.text.length.toLocaleString()} chars</div>
+                <div className="truncate text-[13px] font-medium">{v.name} <span className="text-muted-foreground font-normal">· {v.label ?? "snapshot"}</span></div>
+                <div className="text-[11px] text-muted-foreground">{new Date(v.at).toLocaleString()} · {v.text.length.toLocaleString()} chars</div>
               </div>
               <div className="flex shrink-0 gap-1">
                 <button onClick={() => p.onRestoreVersion(v)} className="rounded-md bg-muted px-2 py-1 text-[11px] hover:bg-accent">Restore</button>
@@ -248,12 +248,12 @@ function Tools({ p }: { p: Props }) {
       <div className="grid gap-3 sm:grid-cols-2">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl border border-border bg-muted/30 p-3">
-            <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground">{s.label}</div>
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{s.label}</div>
             <div className="text-[14px] font-medium">{s.value}</div>
           </div>
         ))}
       </div>
-      <div className="mt-4 rounded-xl border border-border bg-surface/70 p-4 text-[12.5px] leading-6 text-muted-foreground">
+      <div className="mt-4 rounded-xl border border-border bg-surface/70 p-4 text-[13px] leading-6 text-muted-foreground">
         <div className="mb-2 text-[13px] font-medium text-foreground">Tip</div>
         Split a long page into slides by inserting <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">---</code> lines, then press <kbd className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">F5</kbd> to present.
       </div>
@@ -267,7 +267,7 @@ function Group({ title, desc, children }: { title: string; desc?: string; childr
   return (
     <div>
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      {desc && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{desc}</p>}
+      {desc && <p className="mt-0.5 text-[13px] text-muted-foreground">{desc}</p>}
       <div className="mt-5 space-y-4">{children}</div>
     </div>
   );
@@ -278,13 +278,13 @@ function Tile({ title, desc, onClick, accent, kbd }: TileProps) {
   return (
     <button
       onClick={onClick}
-      className="group flex flex-col rounded-2xl border border-border bg-surface p-4 text-left shadow-soft transition hover:-translate-y-[1px] hover:border-primary/40 hover:shadow-pop"
+      className="group flex flex-col rounded-2xl border border-border bg-surface p-4 text-left shadow-soft zet-trans hover:-translate-y-[1px] hover:border-primary/40 hover:shadow-pop"
     >
       <div className="mb-1 flex items-start justify-between gap-3">
-        <div className="text-[13.5px] font-semibold tracking-tight">{title}</div>
+        <div className="text-[14px] font-semibold tracking-tight">{title}</div>
         {kbd && <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{kbd}</span>}
       </div>
-      <div className="text-[11.5px] leading-5 text-muted-foreground">{desc}</div>
+      <div className="text-[12px] leading-5 text-muted-foreground">{desc}</div>
       {accent && <span className={`mt-3 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${accent}`}>Open</span>}
     </button>
   );

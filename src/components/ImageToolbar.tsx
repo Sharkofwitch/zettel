@@ -58,7 +58,7 @@ export function ImageToolbar({
   };
 
   const btn =
-    "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] transition hover:bg-muted";
+    "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] zet-trans hover:bg-muted";
   const active = "bg-muted font-medium text-foreground";
 
   return (
@@ -69,7 +69,7 @@ export function ImageToolbar({
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
-      <span className="px-1.5 text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+      <span className="px-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
         Image
       </span>
       {SIZES.map((s) => (
@@ -169,7 +169,7 @@ export function ImageToolbar({
                 : "Caption under the image"
             }
             aria-label={field === "alt" ? "Alt text" : "Caption"}
-            className="min-w-0 flex-1 rounded-full bg-muted/60 px-3 py-1.5 text-[12.5px] outline-none placeholder:text-muted-foreground/70"
+            className="min-w-0 flex-1 rounded-full bg-muted/60 px-3 py-1.5 text-[13px] outline-none placeholder:text-muted-foreground/70"
           />
           <button
             type="button"

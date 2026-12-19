@@ -1,3 +1,4 @@
+import { createContext, memo, useContext, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -17,6 +18,7 @@ export type ImageSelection = {
   caption?: string;
   width?: string;
   align?: ImageAlign;
+  ratio?: string;
   /** 1-based source line of the image. */
   line?: number;
 };
@@ -185,6 +187,7 @@ function remarkImageAttrs() {
             ...(prev.data.hProperties ?? {}),
             ...(attrs.width ? { "data-zet-width": attrs.width } : {}),
             ...(attrs.align ? { "data-zet-align": attrs.align } : {}),
+            ...(attrs.ratio ? { "data-zet-ratio": attrs.ratio } : {}),
           };
           const rest = child.value.slice(m?.[0].length ?? 0);
           if (rest) out.push({ type: "text", value: rest });
@@ -221,7 +224,243 @@ function InlineCode({ children, className }: any) {
   );
 }
 
-export function MarkdownPreview({
+type PreviewCallbacks = {
+  onWikiLink?: (title: string) => void;
+  onTag?: (tag: string) => void;
+  onToggleTask?: (index: number) => void;
+  onImageSelect?: (img: ImageSelection) => void;
+  features: MdFeatures;
+};
+
+// Callbacks travel through context + a ref, never through the
+// components map. The map below is created once for the life of
+// the app: react-markdown uses these functions as element types,
+// so a fresh map per render (the old code) remounted the entire
+// preview tree on every keystroke — every image re-resolved,
+// re-decoded and flashed its placeholder. That was the flicker.
+const CallbacksContext = createContext<{ current: PreviewCallbacks }>({
+  current: { features: DEFAULT_FEATURES },
+});
+
+const lineOf = (node: any) => node?.position?.start?.line as number | undefined;
+
+function makeBlock(Tag: string) {
+  return function Block(props: any) {
+    const { node, ...rest } = props;
+    const El = Tag as any;
+    return <El data-line={lineOf(node)} {...rest} />;
+  };
+}
+
+function Paragraph(props: any) {
+  const kids = (Array.isArray(props.children) ? props.children : [props.children])
+    .filter((c: any) => c !== null && c !== undefined && c !== "");
+  const only = kids.length === 1 ? kids[0] : null;
+  const imgProps = only?.props;
+  if (imgProps && typeof imgProps.src === "string" && imgProps.title) {
+    const width = imgProps["data-zet-width"] as string | undefined;
+    const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
+    return (
+      <figure
+        data-line={lineOf(props.node)}
+        className="zet-figure"
+        style={{
+          width: widthCss(width),
+          marginInline: align === "center" ? "auto" : align === "right" ? "auto 0" : "0 auto",
+          textAlign: align,
+        }}
+      >
+        {only}
+        <figcaption>{imgProps.title}</figcaption>
+      </figure>
+    );
+  }
+  if (imgProps && typeof imgProps.src === "string" && imgProps["data-zet-width"]) {
+    const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
+    return (
+      <p
+        data-line={lineOf(props.node)}
+        className="zet-figure"
+        style={{
+          width: widthCss(imgProps["data-zet-width"]),
+          marginInline: align === "center" ? "auto" : align === "right" ? "auto 0" : "0 auto",
+        }}
+      >
+        {only}
+      </p>
+    );
+  }
+  return <p data-line={lineOf(props.node)}>{props.children}</p>;
+}
+
+function PreviewTable(props: any) {
+  return (
+    <div className="zet-table-wrap" data-line={lineOf(props.node)}>
+      <table>{props.children}</table>
+    </div>
+  );
+}
+
+// Task index is document order. It is counted during the single
+// render pass through a module-level counter reset by
+// MarkdownPreview before ReactMarkdown renders — deterministic
+// because rendering is synchronous and single-threaded.
+let taskCounter = -1;
+
+function PreviewInput(props: any) {
+  const cb = useContext(CallbacksContext);
+  if (props.type === "checkbox") {
+    taskCounter++;
+    const idx = taskCounter;
+    const onToggleTask = cb.current.onToggleTask;
+    return (
+      <input
+        type="checkbox"
+        checked={Boolean(props.checked)}
+        disabled={!onToggleTask}
+        onChange={() => cb.current.onToggleTask?.(idx)}
+        className="mr-1.5 align-middle accent-[var(--primary)]"
+        aria-label="Toggle task"
+      />
+    );
+  }
+  return <input {...props} />;
+}
+
+function PreviewLink(props: any) {
+  const cb = useContext(CallbacksContext);
+  const href: string = props.href ?? "";
+  if (href.startsWith("#wiki:")) {
+    const title = decodeURIComponent(href.slice(6));
+    return (
+      <a
+        href={href}
+        className="zet-wiki"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          cb.current.onWikiLink?.(title);
+        }}
+      >
+        {props.children}
+      </a>
+    );
+  }
+  if (href.startsWith("#tag:")) {
+    const tag = decodeURIComponent(href.slice(5));
+    return (
+      <a
+        href={href}
+        className="zet-tag"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          cb.current.onTag?.(tag);
+        }}
+      >
+        {props.children}
+      </a>
+    );
+  }
+  const external = /^https?:/i.test(href);
+  return (
+    <a
+      href={href}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {props.children}
+    </a>
+  );
+}
+
+function PreviewPre(props: any) {
+  const cb = useContext(CallbacksContext);
+  const { lang, code } = readPreNode(props.node);
+  const features = cb.current.features;
+  return (
+    <div data-line={lineOf(props.node)}>
+      <CodeBlock
+        className={lang ? `language-${lang}` : undefined}
+        runnable={features.runnable}
+        mermaidEnabled={features.mermaid}
+        highlight={features.highlight}
+      >
+        {code}
+      </CodeBlock>
+    </div>
+  );
+}
+
+function PreviewImage(props: any) {
+  const cb = useContext(CallbacksContext);
+  const { node, title, ...rest } = props;
+  const width = props["data-zet-width"] as string | undefined;
+  const align = props["data-zet-align"] as ImageAlign | undefined;
+  const ratio = props["data-zet-ratio"] as string | undefined;
+  const style: React.CSSProperties = {
+    ...(rest.style ?? {}),
+    ...(width
+      ? {
+          width: widthCss(width),
+          maxWidth: "100%",
+          height: "auto",
+          display: "block",
+          marginInline: align === "right" ? "auto 0" : align === "left" ? "0 auto" : "auto",
+        }
+      : {}),
+  };
+  const onImageSelect = cb.current.onImageSelect;
+  const clickable: any = onImageSelect
+    ? {
+        onClick: (e: React.MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          cb.current.onImageSelect?.({
+            src: String(props.src ?? ""),
+            alt: String(props.alt ?? ""),
+            caption: title || undefined,
+            width,
+            align,
+            ratio,
+            line: lineOf(node),
+          });
+        },
+        className: "zet-img-selectable",
+        title: "Image — click for size, caption and more",
+      }
+    : {};
+  const imgProps = {
+    ...rest,
+    title: clickable.title,
+    style,
+    "data-line": lineOf(node),
+    "data-zet-ratio": ratio,
+    ...clickable,
+  };
+  return <ZettelImage {...imgProps} />;
+}
+
+// Created once. Stable identity = no remounts, ever.
+const COMPONENTS: any = {
+  code: InlineCode,
+  p: Paragraph,
+  h1: makeBlock("h1"),
+  h2: makeBlock("h2"),
+  h3: makeBlock("h3"),
+  h4: makeBlock("h4"),
+  h5: makeBlock("h5"),
+  h6: makeBlock("h6"),
+  li: makeBlock("li"),
+  blockquote: makeBlock("blockquote"),
+  table: PreviewTable,
+  input: PreviewInput,
+  a: PreviewLink,
+  pre: PreviewPre,
+  img: PreviewImage,
+};
+
+export const MarkdownPreview = memo(function MarkdownPreview({
   source,
   features = DEFAULT_FEATURES,
   onWikiLink,
@@ -233,244 +472,57 @@ export function MarkdownPreview({
   features?: MdFeatures;
   onWikiLink?: (title: string) => void;
   onTag?: (tag: string) => void;
-  /** Index of the task in document order. */
   onToggleTask?: (index: number) => void;
-  /** Clicking an image selects it (the image toolbar's entry). */
   onImageSelect?: (img: ImageSelection) => void;
 }) {
-  const remarkPlugins: any[] = [remarkMark, remarkImageAttrs];
-  if (features.gfm) remarkPlugins.push(remarkGfm);
-  if (features.math) remarkPlugins.push(remarkMath);
-  if (features.breaks) remarkPlugins.push(remarkBreaks);
-  if (features.emoji) remarkPlugins.push(remarkEmoji);
+  const callbacks = useRef<PreviewCallbacks>({ features });
+  callbacks.current = { onWikiLink, onTag, onToggleTask, onImageSelect, features };
 
-  const rehypePlugins: any[] = [];
-  // No rehype-raw: raw HTML in a note is displayed as text, never
-  // executed. Speaker-note comments are stripped before parsing
-  // (stripComments), so they appear in no rendered output or export.
-  if (features.math)
-    rehypePlugins.push([
-      rehypeKatex,
-      {
-        strict: false,
-        output: "html",
-        trust: false,
-        macros: { "\\RR": "\\mathbb{R}", "\\NN": "\\mathbb{N}", "\\ZZ": "\\mathbb{Z}" },
-      },
-    ]);
-  if (features.slugs) rehypePlugins.push(rehypeSlug);
-  if (features.autolink) rehypePlugins.push([rehypeAutolinkHeadings, { behavior: "wrap" }]);
+  const remarkPlugins: any[] = useMemo(() => {
+    const plugins: any[] = [remarkMark, remarkImageAttrs];
+    if (features.gfm) plugins.push(remarkGfm);
+    if (features.math) plugins.push(remarkMath);
+    if (features.breaks) plugins.push(remarkBreaks);
+    if (features.emoji) plugins.push(remarkEmoji);
+    return plugins;
+  }, [features.gfm, features.math, features.breaks, features.emoji]);
 
-  let taskIndex = -1;
-  const lineOf = (node: any) => node?.position?.start?.line as number | undefined;
-  const block = (Tag: string) =>
-    function Block(props: any) {
-      const { node, ...rest } = props;
-      const El = Tag as any;
-      return <El data-line={lineOf(node)} {...rest} />;
-    };
+  const rehypePlugins: any[] = useMemo(() => {
+    const plugins: any[] = [];
+    if (features.math)
+      plugins.push([
+        rehypeKatex,
+        {
+          strict: false,
+          output: "html",
+          trust: false,
+          macros: { "\\RR": "\\mathbb{R}", "\\NN": "\\mathbb{N}", "\\ZZ": "\\mathbb{Z}" },
+        },
+      ]);
+    if (features.slugs) plugins.push(rehypeSlug);
+    if (features.autolink) plugins.push([rehypeAutolinkHeadings, { behavior: "wrap" }]);
+    return plugins;
+  }, [features.math, features.slugs, features.autolink]);
 
+  const prepared = useMemo(
+    () => linkifySource(padEmptyTasks(stripComments(source.replace(/column/g, "")))),
+    [source],
+  );
+
+  taskCounter = -1;
   return (
     <div className="prose-zet">
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
-        remarkRehypeOptions={{ allowDangerousHtml: false }}
-        urlTransform={urlTransform}
-        components={{
-          code: InlineCode as any,
-          p: ((props: any) => {
-            // An image alone in its paragraph with a caption is a
-            // figure; the caption is visible text, the alt stays
-            // the screen-reader description — never both at once.
-            const kids = (Array.isArray(props.children) ? props.children : [props.children])
-              .filter((c: any) => c !== null && c !== undefined && c !== "");
-            const only = kids.length === 1 ? kids[0] : null;
-            const imgProps = only?.props;
-            if (imgProps && typeof imgProps.src === "string" && imgProps.title) {
-              const width = imgProps["data-zet-width"] as string | undefined;
-              const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
-              return (
-                <figure
-                  data-line={lineOf(props.node)}
-                  className="zet-figure"
-                  style={{
-                    width: widthCss(width),
-                    marginInline: align === "center" ? "auto" : align === "right" ? "auto 0" : "0 auto",
-                    textAlign: align,
-                  }}
-                >
-                  {only}
-                  <figcaption>{imgProps.title}</figcaption>
-                </figure>
-              );
-            }
-            // A lone image without caption still honours its
-            // width/alignment as a block.
-            if (imgProps && typeof imgProps.src === "string" && imgProps["data-zet-width"]) {
-              const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
-              return (
-                <p
-                  data-line={lineOf(props.node)}
-                  className="zet-figure"
-                  style={{
-                    width: widthCss(imgProps["data-zet-width"]),
-                    marginInline:
-                      align === "center" ? "auto" : align === "right" ? "auto 0" : "0 auto",
-                  }}
-                >
-                  {only}
-                </p>
-              );
-            }
-            return <p data-line={lineOf(props.node)}>{props.children}</p>;
-          }) as any,
-          h1: block("h1") as any,
-          h2: block("h2") as any,
-          h3: block("h3") as any,
-          h4: block("h4") as any,
-          h5: block("h5") as any,
-          h6: block("h6") as any,
-          li: block("li") as any,
-          blockquote: block("blockquote") as any,
-          table: ((props: any) => (
-            <div className="zet-table-wrap" data-line={lineOf(props.node)}>
-              <table>{props.children}</table>
-            </div>
-          )) as any,
-          input: ((props: any) => {
-            if (props.type === "checkbox") {
-              taskIndex++;
-              const idx = taskIndex;
-              return (
-                <input
-                  type="checkbox"
-                  checked={Boolean(props.checked)}
-                  disabled={!onToggleTask}
-                  onChange={() => onToggleTask?.(idx)}
-                  className="mr-1.5 align-middle accent-[var(--primary)]"
-                  aria-label="Toggle task"
-                />
-              );
-            }
-            return <input {...props} />;
-          }) as any,
-          a: ((props: any) => {
-            const href: string = props.href ?? "";
-            if (href.startsWith("#wiki:")) {
-              const title = decodeURIComponent(href.slice(6));
-              return (
-                <a
-                  href={href}
-                  className="zet-wiki"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onWikiLink?.(title);
-                  }}
-                >
-                  {props.children}
-                </a>
-              );
-            }
-            if (href.startsWith("#tag:")) {
-              const tag = decodeURIComponent(href.slice(5));
-              return (
-                <a
-                  href={href}
-                  className="zet-tag"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onTag?.(tag);
-                  }}
-                >
-                  {props.children}
-                </a>
-              );
-            }
-            const external = /^https?:/i.test(href);
-            return (
-              <a
-                href={href}
-                {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {props.children}
-              </a>
-            );
-          }) as any,
-          pre: ((props: any) => {
-            const { lang, code } = readPreNode(props.node);
-            return (
-              <div data-line={lineOf(props.node)}>
-                <CodeBlock
-                  className={lang ? `language-${lang}` : undefined}
-                  runnable={features.runnable}
-                  mermaidEnabled={features.mermaid}
-                  highlight={features.highlight}
-                >
-                  {code}
-                </CodeBlock>
-              </div>
-            );
-          }) as any,
-          img: ((props: any) => {
-            const { node, title, ...rest } = props;
-            const width = props["data-zet-width"] as string | undefined;
-            const align = props["data-zet-align"] as ImageAlign | undefined;
-            const style: React.CSSProperties = {
-              ...(rest.style ?? {}),
-              ...(width
-                ? {
-                    width: widthCss(width),
-                    maxWidth: "100%",
-                    height: "auto",
-                    display: "block",
-                    marginInline:
-                      align === "right" ? "auto 0" : align === "left" ? "0 auto" : "auto",
-                  }
-                : {}),
-            };
-            const clickable: any = onImageSelect
-              ? {
-                  onClick: (e: React.MouseEvent) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onImageSelect({
-                      src: String(props.src ?? ""),
-                      alt: String(props.alt ?? ""),
-                      caption: title || undefined,
-                      width,
-                      align,
-                      line: lineOf(node),
-                    });
-                  },
-                  className: "zet-img-selectable",
-                  title: "Image — click for size, caption and more",
-                }
-              : {};
-            const imgProps = {
-              ...rest,
-              // The caption renders as <figcaption> (figure case) or
-              // not at all inline; it must not double as a tooltip
-              // next to the alt text. Clickable images get the
-              // toolbar hint instead.
-              title: clickable.title,
-              style,
-              "data-line": lineOf(node),
-              ...clickable,
-            };
-            // Every image through ZettelImage, so a broken linked
-            // image is a named placeholder, not a broken icon.
-            return <ZettelImage {...imgProps} />;
-          }) as any,
-        }}
-      >
-        {linkifySource(
-          padEmptyTasks(stripComments(source.replace(/\u0001column\u0001/g, ""))),
-        )}
-      </ReactMarkdown>
+      <CallbacksContext.Provider value={callbacks}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          remarkRehypeOptions={{ allowDangerousHtml: false }}
+          urlTransform={urlTransform}
+          components={COMPONENTS}
+        >
+          {prepared}
+        </ReactMarkdown>
+      </CallbacksContext.Provider>
     </div>
   );
-}
+});

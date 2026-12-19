@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { runPython } from "@/lib/pyodide-runner";
 import { Mermaid } from "./Mermaid";
 import { ChartBlock } from "./Chart";
@@ -21,8 +21,14 @@ function nodeToText(node: any): string {
 
 // Lazy-loaded singleton highlight.js instance.
 let hljsPromise: Promise<any> | null = null;
+let hljsSync: any = null;
 function getHljs() {
-  if (!hljsPromise) hljsPromise = import("highlight.js").then((m) => m.default ?? m);
+  if (!hljsPromise) {
+    hljsPromise = import("highlight.js").then((m) => {
+      hljsSync = m.default ?? m;
+      return hljsSync;
+    });
+  }
   return hljsPromise;
 }
 
@@ -58,38 +64,43 @@ export async function prerenderHighlight(source: string): Promise<void> {
   }
 }
 
-export function CodeBlock({ className, children, runnable = true, mermaidEnabled = true, highlight = true }: Props) {
+export const CodeBlock = memo(function CodeBlock({ className, children, runnable = true, mermaidEnabled = true, highlight = true }: Props) {
   const lang = ((className ?? "").match(/language-([\w+-]+)/)?.[1] ?? "").toLowerCase();
   const code = useMemo(() => nodeToText(children).replace(/\n$/, ""), [children]);
   const [out, setOut] = useState<{ stdout: string; result: string; error?: string } | null>(null);
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [highlighted, setHighlighted] = useState<string | null>(
-    () => highlightCache.get(cacheKey(lang, code)) ?? null,
-  );
-
-  // Re-highlight whenever code/lang changes.
+  // Highlight synchronously once the library is loaded: an async
+  // round-trip per keystroke painted plain code first and colour
+  // a frame later — visible flicker while typing near a block.
+  const [hljsReady, setHljsReady] = useState(Boolean(hljsSync));
   useEffect(() => {
+    if (!highlight || hljsSync) return;
     let cancelled = false;
-    if (!highlight || !code) { setHighlighted(highlight ? "" : null); return; }
-    (async () => {
-      try {
-        const hljs = await getHljs();
-        const target = LANG_ALIAS[lang] ?? lang;
-        let html = "";
-        if (target && hljs.getLanguage(target)) {
-          html = hljs.highlight(code, { language: target, ignoreIllegals: true }).value;
-          highlightCache.set(cacheKey(lang, code), html);
-        }
-        // Unknown or missing language stays plain: guessing a
-        // language coloured ordinary prose as code.
-        if (!cancelled) setHighlighted(html);
-      } catch {
-        if (!cancelled) setHighlighted(null);
-      }
-    })();
+    getHljs()
+      .then(() => { if (!cancelled) setHljsReady(true); })
+      .catch(() => {});
     return () => { cancelled = true; };
-  }, [code, lang]);
+  }, [highlight]);
+  const highlighted = useMemo<string | null>(() => {
+    if (!highlight || !code) return highlight ? "" : null;
+    const cached = highlightCache.get(cacheKey(lang, code));
+    if (cached !== undefined) return cached;
+    if (!hljsSync) return null;
+    const target = LANG_ALIAS[lang] ?? lang;
+    let html = "";
+    try {
+      if (target && hljsSync.getLanguage(target)) {
+        html = hljsSync.highlight(code, { language: target, ignoreIllegals: true }).value;
+      }
+    } catch { html = ""; }
+    // Unknown or missing language stays plain: guessing a
+    // language coloured ordinary prose as code.
+    highlightCache.set(cacheKey(lang, code), html);
+    return html;
+    // hljsReady flips once when the library lands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, lang, highlight, hljsReady]);
 
   if (mermaidEnabled && (lang === "mermaid" || lang === "mmd")) {
     return <Mermaid code={code} />;
@@ -113,7 +124,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
   };
 
   // One quiet chip in the paper palette, whatever the language.
-  const langChip = "inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-[1.5px] font-mono text-[10.5px] tracking-wide text-muted-foreground";
+  const langChip = "inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-[1.5px] font-mono text-[11px] tracking-wide text-muted-foreground";
 
   return (
     <div className="not-prose group/code my-5 overflow-hidden rounded-2xl border border-border bg-[var(--code-bg)] text-[var(--code-ink)] shadow-soft">
@@ -122,10 +133,10 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
           <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
           {lang || "text"}
         </span>
-        <div className="flex items-center gap-1 opacity-70 transition group-hover/code:opacity-100">
+        <div className="flex items-center gap-1 opacity-70 zet-trans group-hover/code:opacity-100">
           <button
             onClick={copy}
-            className="rounded-md px-2 py-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="rounded-md px-2 py-1 text-muted-foreground zet-trans hover:bg-muted hover:text-foreground"
           >
             {copied ? "Copied ✓" : "Copy"}
           </button>
@@ -133,7 +144,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
             <button
               onClick={run}
               disabled={running}
-              className="rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+              className="rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground zet-trans hover:opacity-90 disabled:opacity-50"
             >
               {running ? "Running…" : "▸ Run"}
             </button>
@@ -167,7 +178,7 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
       )}
     </div>
   );
-}
+});
 
 
 function escapeHtml(s: string) {

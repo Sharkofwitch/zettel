@@ -73,7 +73,7 @@ export function ImageUrlDialog({
       type="button"
       onClick={() => setMode(value)}
       aria-pressed={mode === value}
-      className={`w-full rounded-2xl border px-3.5 py-3 text-left transition ${
+      className={`w-full rounded-2xl border px-3.5 py-3 text-left zet-trans ${
         mode === value
           ? "border-primary/60 bg-primary/5"
           : "border-border hover:bg-muted/50"
@@ -112,7 +112,7 @@ export function ImageUrlDialog({
           aria-invalid={invalidMessage !== null}
           aria-describedby={invalidMessage ? "image-url-error" : undefined}
           inputMode="url"
-          className="mt-3 w-full rounded-xl bg-muted/60 px-3 py-2 font-mono text-[12.5px] outline-none placeholder:text-muted-foreground/60"
+          className="mt-3 w-full rounded-xl bg-muted/60 px-3 py-2 font-mono text-[13px] outline-none placeholder:text-muted-foreground/60"
         />
         {invalidMessage && (
           <p
@@ -156,7 +156,7 @@ export function ImageUrlDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium transition hover:bg-accent"
+            className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent"
           >
             Cancel
           </button>
@@ -164,7 +164,7 @@ export function ImageUrlDialog({
             type="button"
             disabled={!valid || busy}
             onClick={() => void submit()}
-            className="rounded-full bg-foreground px-4 py-1.5 text-[12px] font-medium text-background transition hover:opacity-90 disabled:opacity-40"
+            className="rounded-full bg-foreground px-4 py-1.5 text-[12px] font-medium text-background zet-trans hover:opacity-90 disabled:opacity-40"
           >
             {busy ? "Downloading…" : mode === "embed" ? "Embed image" : "Link image"}
           </button>

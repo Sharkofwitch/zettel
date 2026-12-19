@@ -134,7 +134,7 @@ function StartWriting({ large = false }: { large?: boolean }) {
   return (
     <a
       href="/?intent=new"
-      className={`inline-flex items-center justify-center rounded-full bg-foreground font-medium text-background shadow-pop transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${
+      className={`inline-flex items-center justify-center rounded-full bg-foreground font-medium text-background shadow-pop zet-trans hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${
         large ? "px-10 py-4 text-base" : "px-8 py-3.5 text-[15px]"
       }`}
     >
@@ -286,10 +286,15 @@ export function ProductPage() {
       { threshold: 0.08, rootMargin: "0px 0px -6% 0px" },
     );
     root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
-    const revealFallback = window.setTimeout(
-      () => root.querySelectorAll("[data-reveal]").forEach((el) => el.classList.add("zet-in")),
-      2600,
-    );
+    // Fallback only for what is already on screen: revealing the
+    // whole page after 2.6s spent every later scene's entrance
+    // before the reader arrived there.
+    const revealFallback = window.setTimeout(() => {
+      root.querySelectorAll("[data-reveal]").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) el.classList.add("zet-in");
+      });
+    }, 2600);
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return () => {
@@ -423,9 +428,9 @@ export function ProductPage() {
         >
           <span className="font-serif text-[17px] font-semibold tracking-tight">zet-tel</span>
           <span className="ml-auto hidden items-center gap-5 text-[13px] text-muted-foreground sm:flex">
-            <a href="#write" className="transition hover:text-foreground">Write</a>
-            <a href="#library" className="transition hover:text-foreground">Library</a>
-            <a href="#present" className="transition hover:text-foreground">Present</a>
+            <a href="#write" className="zet-trans hover:text-foreground">Write</a>
+            <a href="#library" className="zet-trans hover:text-foreground">Library</a>
+            <a href="#present" className="zet-trans hover:text-foreground">Present</a>
           </span>
           <button
             type="button"
@@ -433,7 +438,7 @@ export function ProductPage() {
             aria-pressed={dark}
             aria-label={dark ? "Switch to light" : "Switch to dark"}
             title={dark ? "Light" : "Dark"}
-            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground sm:ml-0"
+            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground zet-trans hover:bg-muted hover:text-foreground sm:ml-0"
           >
             {dark ? "☀" : "☾"}
           </button>
@@ -459,11 +464,11 @@ export function ProductPage() {
             <div className="mt-6">
               <StartWriting />
             </div>
-            <p className="mt-3 text-[12.5px] text-muted-foreground">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               Free · no account · your words stay on this device
             </p>
           </div>
-          <p className="mx-auto mt-6 hidden w-full max-w-6xl text-[12.5px] text-muted-foreground sm:block">
+          <p className="mx-auto mt-6 hidden w-full max-w-6xl text-[13px] text-muted-foreground sm:block">
             Below is the real editor, and the slides it makes. Type in it.
           </p>
           <HeroPlate />
@@ -779,16 +784,16 @@ export function ProductPage() {
         <div data-reveal className="zet-reveal mt-12">
           <StartWriting large />
         </div>
-        <p className="mt-6 text-[12.5px] text-muted-foreground">
+        <p className="mt-6 text-[13px] text-muted-foreground">
           Free · no account · light like paper, dark like evening
         </p>
-        <footer className="mx-auto mt-24 flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6 text-[12.5px] text-muted-foreground">
+        <footer className="mx-auto mt-24 flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6 text-[13px] text-muted-foreground">
           <span className="font-serif text-[15px] font-semibold text-foreground">zet-tel</span>
           <span className="flex gap-5">
-            <a href="/" onClick={markWelcomed} className="transition hover:text-foreground">
+            <a href="/" onClick={markWelcomed} className="zet-trans hover:text-foreground">
               Open the editor
             </a>
-            <a href="/?intent=learn" className="transition hover:text-foreground">
+            <a href="/?intent=learn" className="zet-trans hover:text-foreground">
               Learn markdown in the app
             </a>
           </span>

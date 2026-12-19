@@ -1,6 +1,11 @@
 // Image syntax: standard markdown plus one readable attribute block.
 //
-//   ![Alt text](zettel://img/<hash> "Caption"){width=60% align=center}
+//   ![Alt text](zettel://img/<hash> "Caption"){width=60% align=center ratio=1600x900}
+//
+// ratio carries the natural dimensions measured at insert time, so
+// the layout reserves the exact box before a single byte loads —
+// no layout shift, no flicker, on any device, even for linked
+// images whose metadata lives on a foreign server.
 //
 // The alt text describes the image for screen readers and text
 // exports. The title slot carries the visible caption. Width and
@@ -17,6 +22,8 @@ export type ImageRef = {
   /** "60%", "480px", or a preset: small | medium | large | full. */
   width?: string;
   align?: ImageAlign;
+  /** Natural dimensions "1600x900", measured at insert time. */
+  ratio?: string;
   /** Character offsets of the whole construct in the source text. */
   start: number;
   end: number;
@@ -31,8 +38,8 @@ const WIDTH_PRESETS: Record<string, string> = {
   full: "100%",
 };
 
-export function parseAttrs(raw: string | undefined): { width?: string; align?: ImageAlign } {
-  const out: { width?: string; align?: ImageAlign } = {};
+export function parseAttrs(raw: string | undefined): { width?: string; align?: ImageAlign; ratio?: string } {
+  const out: { width?: string; align?: ImageAlign; ratio?: string } = {};
   if (!raw) return out;
   for (const part of raw.trim().split(/\s+/)) {
     const m = part.match(/^([a-z]+)=(.+)$/i);
@@ -50,6 +57,9 @@ export function parseAttrs(raw: string | undefined): { width?: string; align?: I
       }
     } else if (key === "align" && /^(left|center|right)$/i.test(value)) {
       out.align = value.toLowerCase() as ImageAlign;
+    } else if (key === "ratio" && /^\d{1,6}x\d{1,6}$/i.test(value)) {
+      const [w, h] = value.toLowerCase().split("x").map(Number);
+      if (w > 0 && h > 0) out.ratio = `${w}x${h}`;
     }
   }
   return out;
@@ -59,6 +69,13 @@ export function parseAttrs(raw: string | undefined): { width?: string; align?: I
 export function widthCss(width: string | undefined): string | undefined {
   if (!width) return undefined;
   return WIDTH_PRESETS[width] ?? width;
+}
+
+/** CSS aspect-ratio for a ratio token ("1600x900" -> "1600 / 900"). */
+export function ratioCss(ratio: string | undefined): string | undefined {
+  if (!ratio) return undefined;
+  const m = ratio.match(/^(\d+)x(\d+)$/);
+  return m ? `${m[1]} / ${m[2]}` : undefined;
 }
 
 export function isFullWidth(width: string | undefined): boolean {
@@ -80,12 +97,15 @@ export function serializeImage(img: {
   caption?: string;
   width?: string;
   align?: ImageAlign;
+  /** Natural dimensions "1600x900", measured at insert time. */
+  ratio?: string;
 }): string {
   const caption = img.caption?.trim() ? ` "${escapeCaption(img.caption)}"` : "";
   const attrs: string[] = [];
   if (img.width) attrs.push(`width=${img.width}`);
   if (img.align && img.align !== "center") attrs.push(`align=${img.align}`);
   else if (img.align === "center" && img.width) attrs.push("align=center");
+  if (img.ratio && /^\d+x\d+$/.test(img.ratio)) attrs.push(`ratio=${img.ratio}`);
   const block = attrs.length ? `{${attrs.join(" ")}}` : "";
   return `![${escapeAlt(img.alt)}](${img.src}${caption})${block}`;
 }
@@ -139,16 +159,18 @@ function scanImageAt(text: string, start: number): ImageRef | null {
   i++;
   let width: string | undefined;
   let align: ImageAlign | undefined;
+  let ratio: string | undefined;
   if (text[i] === "{") {
     const close = text.indexOf("}", i + 1);
     if (close > i && !text.slice(i, close).includes("\n")) {
       const attrs = parseAttrs(text.slice(i + 1, close));
       width = attrs.width;
       align = attrs.align;
+      ratio = attrs.ratio;
       i = close + 1;
     }
   }
-  return { alt, src, caption, width, align, start, end: i, line: 1 };
+  return { alt, src, caption, width, align, ratio, start, end: i, line: 1 };
 }
 
 /** Every image in a text, with offsets. Images inside fenced code
@@ -214,7 +236,7 @@ export function imagesForOtherTools(text: string): string {
   let out = text;
   // Replace back to front so offsets stay valid.
   for (const img of [...images].reverse()) {
-    if (!img.width && !img.align && !img.caption) continue;
+    if (!img.width && !img.align && !img.caption && !img.ratio) continue;
     const plain = `![${escapeAlt(img.alt)}](${img.src})`;
     const withCaption = img.caption ? `${plain}\n\n*${img.caption.trim()}*` : plain;
     out = out.slice(0, img.start) + withCaption + out.slice(img.end);

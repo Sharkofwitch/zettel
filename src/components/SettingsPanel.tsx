@@ -82,7 +82,7 @@ export function SettingsPanel(p: Props) {
       >
       <header className="flex items-center justify-between border-b border-border/60 px-5 py-3.5 sm:px-7">
         <div>
-          <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Preferences</div>
+          <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Preferences</div>
           <div className="text-base font-semibold tracking-tight">Settings</div>
         </div>
         <button onClick={p.onClose} className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90">Done</button>
@@ -96,13 +96,13 @@ export function SettingsPanel(p: Props) {
               <button
                 key={n.id}
                 onClick={() => setSection(n.id)}
-                className={`group flex w-full min-w-fit items-start gap-2 rounded-xl px-3 py-2 text-left text-[12.5px] transition ${
+                className={`group flex w-full min-w-fit items-start gap-2 rounded-xl px-3 py-2 text-left text-[13px] zet-trans ${
                   section === n.id ? "bg-muted text-foreground shadow-soft" : "text-foreground/75 hover:bg-muted/60 hover:text-foreground"
                 }`}
               >
                 <span className="flex-1">
                   <span className="block font-medium">{n.label}</span>
-                  <span className="hidden text-[10.5px] leading-4 text-muted-foreground md:block">{n.hint}</span>
+                  <span className="hidden text-[11px] leading-4 text-muted-foreground md:block">{n.hint}</span>
                 </span>
               </button>
             ))}
@@ -144,7 +144,7 @@ function Appearance({ p }: { p: Props }) {
           <button
             key={v}
             onClick={() => p.setTheme(v)}
-            className={`rounded-xl border p-3 text-left text-xs transition ${
+            className={`rounded-xl border p-3 text-left text-xs zet-trans ${
               p.theme === v ? "border-primary/60 bg-primary/5 shadow-soft" : "border-border hover:bg-muted/40"
             }`}
           >
@@ -172,7 +172,7 @@ function Appearance({ p }: { p: Props }) {
               />
             </div>
             <div className="font-medium capitalize">{v}</div>
-            <div className="text-[10.5px] text-muted-foreground">
+            <div className="text-[11px] text-muted-foreground">
               {v === "auto" ? "Follow system" : v === "light" ? "Paper" : "Evening"}
             </div>
           </button>
@@ -196,11 +196,11 @@ function Editor({ p }: { p: Props }) {
               key={v}
               onClick={() => p.setSerifEditor(v === "serif")}
               style={{ fontFamily: v === "serif" ? "var(--font-serif)" : "var(--font-mono)" }}
-              className={`flex-1 rounded-xl border px-3 py-3 text-sm transition ${
+              className={`flex-1 rounded-xl border px-3 py-3 text-sm zet-trans ${
                 (v === "serif") === p.serifEditor ? "border-primary/60 bg-primary/5" : "border-border hover:bg-muted/40"
               }`}
             >
-              Aa <span className="ml-1 text-[10.5px] text-muted-foreground">{v}</span>
+              Aa <span className="ml-1 text-[11px] text-muted-foreground">{v}</span>
             </button>
           ))}
         </div>
@@ -267,7 +267,7 @@ function Markdown({ p }: { p: Props }) {
     <Group title="Markdown features" desc="Toggle individual extensions for the preview.">
       {groups.map((g) => (
         <div key={g.title} className="mb-4 last:mb-0">
-          <div className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.title}</div>
+          <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.title}</div>
           <div className="overflow-hidden rounded-xl border border-border">
             {g.rows.map(([k, title, desc], i) => (
               <div key={String(k)} className={`flex items-center justify-between gap-3 px-3 py-2.5 ${i ? "border-t border-border" : ""}`}>
@@ -322,7 +322,7 @@ function Present({ p }: { p: Props }) {
         title="Titles as slides"
         desc="Per note, from the Insert menu or the presenter: headings become slides, paragraphs become speaker notes. Lists, images and tables stay on the slide."
       >
-        <p className="text-[11.5px] leading-5 text-muted-foreground">
+        <p className="text-[12px] leading-5 text-muted-foreground">
           Write what you want to say; leave the slides to the text.
         </p>
       </Sub>
@@ -338,7 +338,7 @@ function Present({ p }: { p: Props }) {
               setBusy(false);
             }}
             disabled={busy}
-            className="rounded-full bg-muted px-3 py-1.5 text-[12px] font-medium transition hover:bg-accent disabled:opacity-50"
+            className="rounded-full bg-muted px-3 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent disabled:opacity-50"
           >
             {busy ? "Checking…" : "Check for unused images"}
           </button>
@@ -406,16 +406,16 @@ function Shortcuts() {
     <Group title="Keyboard" desc="Everything you can do without leaving the page.">
       <div className="overflow-hidden rounded-xl border border-border">
         {SHORTCUTS.map((s, i) => (
-          <div key={s.id} className={`flex items-center justify-between gap-3 px-3 py-2 text-[12.5px] ${i ? "border-t border-border" : ""}`}>
+          <div key={s.id} className={`flex items-center justify-between gap-3 px-3 py-2 text-[13px] ${i ? "border-t border-border" : ""}`}>
             <span>{s.label}</span>
             <kbd className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground/80">{s.keys}</kbd>
           </div>
         ))}
-        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-[12.5px]">
+        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-[13px]">
           <span>Indent / outdent lines</span>
           <kbd className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground/80">Tab / ⇧Tab</kbd>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-[12.5px]">
+        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-[13px]">
           <span>Close panel / leave focus</span>
           <kbd className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground/80">Esc</kbd>
         </div>
@@ -446,7 +446,7 @@ function Group({ title, desc, children }: { title: string; desc?: string; childr
   return (
     <div>
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      {desc && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{desc}</p>}
+      {desc && <p className="mt-0.5 text-[13px] text-muted-foreground">{desc}</p>}
       <div className="mt-5 space-y-4">{children}</div>
     </div>
   );
@@ -456,7 +456,7 @@ function Sub({ title, desc, children }: { title: string; desc?: string; children
   return (
     <div className="rounded-xl border border-border bg-surface/60 p-3">
       <div className="mb-2">
-        <div className="text-[12.5px] font-medium">{title}</div>
+        <div className="text-[13px] font-medium">{title}</div>
         {desc && <div className="text-[11px] text-muted-foreground">{desc}</div>}
       </div>
       {children}
@@ -480,9 +480,9 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
   return (
     <button
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-10 shrink-0 rounded-full border transition ${on ? "border-transparent bg-foreground" : "border-border bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)]"}`}
+      className={`relative h-6 w-10 shrink-0 rounded-full border zet-trans ${on ? "border-transparent bg-foreground" : "border-border bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)]"}`}
     >
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background shadow transition ${on ? "left-[18px]" : "left-0.5"}`} />
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background shadow zet-trans ${on ? "left-[18px]" : "left-0.5"}`} />
     </button>
   );
 }
@@ -490,7 +490,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border bg-muted/30 p-3">
-      <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className="text-[13px] font-medium">{value}</div>
     </div>
   );

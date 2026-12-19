@@ -601,7 +601,7 @@ export function Editor(p: EditorProps) {
         onTouchMove={() => cancelAnimationFrame(animRef.current)}
         autoFocus={p.autoFocus}
         readOnly={p.readOnly}
-        spellCheck
+        spellCheck={false}
         autoCapitalize="sentences"
         placeholder={p.placeholder}
         aria-label="Note editor"

@@ -162,7 +162,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
             <button
               key={g}
               onClick={() => setGroup(g)}
-              className={`rounded-xl px-3 py-1.5 capitalize transition ${group === g ? "bg-background shadow-soft text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className={`rounded-xl px-3 py-1.5 capitalize zet-trans ${group === g ? "bg-background shadow-soft text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               {g === "all" ? "Everything" : GROUP_LABEL[g]}
             </button>
@@ -173,7 +173,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
           {cards.map((card) => {
             const done = learned.has(card.title);
             return (
-              <article key={card.title} className={`group relative flex flex-col rounded-2xl border bg-surface p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/40 ${done ? "border-emerald-500/40" : "border-border"}`}>
+              <article key={card.title} className={`group relative flex flex-col rounded-2xl border bg-surface p-4 shadow-soft zet-trans hover:-translate-y-0.5 hover:border-primary/40 ${done ? "border-emerald-500/40" : "border-border"}`}>
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <div>
                     <h2 className="text-base font-semibold tracking-tight">{card.title}</h2>
@@ -201,7 +201,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
                   <button
                     onClick={() => toggleLearned(card.title)}
                     aria-label={done ? "Mark unlearned" : "Mark learned"}
-                    className={`rounded-md border px-3 py-2 text-xs transition ${done ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-border hover:bg-muted"}`}
+                    className={`rounded-md border px-3 py-2 text-xs zet-trans ${done ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-border hover:bg-muted"}`}
                   >
                     {done ? "✓" : "○"}
                   </button>

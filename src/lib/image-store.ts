@@ -67,6 +67,36 @@ export function zettelHashFromUrl(u: string): string {
 }
 
 const blobUrlCache = new Map<string, string>();
+const metaCache = new Map<string, ImageMeta>();
+const resolveInFlight = new Map<string, Promise<string | null>>();
+const decodedSrcs = new Set<string>();
+
+/** Synchronous cache reads. A remount (mode switch, slide change,
+ *  preview re-render) must paint the image on the first frame —
+ *  an async resolve, however fast, paints one placeholder frame
+ *  first, and that frame is the flicker. */
+export function peekBlobUrl(zettelUrl: string): string | undefined {
+  if (!isZettelImageUrl(zettelUrl)) return undefined;
+  return blobUrlCache.get(zettelHashFromUrl(zettelUrl));
+}
+export function peekImageMeta(hash: string): ImageMeta | undefined {
+  return metaCache.get(hash);
+}
+
+/** Decode an image once, ahead of display (next slide, overview),
+ *  so showing it never waits on the decoder. */
+export function preloadImageSrc(src: string | undefined | null): void {
+  if (!src || typeof Image === "undefined" || decodedSrcs.has(src)) return;
+  decodedSrcs.add(src);
+  const img = new Image();
+  img.src = src;
+  img.decode?.().catch(() => decodedSrcs.delete(src));
+}
+export function preloadZettelImage(zettelUrl: string): void {
+  const cached = peekBlobUrl(zettelUrl);
+  if (cached) { preloadImageSrc(cached); return; }
+  void resolveToBlobUrl(zettelUrl).then((u) => preloadImageSrc(u));
+}
 
 /** Natural dimensions of an image blob, without keeping it around.
  *  Returns undefined for formats the browser cannot decode (the
@@ -129,6 +159,15 @@ export async function storeImage(
     };
     await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => {});
   }
+  metaCache.set(hash, meta);
+  // The blob URL exists before the markdown lands in the text, so
+  // the first preview paint is the image itself, not a placeholder.
+  if (!blobUrlCache.has(hash)) {
+    const blob = existing ?? file;
+    const u = URL.createObjectURL(blob);
+    blobUrlCache.set(hash, u);
+    preloadImageSrc(u);
+  }
   return { url: `${SCHEME}${hash}`, hash, size: file.size, meta };
 }
 
@@ -139,7 +178,7 @@ export async function getImageMeta(hash: string): Promise<ImageMeta | null> {
       (s) => s.get(hash) as IDBRequest<ImageMeta | undefined>,
       META,
     );
-    if (m) return m;
+    if (m) { metaCache.set(hash, m); return m; }
     // Lazy backfill for images stored before metadata existed.
     const blob = await getImageBlob(hash);
     if (!blob) return null;
@@ -152,6 +191,7 @@ export async function getImageMeta(hash: string): Promise<ImageMeta | null> {
       height: dims?.height,
     };
     await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => {});
+    metaCache.set(hash, meta);
     return meta;
   } catch {
     return null;
@@ -198,7 +238,10 @@ export async function resizeImageBlob(blob: Blob, maxEdge = 2560): Promise<Blob 
 export async function deleteImage(hash: string): Promise<void> {
   await tx("readwrite", (s) => s.delete(hash));
   await tx("readwrite", (s) => s.delete(hash), META).catch(() => {});
+  const u = blobUrlCache.get(hash);
+  if (u) { URL.revokeObjectURL(u); decodedSrcs.delete(u); }
   blobUrlCache.delete(hash);
+  metaCache.delete(hash);
 }
 
 export async function getImageBlob(hash: string): Promise<Blob | null> {
@@ -210,16 +253,28 @@ export async function getImageBlob(hash: string): Promise<Blob | null> {
   }
 }
 
-export async function resolveToBlobUrl(zettelUrl: string): Promise<string | null> {
-  if (!isZettelImageUrl(zettelUrl)) return null;
+export function resolveToBlobUrl(zettelUrl: string): Promise<string | null> {
+  if (!isZettelImageUrl(zettelUrl)) return Promise.resolve(null);
   const hash = zettelHashFromUrl(zettelUrl);
   const cached = blobUrlCache.get(hash);
-  if (cached) return cached;
-  const blob = await getImageBlob(hash);
-  if (!blob) return null;
-  const u = URL.createObjectURL(blob);
-  blobUrlCache.set(hash, u);
-  return u;
+  if (cached) return Promise.resolve(cached);
+  // One in-flight resolve per hash: parallel mounts (stage +
+  // overview + next-slide thumb) share it instead of racing to
+  // create competing blob URLs for the same image.
+  let pending = resolveInFlight.get(hash);
+  if (!pending) {
+    pending = getImageBlob(hash).then((blob) => {
+      resolveInFlight.delete(hash);
+      if (!blob) return null;
+      const existing = blobUrlCache.get(hash);
+      if (existing) return existing;
+      const u = URL.createObjectURL(blob);
+      blobUrlCache.set(hash, u);
+      return u;
+    });
+    resolveInFlight.set(hash, pending);
+  }
+  return pending;
 }
 
 export async function resolveToDataUrl(zettelUrl: string): Promise<string | null> {

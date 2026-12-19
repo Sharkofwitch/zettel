@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
 import { SlideLayout } from "./SlideLayout";
+import { findImages } from "@/lib/image-syntax";
+import { preloadImageSrc, preloadZettelImage } from "@/lib/image-store";
 import {
   splitSlides, exportPptx, SLIDE_THEMES, type SlideTheme,
 } from "@/lib/slides";
@@ -56,6 +58,9 @@ export function PresentationMode({
   const [notice, setNotice] = useState<{ message: string; undo?: () => void } | null>(null);
   const [layoutMenu, setLayoutMenu] = useState(false);
   const [index, setIndex] = useState(0);
+  const prevIndex = useRef(0);
+  const slideDir = index >= prevIndex.current ? 1 : -1;
+  useEffect(() => { prevIndex.current = index; }, [index]);
   const [tool, setTool] = useState<Tool>("cursor");
   const [penColor, setPenColor] = useState("#b08d4f");
   const [chromeHidden, setChromeHidden] = useState(false);
@@ -76,6 +81,22 @@ export function PresentationMode({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const laserRef = useRef<HTMLDivElement>(null);
   const active = slides[Math.min(index, slides.length - 1)];
+
+  // Decode the neighbouring slides' images before they are shown,
+  // so a slide change never waits on the decoder or flashes a
+  // placeholder. Overview preloads the whole deck once.
+  useEffect(() => {
+    const bodies = overview
+      ? slides.map((sl) => sl.body)
+      : [slides[index - 1]?.body, slides[index + 1]?.body, slides[index + 2]?.body];
+    for (const body of bodies) {
+      if (!body) continue;
+      for (const img of findImages(body)) {
+        if (img.src.startsWith("zettel://")) preloadZettelImage(img.src);
+        else if (/^(https?:|data:image\/)/i.test(img.src)) preloadImageSrc(img.src);
+      }
+    }
+  }, [index, overview, slides]);
 
   // ── timer ────────────────────────────────────────────────
   // Timestamp-based, running from the moment the deck opens:
@@ -251,6 +272,7 @@ export function PresentationMode({
         e.preventDefault();
         e.stopPropagation();
         if (more) { setMore(false); return; }
+        if (notesOpen) { setNotesOpen(false); return; }
         if (overview) { setOverview(false); return; }
         if (helpOpen) { setHelpOpen(false); return; }
         if (document.fullscreenElement) return; // let browser handle
@@ -289,7 +311,10 @@ export function PresentationMode({
       if (e.key === "ArrowUp") { e.preventDefault(); if (!scrollDense(-1, false)) setIndex((i) => Math.max(0, i - 1)); return; }
       if (e.key === "PageDown") { e.preventDefault(); if (!scrollDense(1, true)) setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
       if (e.key === "PageUp") { e.preventDefault(); if (!scrollDense(-1, true)) setIndex((i) => Math.max(0, i - 1)); return; }
-      if (e.key === "ArrowRight" || e.key === " ") setIndex((i) => Math.min(slides.length - 1, i + 1));
+      if (e.key === "ArrowRight" || (e.key === " " && !(target instanceof HTMLButtonElement))) {
+        if (e.key === " ") e.preventDefault();
+        setIndex((i) => Math.min(slides.length - 1, i + 1));
+      }
       if (e.key === "ArrowLeft") setIndex((i) => Math.max(0, i - 1));
       if (e.key === "Home") setIndex(0);
       if (e.key === "End") setIndex(slides.length - 1);
@@ -446,7 +471,7 @@ export function PresentationMode({
             className="present-frame relative"
             style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
           >
-            <ScaledSlide key={index} body={active.body} classified={active.classified} features={features} animate />
+            <ScaledSlide body={active.body} classified={active.classified} features={features} animate dir={slideDir} slideKey={index} />
             {subtitles && notes && (
               <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
                 <p className="max-w-3xl rounded-2xl bg-black/55 px-4 py-2 text-center text-[15px] leading-6 text-[#f7f2e9]">
@@ -490,7 +515,7 @@ export function PresentationMode({
                           outline, so the measured card stays 16:9. */}
                       <div
                         style={{ aspectRatio: "16 / 9" }}
-                        className={`sheet zet-rise relative w-full overflow-hidden rounded-2xl transition group-hover:-translate-y-0.5 ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
+                        className={`sheet relative w-full overflow-hidden rounded-2xl ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
                       >
                         <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
                           <ScaledSlide body={slide.body} classified={slide.classified} features={features} thumb />
@@ -513,8 +538,8 @@ export function PresentationMode({
 
         {/* ─── notes drawer ─── */}
         {notesOpen && (
-          <div className="sheet border-t border-border px-4 py-3 text-[12.5px]">
-            <div className="mb-1 flex items-center justify-between text-[10.5px] uppercase tracking-wider text-muted-foreground">
+          <div className="sheet border-t border-border px-4 py-3 text-[13px]">
+            <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
               <span>Speaker notes</span>
               <span>Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to a slide</span>
             </div>
@@ -523,7 +548,7 @@ export function PresentationMode({
                 {notes || <span className="text-muted-foreground">No notes for this slide.</span>}
               </div>
               <div>
-                <div className="mb-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">
                   {next ? `Next · ${next.title}` : "Last slide"}
                 </div>
                 {next && (
@@ -537,7 +562,7 @@ export function PresentationMode({
         )}
 
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
-        <footer className={`relative z-30 shrink-0 bg-surface px-3 pb-3 pt-2 transition-opacity ${overview ? "hidden" : chromeHidden && !more ? "opacity-0" : "opacity-100"}`}>
+        <footer aria-hidden={chromeHidden && !more && !overview} className={`relative z-30 shrink-0 bg-surface px-3 pb-3 pt-2 zet-trans ${overview ? "hidden" : chromeHidden && !more ? "pointer-events-none opacity-0" : "opacity-100"}`}>
           {/* Transparent click-catcher only: the dimming/blur scrim
               sat in the footer's stacking context above the whole
               stage and blanked the slide behind the tools menu. */}
@@ -551,23 +576,23 @@ export function PresentationMode({
                 spanning the pill made it look like an underline
                 under Prev on the first slide. */}
             <div className="pointer-events-none absolute bottom-[5px] left-1/2 h-[2px] w-24 max-w-[30%] -translate-x-1/2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
+              <div className="h-full w-full origin-left rounded-full bg-primary zet-trans" style={{ transform: `scaleX(${(index + 1) / slides.length})` }} />
             </div>
             <button
               disabled={atStart}
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
-              className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-medium text-foreground/85 transition hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+              className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
             >
               ‹ Prev
             </button>
-            <span className="min-w-0 flex-1 truncate text-center text-[11.5px] tabular-nums text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate text-center text-[12px] tabular-nums text-muted-foreground">
               {index + 1} / {slides.length}
               <span className="hidden sm:inline"> · {title} · <span className={targetMin > 0 && elapsed > targetMin * 60 ? "font-semibold text-destructive" : ""}>{timeStr}{targetMin > 0 ? ` / ${targetMin}:00` : ""}</span>{running ? "" : " · paused"}</span>
             </span>
             <button
               disabled={atEnd}
               onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}
-              className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-medium text-foreground/85 transition hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+              className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
             >
               Next ›
             </button>
@@ -575,11 +600,11 @@ export function PresentationMode({
             <button
               onClick={() => setMore((v) => !v)}
               aria-label="More presenter tools"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground ${more ? "bg-muted text-foreground" : ""}`}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground zet-trans hover:bg-muted hover:text-foreground ${more ? "bg-muted text-foreground" : ""}`}
             >
               <DotsIcon />
             </button>
-            <button onClick={onClose} className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-medium text-foreground/85 transition hover:bg-muted">
+            <button onClick={onClose} className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted">
               Close
             </button>
           </div>
@@ -652,7 +677,7 @@ export function PresentationMode({
                                     : `Layout directive written: ${name}. It travels with the text.`,
                               });
                             }}
-                            className={`rounded-xl px-2 py-1 text-left text-[11.5px] transition hover:bg-accent ${
+                            className={`rounded-xl px-2 py-1 text-left text-[12px] zet-trans hover:bg-accent ${
                               (active.classified.directive ?? "auto") === name
                                 ? "bg-background font-medium shadow-soft"
                                 : "text-foreground/80"
@@ -666,7 +691,7 @@ export function PresentationMode({
                   </>
                 )}
                 <div className="px-2.5 py-1.5">
-                  <div className="mb-1.5 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                  <div className="mb-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
                     Slide theme
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -675,7 +700,7 @@ export function PresentationMode({
                         key={t.id}
                         onClick={() => onSetSlideTheme?.(t.id)}
                         aria-pressed={slideTheme === t.id}
-                        className={`rounded-full px-2.5 py-1 text-[11.5px] transition ${
+                        className={`rounded-full px-2.5 py-1 text-[12px] zet-trans ${
                           slideTheme === t.id
                             ? "bg-foreground font-medium text-background"
                             : "bg-muted text-foreground/80 hover:bg-accent"
@@ -722,7 +747,7 @@ export function PresentationMode({
         <div className="scrim fixed inset-0 z-[80] grid place-items-center px-3" onClick={() => setHelpOpen(false)}>
           <div onClick={(e) => e.stopPropagation()} className="sheet w-[min(28rem,92vw)] rounded-3xl p-5 shadow-pop">
             <div className="mb-3 text-sm font-semibold">Presenter shortcuts</div>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12.5px]">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px]">
               {([
                 ["→ / Space", "Next slide"],
                 ["←", "Previous slide"],
@@ -739,7 +764,7 @@ export function PresentationMode({
               ] as [string, string][]).map(([k, d]) => (
                 <div key={k} className="flex items-center justify-between gap-3">
                   <span className="text-muted-foreground">{d}</span>
-                  <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px]">{k}</kbd>
+                  <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">{k}</kbd>
                 </div>
               ))}
             </div>
@@ -762,12 +787,16 @@ export function ScaledSlide({
   animate,
   thumb,
   classified,
+  dir = 1,
+  slideKey,
 }: {
   body: string;
   features: MdFeatures;
   animate?: boolean;
   thumb?: boolean;
   classified?: ClassifiedSlide;
+  dir?: 1 | -1;
+  slideKey?: number;
 }) {
   const slide = classified ?? classifySlide(body);
   const layoutSlide = slide.layout !== "stack";
@@ -888,11 +917,12 @@ export function ScaledSlide({
         }}
       >
         <div
+          key={slideKey ?? body}
           ref={innerRef}
           className={
             layoutSlide
-              ? `present-frame ${animate ? "zet-slide-in" : ""}`
-              : `present-slide ${thumb ? "present-slide-thumb" : ""} ${animate ? "zet-slide-in" : ""}`
+              ? `present-frame ${animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""}`
+              : `present-slide ${thumb ? "present-slide-thumb" : ""} ${animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""}`
           }
           style={layoutSlide ? { width: 1120, height: 630 } : undefined}
         >
@@ -911,7 +941,7 @@ function MoreItem({ children, onClick, hint }: { children: React.ReactNode; onCl
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-foreground/90 transition hover:bg-accent"
+      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-foreground/90 zet-trans hover:bg-accent"
     >
       <span>{children}</span>
       {hint && <span className="text-[10px] tabular-nums text-muted-foreground">{hint}</span>}

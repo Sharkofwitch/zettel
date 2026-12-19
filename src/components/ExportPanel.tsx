@@ -116,7 +116,7 @@ export function ExportPanel(p: Props) {
       <header className="border-b border-border/60">
         <div className="grid items-center md:grid-cols-[1fr_440px]">
           <div className="px-4 py-3 sm:px-8"><div className="mx-auto w-full max-w-3xl">
-            <div className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Export</div>
+            <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Export</div>
             <div className="truncate text-base font-semibold tracking-tight">{p.filename}</div>
           </div></div>
           <div className="flex justify-end px-4 pb-3 sm:px-6 md:py-3">
@@ -152,7 +152,7 @@ export function ExportPanel(p: Props) {
                 </div>
               )}
 
-            <h2 className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Document</h2>
+            <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Document</h2>
             <div className="sheet overflow-hidden rounded-3xl">
               {FORMATS.slice(0, 8).map((f, i) => (
                 <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id}>
@@ -180,7 +180,7 @@ export function ExportPanel(p: Props) {
               ))}
             </div>
 
-            <h2 className="mb-2 mt-7 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Clipboard & link</h2>
+            <h2 className="mb-2 mt-7 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Clipboard & link</h2>
             {linkError && (
               <div className="mb-3 rounded-2xl bg-destructive/10 px-4 py-3 text-[12px] leading-5 text-destructive">{linkError}</div>
             )}
@@ -194,7 +194,7 @@ export function ExportPanel(p: Props) {
 
         {/* right — preview */}
         <aside className="hidden min-h-0 border-l border-border/60 bg-muted/20 p-4 md:flex md:flex-col">
-          <div className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Preview</div>
+          <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Preview</div>
           <div className="scroll-clean min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-5 shadow-soft">
             {preview ? (
               <div className="prose-zet min-w-0 text-[14px] [&_pre]:whitespace-pre-wrap [&_pre_code]:whitespace-pre-wrap [&_pre_code]:break-words" dangerouslySetInnerHTML={{ __html: preview }} />
@@ -239,13 +239,13 @@ function Row({
     <div className={`px-4 py-3.5 sm:px-5 ${first ? "" : "border-t border-border/70"}`}>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13.5px] font-semibold tracking-tight">{f.title}</div>
-          <div className="mt-0.5 text-[11.5px] leading-5 text-muted-foreground">{f.desc}</div>
+          <div className="text-[14px] font-semibold tracking-tight">{f.title}</div>
+          <div className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{f.desc}</div>
         </div>
         <button
           onClick={onRun}
           disabled={busy}
-          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition disabled:opacity-50 ${f.id === "pdf" ? "bg-foreground text-background hover:opacity-90" : "bg-muted text-foreground/85 hover:bg-accent"}`}
+          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium zet-trans disabled:opacity-50 ${f.id === "pdf" ? "bg-foreground text-background hover:opacity-90" : "bg-muted text-foreground/85 hover:bg-accent"}`}
         >
           {busy ? "Working…" : ACTION[f.id]}
         </button>
@@ -257,14 +257,14 @@ function Row({
 
 function Option({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2.5 text-[11.5px]">
+    <label className="inline-flex cursor-pointer items-center gap-2.5 text-[12px]">
       <span className="text-foreground/80">{label}</span>
       <button
         onClick={() => onChange(!value)}
-        className={`relative h-5 w-9 shrink-0 rounded-full border transition ${value ? "border-transparent bg-foreground" : "border-border bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)]"}`}
+        className={`relative h-5 w-9 shrink-0 rounded-full border zet-trans ${value ? "border-transparent bg-foreground" : "border-border bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)]"}`}
         type="button"
       >
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition ${value ? "left-[18px]" : "left-0.5"}`} />
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow zet-trans ${value ? "left-[18px]" : "left-0.5"}`} />
       </button>
     </label>
   );
