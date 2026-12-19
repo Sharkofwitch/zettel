@@ -5,7 +5,10 @@
 // ratio carries the natural dimensions measured at insert time, so
 // the layout reserves the exact box before a single byte loads —
 // no layout shift, no flicker, on any device, even for linked
-// images whose metadata lives on a foreign server.
+// images whose metadata lives on a foreign server. Insert paths
+// write ratio=WIDTHxHEIGHT (1600x900); hand-written ratio=3/1,
+// ratio=3:1 and ratio=2.35/1 mean the same and are normalised to
+// the x form whenever the line is rewritten.
 //
 // The alt text describes the image for screen readers and text
 // exports. The title slot carries the visible caption. Width and
@@ -30,6 +33,23 @@ export type ImageRef = {
   /** 1-based source line. */
   line: number;
 };
+
+/** Canonical ratio token, or undefined. Accepts the written form
+ *  1600x900 and the hand-typed 3/1, 3:1, 2.35/1 — all become
+ *  "WxH". A ratio outside 1:20…20:1 is a typo, not a photograph,
+ *  and is ignored rather than reserving an absurd box. */
+export function normalizeRatio(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const m = raw.trim().match(/^(\d+(?:\.\d+)?)[x×/:](\d+(?:\.\d+)?)$/i);
+  if (!m) return undefined;
+  const w = Number(m[1]);
+  const h = Number(m[2]);
+  if (!(w > 0) || !(h > 0)) return undefined;
+  const r = w / h;
+  if (r < 1 / 20 || r > 20) return undefined;
+  const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
+  return `${fmt(w)}x${fmt(h)}`;
+}
 
 const WIDTH_PRESETS: Record<string, string> = {
   small: "33%",
@@ -57,9 +77,9 @@ export function parseAttrs(raw: string | undefined): { width?: string; align?: I
       }
     } else if (key === "align" && /^(left|center|right)$/i.test(value)) {
       out.align = value.toLowerCase() as ImageAlign;
-    } else if (key === "ratio" && /^\d{1,6}x\d{1,6}$/i.test(value)) {
-      const [w, h] = value.toLowerCase().split("x").map(Number);
-      if (w > 0 && h > 0) out.ratio = `${w}x${h}`;
+    } else if (key === "ratio") {
+      const ratio = normalizeRatio(value);
+      if (ratio) out.ratio = ratio;
     }
   }
   return out;
@@ -73,9 +93,10 @@ export function widthCss(width: string | undefined): string | undefined {
 
 /** CSS aspect-ratio for a ratio token ("1600x900" -> "1600 / 900"). */
 export function ratioCss(ratio: string | undefined): string | undefined {
-  if (!ratio) return undefined;
-  const m = ratio.match(/^(\d+)x(\d+)$/);
-  return m ? `${m[1]} / ${m[2]}` : undefined;
+  const canonical = normalizeRatio(ratio);
+  if (!canonical) return undefined;
+  const [w, h] = canonical.split("x");
+  return `${w} / ${h}`;
 }
 
 export function isFullWidth(width: string | undefined): boolean {
@@ -105,7 +126,8 @@ export function serializeImage(img: {
   if (img.width) attrs.push(`width=${img.width}`);
   if (img.align && img.align !== "center") attrs.push(`align=${img.align}`);
   else if (img.align === "center" && img.width) attrs.push("align=center");
-  if (img.ratio && /^\d+x\d+$/.test(img.ratio)) attrs.push(`ratio=${img.ratio}`);
+  const ratio = normalizeRatio(img.ratio);
+  if (ratio) attrs.push(`ratio=${ratio}`);
   const block = attrs.length ? `{${attrs.join(" ")}}` : "";
   return `![${escapeAlt(img.alt)}](${img.src}${caption})${block}`;
 }

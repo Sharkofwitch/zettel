@@ -12,6 +12,10 @@ export type ImageToolbarValue = {
   caption?: string;
   width?: string;
   align?: ImageAlign;
+  /** Natural proportion "1600x900" — carried through every
+   *  toolbar rewrite untouched, never dropped by a size,
+   *  alignment, alt or caption change. */
+  ratio?: string;
 };
 
 const SIZES: { label: string; width?: string; hint: string }[] = [

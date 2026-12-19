@@ -765,7 +765,7 @@ function Index() {
     // Deploy marker: lets validation confirm the live build
     // instead of guessing from behaviour (Settings → About
     // shows the same stamp).
-    root.dataset.zetBuild = "2026-12-19-r3-fix3";
+    root.dataset.zetBuild = "2026-12-19-r3-fix4";
     const apply = () => {
       const want = theme === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
       root.classList.toggle("dark", want);
@@ -1203,6 +1203,9 @@ function Index() {
         src = stored.url;
         if (stored.meta.width && stored.meta.height) {
           ratio = `${stored.meta.width}x${stored.meta.height}`;
+        } else {
+          const dims = await probeImage(blob).catch(() => undefined);
+          if (dims) ratio = `${dims.width}x${dims.height}`;
         }
       } catch {
         return {
@@ -1287,15 +1290,6 @@ function Index() {
   /** Rewrite one image occurrence in the text. */
   const rewriteImage = (ref: ImageRef, next: Partial<ImageRef> & { src?: string }) => {
     const now = currentText();
-    const merged = { ...ref, ...next };
-    const md = serializeImage({
-      alt: merged.alt,
-      src: merged.src,
-      caption: merged.caption,
-      width: merged.width,
-      align: merged.align,
-      ratio: merged.ratio,
-    });
     // The stored offsets may be stale after typing; relocate by
     // matching the exact construct nearest the old position.
     const candidates = findImages(now).filter(
@@ -1305,6 +1299,19 @@ function Index() {
       candidates[0] ??
       findImages(now).find((c) => c.start === ref.start) ??
       ref;
+    // The text itself is the truth: attributes the caller did not
+    // name (above all ratio) survive from the line as written,
+    // even when the caller's snapshot predates a hand edit.
+    const merged = { ...target, ...ref, ...next };
+    if (!("ratio" in next) && target.ratio) merged.ratio = target.ratio;
+    const md = serializeImage({
+      alt: merged.alt,
+      src: merged.src,
+      caption: merged.caption,
+      width: merged.width,
+      align: merged.align,
+      ratio: merged.ratio,
+    });
     if (now.slice(target.start, target.end).startsWith("![")) {
       const ta = editorRef.current;
       if (ta && ta.value === now) {
@@ -1358,6 +1365,7 @@ function Index() {
       const file = inp.files?.[0];
       if (!file) return;
       void (async () => {
+        const dims = await probeImage(file).catch(() => undefined);
         const stored = await storeImage(file).catch(() => null);
         if (!stored) {
           flash("Image storage is full or blocked — replacement not saved.");
@@ -1368,7 +1376,9 @@ function Index() {
           alt: isGenericAlt(ref.alt) ? altFromFilename(file.name) : ref.alt,
           ratio: stored.meta.width && stored.meta.height
             ? `${stored.meta.width}x${stored.meta.height}`
-            : undefined,
+            : dims
+              ? `${dims.width}x${dims.height}`
+              : undefined,
         });
         flash("Image replaced — size and caption kept");
       })();
@@ -2984,6 +2994,7 @@ ${EXPORT_HEAD}
                 caption: activeImage.caption,
                 width: activeImage.width,
                 align: activeImage.align,
+                ratio: activeImage.ratio,
               }}
               onChange={(next) => rewriteImage(activeImage, next)}
               onEdit={() => void editSelectedImage(activeImage)}
@@ -3167,21 +3178,31 @@ ${EXPORT_HEAD}
             }
             if (target) {
               // Alt, caption, size and alignment survive the edit.
+              const dims = stored.meta.width && stored.meta.height
+                ? undefined
+                : await probeImage(blob).catch(() => undefined);
               rewriteImage(target, {
                 src: stored.url,
                 ratio: stored.meta.width && stored.meta.height
                   ? `${stored.meta.width}x${stored.meta.height}`
-                  : target.ratio,
+                  : dims
+                    ? `${dims.width}x${dims.height}`
+                    : target.ratio,
               });
               flash("Image edited — caption and size kept");
             } else {
+              const dims = stored.meta.width && stored.meta.height
+                ? undefined
+                : await probeImage(blob).catch(() => undefined);
               insertImageMarkdown(
                 [serializeImage({
                   alt: altFromFilename(name),
                   src: stored.url,
                   ratio: stored.meta.width && stored.meta.height
                     ? `${stored.meta.width}x${stored.meta.height}`
-                    : undefined,
+                    : dims
+                      ? `${dims.width}x${dims.height}`
+                      : undefined,
                 })],
                 { kind: "end" },
               );

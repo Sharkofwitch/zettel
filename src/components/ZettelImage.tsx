@@ -6,6 +6,7 @@ import {
   resolveToBlobUrl,
   zettelHashFromUrl,
 } from "@/lib/image-store";
+import { ratioCss } from "@/lib/image-syntax";
 
 // Renders an <img> that never flickers and never moves the page:
 //
@@ -39,8 +40,8 @@ function knownAspect(
   ratioAttr: string | undefined,
   hash: string | undefined,
 ): string | undefined {
-  const m = ratioAttr?.match(/^(\d+)x(\d+)$/);
-  if (m) return `${m[1]} / ${m[2]}`;
+  const fromAttr = ratioCss(ratioAttr);
+  if (fromAttr) return fromAttr;
   if (hash) {
     const meta = peekImageMeta(hash);
     if (meta?.width && meta?.height) return `${meta.width} / ${meta.height}`;
@@ -80,10 +81,18 @@ export const ZettelImage = memo(function ZettelImage(
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   // Keep state in step when the reference itself changes (replace
-  // image), without ever blanking a same-reference re-render.
+  // image), without ever blanking a same-reference re-render. A
+  // hand-edited ratio on the same reference also takes effect at
+  // once: the writer just declared the box, so reserving it is
+  // their intent, not a layout shift. The <img> elements below
+  // are keyed by the resolved source, so a replacement never
+  // keeps showing the old bitmap while the new one loads — the
+  // calm plate stands in its exact box instead.
   const lastSrc = useRef(src);
+  const lastRatio = useRef(ratioAttr);
   if (lastSrc.current !== src) {
     lastSrc.current = src;
+    lastRatio.current = ratioAttr;
     setMissing(false);
     setLoadError(false);
     setAspect(knownAspect(ratioAttr, hash));
@@ -94,6 +103,9 @@ export const ZettelImage = memo(function ZettelImage(
           : src
         : undefined,
     );
+  } else if (lastRatio.current !== ratioAttr) {
+    lastRatio.current = ratioAttr;
+    setAspect(knownAspect(ratioAttr, hash));
   }
 
   useEffect(() => {
@@ -172,6 +184,7 @@ export const ZettelImage = memo(function ZettelImage(
         }}
       >
         <img
+          key={resolved ?? (typeof src === "string" ? src : "none")}
           src={resolved ?? (typeof src === "string" ? src : undefined)}
           alt={alt}
           loading={local ? "eager" : "lazy"}
@@ -198,6 +211,10 @@ export const ZettelImage = memo(function ZettelImage(
     imageOrientation: "from-image",
     aspectRatio: aspect,
     objectFit: "cover" as const,
+    // The calm plate surface behind the bitmap: while a
+    // replacement loads, this — not the old photo — is what shows.
+    background: "color-mix(in oklab, var(--muted) 55%, transparent)",
+    borderRadius: 14,
     ...style,
   };
 
@@ -208,6 +225,7 @@ export const ZettelImage = memo(function ZettelImage(
     // The box is calm and exactly proportioned — nothing pulses.
     return (
       <img
+        key={typeof src === "string" ? src : "none"}
         src={typeof src === "string" ? src : undefined}
         alt={alt}
         className="zet-img-pending"
@@ -221,6 +239,7 @@ export const ZettelImage = memo(function ZettelImage(
     resolved.startsWith("blob:") || resolved.startsWith("data:");
   return (
     <img
+      key={resolved}
       ref={imgRef}
       src={resolved}
       alt={alt}

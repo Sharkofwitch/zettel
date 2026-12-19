@@ -175,7 +175,11 @@ text, caption, edit, replace and remove. The layout lives in the text:
 
 Alt text is what a screen reader says; the caption is what everyone
 sees. They are separate on purpose. Widths: \`small\`, \`medium\`,
-\`large\`, \`full\`, a percent, or pixels.
+\`large\`, \`full\`, a percent, or pixels. Inserted images also carry
+their measured proportion — \`{ratio=1600x900}\` — so the exact box is
+reserved before the image loads and the page never jumps. Writing
+\`ratio=3/1\` or \`ratio=3:1\` by hand means the same; size, alignment
+and caption changes keep it.
 
 Embedded images are stored on this device and travel in file exports
 (HTML, print, markdown, bundle, .pptx) — not in share links or rooms,
