@@ -381,6 +381,31 @@ function Index() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  // Last caret/selection in the editor, mirrored so closing any
+  // overlay can hand focus back exactly where writing stopped.
+  const caretRef = useRef<[number, number]>([0, 0]);
+  // One focus-return path for every overlay close, however it was
+  // triggered (Escape, Done, scrim): panels unmount on close and
+  // the browser drops focus to <body>, and a single rAF focus can
+  // lose that race. Retry briefly, but only while focus is still
+  // nowhere — never steal it back from a deliberate click.
+  const focusEditor = useCallback(() => {
+    const attempt = () => {
+      const ta = editorRef.current;
+      if (!ta || document.activeElement === ta) return;
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && ae.isConnected) return;
+      ta.focus({ preventScroll: true });
+      const [s, e] = caretRef.current;
+      const max = ta.value.length;
+      try {
+        ta.setSelectionRange(Math.min(s, max), Math.min(e, max));
+      } catch {}
+    };
+    requestAnimationFrame(attempt);
+    window.setTimeout(attempt, 60);
+    window.setTimeout(attempt, 180);
+  }, []);
   const chromeTimer = useRef<number | null>(null);
   const lastSnapText = useRef("");
   const stateRef = useRef({ notes, activeId, versions });
@@ -2198,11 +2223,10 @@ ${EXPORT_HEAD}
         // One innermost-first chain for every layer, and closing
         // a dialog hands focus back to the editor — Escape then
         // typing must work, never type into the void.
-        const backToEditor = () =>
-          requestAnimationFrame(() => editorRef.current?.focus({ preventScroll: true }));
-        if (shareUrl) { setShareUrl(null); backToEditor(); return; }
+        const backToEditor = focusEditor;
+        if (shareUrl) { setShareUrl(null); if (!exportOpen) backToEditor(); return; }
         if (imageUrlDialog) { setImageUrlDialog(null); backToEditor(); return; }
-        if (menu) { setMenu(null); return; }
+        if (menu) { setMenu(null); backToEditor(); return; }
         if (selectedImage) { setSelectedImage(null); backToEditor(); return; }
         if (quickOpen) { setQuickOpen(false); backToEditor(); return; }
         if (searchOpen) { setSearchOpen(false); backToEditor(); return; }
@@ -2263,6 +2287,11 @@ ${EXPORT_HEAD}
     if (settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen) setMenu(null);
   }, [settingsOpen, exportOpen, searchOpen, docPanelOpen, learn, quickOpen]);
 
+  // A clicked image's toolbar belongs to the view it was opened
+  // in: switching mode closes it instead of leaving it floating
+  // over the next view (Read → Split kept it over the editor).
+  useEffect(() => { setSelectedImage(null); }, [mode, activeId]);
+
   const overlayOpen = menu !== null || settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen;
   // The insert menu lives inside the dock, so it must not count as
   // an overlay that hides the dock — opening it unmounted the dock
@@ -2286,6 +2315,7 @@ ${EXPORT_HEAD}
         onPaste={onPaste}
         onTyping={onTyping}
         onCaret={(s, e) => {
+          caretRef.current = [s, e];
           setSelection([s, e]);
           if (collab.state.enabled) collab.updateSelection(s, e);
         }}
@@ -2685,6 +2715,7 @@ ${EXPORT_HEAD}
                 onNew={() => createNote("untitled.md", "# Untitled\n\n")}
                 onDelete={deleteNote}
                 onJumpHeading={onOutlineJump}
+                onSearchEscape={focusEditor}
                 initialTag={libraryTag}
                 activeHeadingLine={outlinePin ?? outlineOf(text).filter((h) => h.line <= topLine).at(-1)?.line}
               />
@@ -2912,7 +2943,7 @@ ${EXPORT_HEAD}
               onEdit={() => void editSelectedImage(activeImage)}
               onReplace={() => replaceSelectedImage(activeImage)}
               onRemove={() => removeImage(activeImage)}
-              onClose={() => setSelectedImage(null)}
+              onClose={() => { setSelectedImage(null); focusEditor(); }}
             />
           </div>
         );
@@ -2921,7 +2952,7 @@ ${EXPORT_HEAD}
       {imageUrlDialog && (
         <ImageUrlDialog
           initialUrl={imageUrlDialog.initialUrl ?? ""}
-          onCancel={() => setImageUrlDialog(null)}
+          onCancel={() => { setImageUrlDialog(null); focusEditor(); }}
           onEmbed={async (url) => {
             const target: InsertTarget =
               imageUrlDialog.slideIndex !== undefined
@@ -2945,7 +2976,7 @@ ${EXPORT_HEAD}
       )}
 
       {shareUrl && (
-        <section className="scrim fixed inset-0 z-[75] flex items-start justify-center px-3 pt-[14dvh]" onMouseDown={() => setShareUrl(null)}>
+        <section className="scrim fixed inset-0 z-[75] flex items-start justify-center px-3 pt-[14dvh]" onMouseDown={() => { setShareUrl(null); if (!exportOpen) focusEditor(); }}>
           <div className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
             <div className="font-serif text-[15px] font-semibold">Share link</div>
             <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
@@ -2992,7 +3023,7 @@ ${EXPORT_HEAD}
               >
                 Copy link
               </button>
-              <button onClick={() => setShareUrl(null)} className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent">
+              <button onClick={() => { setShareUrl(null); if (!exportOpen) focusEditor(); }} className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent">
                 Done
               </button>
             </div>
@@ -3004,7 +3035,7 @@ ${EXPORT_HEAD}
         <QuickOpen
           notes={notes}
           activeId={activeId}
-          onClose={() => setQuickOpen(false)}
+          onClose={() => { setQuickOpen(false); focusEditor(); }}
           onOpenNote={(id) => { openNote(id); setQuickOpen(false); }}
           onCommand={(cmd) => {
             setQuickOpen(false);
@@ -3026,7 +3057,7 @@ ${EXPORT_HEAD}
         <SearchPanel
           notes={notes}
           activeId={activeId}
-          onClose={() => setSearchOpen(false)}
+          onClose={() => { setSearchOpen(false); focusEditor(); }}
           onJump={(noteId, at, len) => {
             if (noteId !== activeId) openNote(noteId);
             setSearchOpen(false);
@@ -3069,7 +3100,7 @@ ${EXPORT_HEAD}
 
       {learn && (
         <LearnMode
-          onClose={() => setLearn(false)}
+          onClose={() => { setLearn(false); focusEditor(); }}
           onOpenGuide={openGuide}
           onInsert={(snippet) => { insertBlock(snippet); setLearn(false); flash("Inserted example"); }}
         />
@@ -3115,7 +3146,7 @@ ${EXPORT_HEAD}
 
       {settingsOpen && (
         <SettingsPanel
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => { setSettingsOpen(false); focusEditor(); }}
           theme={theme}
           setTheme={setTheme}
           fontSize={fontSize}
@@ -3170,7 +3201,7 @@ ${EXPORT_HEAD}
 
       {exportOpen && (
         <ExportPanel
-          onClose={() => setExportOpen(false)}
+          onClose={() => { setExportOpen(false); focusEditor(); }}
           escapeBlocked={shareUrl !== null}
           filename={`${baseName()}.md`}
           wordCount={stats.words}
@@ -3195,7 +3226,7 @@ ${EXPORT_HEAD}
       {docPanelOpen && (
         <DocumentPanel
           initialSection={docPanelSection}
-          onClose={() => setDocPanelOpen(false)}
+          onClose={() => { setDocPanelOpen(false); focusEditor(); }}
           filename={filename}
           wordCount={stats.words}
           minutes={stats.minutes}

@@ -59,8 +59,17 @@ export function PresentationMode({
   const [layoutMenu, setLayoutMenu] = useState(false);
   const [index, setIndex] = useState(0);
   const prevIndex = useRef(0);
-  const slideDir = index >= prevIndex.current ? 1 : -1;
-  useEffect(() => { prevIndex.current = index; }, [index]);
+  const dirRef = useRef<1 | -1>(1);
+  // Latch the direction at navigation time. Deriving it per render
+  // (index >= prev) flipped back to +1 on the very next render —
+  // the presenter timer ticks every second — swapping the class
+  // to zet-slide-in mid-animation and restarting a Previous
+  // transition from the right, exactly like Next.
+  if (index !== prevIndex.current) {
+    dirRef.current = index > prevIndex.current ? 1 : -1;
+    prevIndex.current = index;
+  }
+  const slideDir = dirRef.current;
   const [tool, setTool] = useState<Tool>("cursor");
   const [penColor, setPenColor] = useState("#b08d4f");
   const [chromeHidden, setChromeHidden] = useState(false);

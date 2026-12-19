@@ -22,6 +22,7 @@ export function LibraryPanel({
   onJumpHeading,
   activeHeadingLine,
   initialTag,
+  onSearchEscape,
 }: {
   notes: Note[];
   activeId: string;
@@ -31,6 +32,9 @@ export function LibraryPanel({
   onJumpHeading: (at: number, line: number) => void;
   activeHeadingLine?: number;
   initialTag?: string | null;
+  /** Escape in the search field: query cleared here, the parent
+      hands focus back to the editor. The rail itself stays. */
+  onSearchEscape?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(initialTag ?? null);
@@ -107,6 +111,18 @@ export function LibraryPanel({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                // Defined behaviour: Escape clears the query and
+                // leaves the search field for the editor — it
+                // never leaves a stale filter with focus trapped
+                // in the rail.
+                e.preventDefault();
+                e.stopPropagation();
+                setQuery("");
+                e.currentTarget.blur();
+                onSearchEscape?.();
+              }}
               placeholder="Search all notes…"
               aria-label="Search all notes"
               className="w-full rounded-xl bg-muted/50 px-3 py-2 text-[13px] outline-none placeholder:text-muted-foreground/60 focus:bg-muted"

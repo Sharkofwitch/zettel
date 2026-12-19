@@ -23,6 +23,11 @@ import {
 //   for the same reference, so typing around it cannot remount
 //   or re-decode it.
 // SVG renders only through <img>, so script inside it never runs.
+
+// Natural dimensions learned from a loaded image, kept for the
+// session: a remount then reserves the exact box from frame one
+// instead of falling back to the default placeholder ratio.
+const learnedAspect = new Map<string, string>();
 export const ZettelImage = memo(function ZettelImage(
   props: React.ImgHTMLAttributes<HTMLImageElement> & {
     "data-zet-ratio"?: string;
@@ -54,8 +59,10 @@ export const ZettelImage = memo(function ZettelImage(
       const meta = peekImageMeta(hash);
       if (meta?.width && meta?.height) return `${meta.width} / ${meta.height}`;
     }
+    if (typeof src === "string") return learnedAspect.get(src);
     return undefined;
   });
+  const [loaded, setLoaded] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   // Keep state in step when the reference itself changes (replace
@@ -65,6 +72,11 @@ export const ZettelImage = memo(function ZettelImage(
     lastSrc.current = src;
     setMissing(false);
     setLoadError(false);
+    setLoaded(false);
+    const m = ratioAttr?.match(/^(\d+)x(\d+)$/);
+    setAspect(
+      m ? `${m[1]} / ${m[2]}` : typeof src === "string" ? learnedAspect.get(src) : undefined,
+    );
     setResolved(
       typeof src === "string"
         ? isZettelImageUrl(src)
@@ -101,10 +113,28 @@ export const ZettelImage = memo(function ZettelImage(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, hash]);
 
+  // Unknown dimensions (a linked URL image on first load) still
+  // reserve a calm default box — 3/2 at column width — instead
+  // of collapsing to 0×0 and shoving the text below when the
+  // image arrives. Once loaded, the exact ratio takes over.
+  const reserving = !aspect && !loaded && !missing && !loadError;
   const mergedStyle: React.CSSProperties = {
     imageOrientation: "from-image",
-    ...(aspect ? { aspectRatio: aspect, objectFit: "cover" as const } : {}),
+    aspectRatio: aspect ?? "3 / 2",
+    objectFit: "cover" as const,
+    ...(reserving
+      ? {
+          display: "block" as const,
+          width: style?.width ?? "100%",
+          maxWidth: "100%",
+          background: "color-mix(in oklab, var(--muted) 55%, transparent)",
+          borderRadius: 14,
+        }
+      : {}),
     ...style,
+    // The reserved ratio must win over a caller's height:auto
+    // until the real dimensions are known.
+    ...(reserving ? { height: undefined } : {}),
   };
 
   if (missing || loadError) {
@@ -160,8 +190,11 @@ export const ZettelImage = memo(function ZettelImage(
       {...rest}
       onLoad={(e) => {
         const el = e.currentTarget;
-        if (!aspect && el.naturalWidth > 0 && el.naturalHeight > 0) {
-          setAspect(`${el.naturalWidth} / ${el.naturalHeight}`);
+        setLoaded(true);
+        if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+          const exact = `${el.naturalWidth} / ${el.naturalHeight}`;
+          if (typeof src === "string") learnedAspect.set(src, exact);
+          if (!aspect) setAspect(exact);
         }
         (rest as any).onLoad?.(e);
       }}
