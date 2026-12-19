@@ -391,6 +391,88 @@ function Index() {
     window.setTimeout(() => setToast((t) => (t === s ? null : t)), 2600);
   }, []);
 
+  // Print cleanup must never depend on afterprint alone: some
+  // browsers (and test browsers with no visible native dialog)
+  // never fire it, leaving a hidden frame holding focus, a stale
+  // toast and a More button that seems dead. Cleanup is therefore
+  // idempotent and reachable from afterprint, from the parent
+  // window regaining focus, from the first pointer/key interaction
+  // that reaches the page after printing was requested (proof the
+  // native dialog is not modal over us), and from a failsafe
+  // timeout. It removes the frame and toast and resets menu state
+  // without swallowing the interaction that triggered it, so the
+  // very click that cleans up still opens the menu.
+  const printCleanup = useRef<null | (() => void)>(null);
+  const openPrintDocument = async (html: string, message: string) => {
+    printCleanup.current?.();
+    document
+      .querySelectorAll("iframe[data-zet-print]")
+      .forEach((el) => el.remove());
+    setMenu(null);
+    const iframe = document.createElement("iframe");
+    iframe.dataset.zetPrint = "1";
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.tabIndex = -1;
+    iframe.style.cssText =
+      "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument;
+    if (!doc) { iframe.remove(); flash("Print failed"); return; }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    const win = iframe.contentWindow;
+    if (!win) { iframe.remove(); flash("Print failed"); return; }
+    let done = false;
+    let armed = false;
+    const timers: number[] = [];
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      timers.forEach((t) => window.clearTimeout(t));
+      win.removeEventListener("afterprint", cleanup);
+      window.removeEventListener("afterprint", cleanup);
+      window.removeEventListener("focus", onInteract);
+      window.removeEventListener("pointerdown", onInteract, true);
+      window.removeEventListener("keydown", onInteract, true);
+      document.removeEventListener("visibilitychange", onVisible);
+      iframe.remove();
+      if (printCleanup.current === cleanup) printCleanup.current = null;
+      setMenu(null);
+      setToast((t) => (t === message ? null : t));
+      try { window.focus(); } catch {}
+    };
+    const onInteract = () => { if (armed) cleanup(); };
+    const onVisible = () => {
+      if (armed && document.visibilityState === "visible") cleanup();
+    };
+    printCleanup.current = cleanup;
+    win.addEventListener("afterprint", cleanup);
+    window.addEventListener("afterprint", cleanup);
+    window.addEventListener("focus", onInteract);
+    window.addEventListener("pointerdown", onInteract, true);
+    window.addEventListener("keydown", onInteract, true);
+    document.addEventListener("visibilitychange", onVisible);
+    flash(message);
+    try { await (doc as any).fonts?.ready; } catch {}
+    if (done) return;
+    timers.push(
+      window.setTimeout(() => {
+        armed = true;
+        try {
+          win.focus();
+          win.print();
+        } catch {
+          cleanup();
+          return;
+        }
+        // Failsafe: even with no afterprint, no focus return and
+        // no interaction, the frame and toast cannot outlive this.
+        timers.push(window.setTimeout(cleanup, 30_000));
+      }, 350),
+    );
+  };
+
   const safeSet = useCallback((key: string, value: string): boolean => {
     try {
       localStorage.setItem(key, value);
@@ -1533,29 +1615,8 @@ ${EXPORT_HEAD}
    *  .pptx carries in its notes field. */
   const printSlides = async (includeNotes: boolean) => {
     const html = await buildSlidesHtml(includeNotes);
-    const iframe = document.createElement("iframe");
-    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
-    document.body.appendChild(iframe);
-    const doc = iframe.contentDocument;
-    if (!doc) { iframe.remove(); flash("Print failed"); return; }
-    doc.open();
-    doc.write(html);
-    doc.close();
-    const win = iframe.contentWindow!;
-    const cleanup = () => {
-      window.setTimeout(() => {
-        iframe.remove();
-        // Focus was inside the print frame; without handing it
-        // back, Escape and clicks seemed dead after printing.
-        window.focus();
-      }, 300);
-    };
-    win.addEventListener("afterprint", cleanup);
-    window.addEventListener("focus", cleanup, { once: true });
-    window.setTimeout(cleanup, 120_000);
-    try { await (doc as any).fonts?.ready; } catch {}
-    window.setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 350);
-    flash(
+    await openPrintDocument(
+      html,
       includeNotes
         ? "Opening print dialog — slides with speaker-notes pages; choose “Save as PDF”"
         : "Opening print dialog — slides only; choose “Save as PDF”",
@@ -1628,31 +1689,10 @@ ${EXPORT_HEAD}
 </style>
 </head><body>${cover}<article class="doc">${body}</article></body></html>`;
 
-    const iframe = document.createElement("iframe");
-    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
-    document.body.appendChild(iframe);
-    const doc = iframe.contentDocument;
-    if (!doc) { iframe.remove(); flash("Print failed"); return; }
-    doc.open();
-    doc.write(html);
-    doc.close();
-    const win = iframe.contentWindow!;
-    // The frame stays until printing is done — removing it after a
-    // second could cancel the print in some browsers.
-    const cleanup = () => {
-      window.setTimeout(() => {
-        iframe.remove();
-        // Focus was inside the print frame; without handing it
-        // back, Escape and clicks seemed dead after printing.
-        window.focus();
-      }, 300);
-    };
-    win.addEventListener("afterprint", cleanup);
-    window.addEventListener("focus", cleanup, { once: true });
-    window.setTimeout(cleanup, 120_000);
-    try { await (doc as any).fonts?.ready; } catch {}
-    window.setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 350);
-    flash("Opening print dialog — choose “Save as PDF” there");
+    await openPrintDocument(
+      html,
+      "Opening print dialog — choose “Save as PDF” there",
+    );
   };
 
   const copyMarkdown = async () => {
@@ -2180,7 +2220,7 @@ ${EXPORT_HEAD}
   const goalPct = goalWords > 0 ? Math.min(100, Math.round((stats.words / goalWords) * 100)) : null;
 
   const editorPane = (
-    <div className="relative h-full min-h-0">
+    <div className="relative h-full min-h-0 w-full min-w-0 max-w-full">
       <Editor
         value={text}
         onChange={setText}
@@ -2314,7 +2354,7 @@ ${EXPORT_HEAD}
             }
           : undefined
       }
-      className={`zet-pane h-full min-h-0 overflow-y-auto bg-background px-1 pb-[38dvh] pt-6 text-foreground [&_.prose-zet>*:first-child]:mt-0 ${
+      className={`zet-pane h-full min-h-0 w-full min-w-0 max-w-full overflow-x-hidden overflow-y-auto bg-background px-1 pb-[38dvh] pt-6 text-foreground [&_.prose-zet>*:first-child]:mt-0 ${
         reading ? "[&_.prose-zet]:text-[19px] [&_.prose-zet]:leading-[1.8]" : ""
       } ${mode === "live" && !liveEditing ? "cursor-text" : ""}`}
       role={mode === "live" && !liveEditing ? "textbox" : undefined}
@@ -2449,7 +2489,7 @@ ${EXPORT_HEAD}
             >
               <PresentIcon /> Present
             </button>
-            <IconBtn label="More — notes, share, view, app" onClick={() => setMenu(menu === "more" ? null : "more")}><DotsIcon /></IconBtn>
+            <IconBtn label="More — notes, share, view, app" onClick={() => setMenu((m) => (m === "more" ? null : "more"))}><DotsIcon /></IconBtn>
             <input
               ref={fileInputRef}
               type="file"
@@ -2602,18 +2642,18 @@ ${EXPORT_HEAD}
 
         <section className="flex min-h-0 min-w-0 flex-1 justify-center">
           {mode === "write" && (
-            <div className="h-full w-full max-w-[720px]">{editorPane}</div>
+            <div className="h-full w-full min-w-0 max-w-[720px]">{editorPane}</div>
           )}
           {mode === "split" && (
-            <div className="flex h-full w-full max-w-[1180px] flex-col gap-2 md:flex-row md:gap-0">
-              <div className="min-h-0 flex-1 md:pr-5">{editorPane}</div>
-              <div className="min-h-0 flex-1 border-t border-border pt-2 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+            <div className="flex h-full w-full min-w-0 max-w-[1180px] flex-col gap-2 md:flex-row md:gap-0">
+              <div className="min-h-0 min-w-0 flex-1 md:basis-0 md:pr-5">{editorPane}</div>
+              <div className="min-h-0 min-w-0 flex-1 border-t border-border pt-2 md:basis-0 md:border-l md:border-t-0 md:pl-5 md:pt-0">
                 {previewPane(false)}
               </div>
             </div>
           )}
           {mode === "read" && (
-            <div className="h-full w-full max-w-[720px]">{previewPane(true)}</div>
+            <div className="h-full w-full min-w-0 max-w-[720px]">{previewPane(true)}</div>
           )}
           {mode === "live" && (
             <div className="flex h-full w-full max-w-[720px] flex-col">
@@ -3068,6 +3108,7 @@ ${EXPORT_HEAD}
       {exportOpen && (
         <ExportPanel
           onClose={() => setExportOpen(false)}
+          escapeBlocked={shareUrl !== null}
           filename={`${baseName()}.md`}
           wordCount={stats.words}
           minutes={stats.minutes}

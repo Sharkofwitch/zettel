@@ -207,7 +207,24 @@
   font-family: var(--font-serif);
   font-size: 17.5px;
   line-height: 1.72;
+  /* A long unbreakable token (URL, hash, identifier) must wrap
+     inside its pane, never widen it and squeeze the editor. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
+.prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4,
+.prose-zet p, .prose-zet li, .prose-zet blockquote,
+.prose-zet td, .prose-zet th, .prose-zet figcaption {
+  overflow-wrap: anywhere;
+}
+.prose-zet a { overflow-wrap: anywhere; }
+.prose-zet .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.prose-zet svg, .prose-zet video { max-width: 100%; height: auto; }
 .prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4 {
   font-family: var(--font-serif);
   font-weight: 600;
@@ -491,6 +508,7 @@
    quiet and gets out of the way; nothing decorative over text. */
 
 .zet-pane {
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -508,12 +526,12 @@
 /* Editor backdrop: colour and underline only. Font weight, style
    and family are identical to the textarea everywhere, so glyph
    advance widths can never drift from the caret. */
-.zet-source { color: transparent; caret-color: var(--color-foreground); }
+.zet-source { color: transparent; caret-color: var(--color-foreground); overflow-wrap: break-word; }
 .zet-source::selection {
   background: color-mix(in oklab, var(--szark-gold) 38%, transparent);
   color: transparent;
 }
-.zet-source-backdrop { color: var(--color-foreground); }
+.zet-source-backdrop { color: var(--color-foreground); overflow-wrap: break-word; }
 .zet-editor-line { transition: opacity 0.28s ease; min-height: 1.75em; }
 @media (prefers-reduced-motion: reduce) {
   .zet-editor-line { transition: none; }

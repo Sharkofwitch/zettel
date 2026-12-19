@@ -23,7 +23,18 @@ export function ImageUrlDialog({
   const [mode, setMode] = useState<"embed" | "link">("embed");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const valid = /^https?:\/\/\S+$/i.test(url.trim()) || /^data:image\//i.test(url.trim());
+  const trimmed = url.trim();
+  const valid = /^https?:\/\/\S+$/i.test(trimmed) || /^data:image\//i.test(trimmed);
+  // A disabled button alone explains nothing. Name the problem
+  // inline as soon as the field holds something unusable.
+  const invalidMessage =
+    !trimmed || valid
+      ? null
+      : /^data:/i.test(trimmed)
+        ? "That data URL is not an image. Paste an https:// image URL, or a data:image/… URL."
+        : /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
+          ? "Only http://, https:// or data:image/ URLs can be inserted — other link schemes are not allowed here."
+          : "That does not look like a complete image URL. Paste one starting with https:// (or http://), for example https://…/picture.jpg.";
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -98,9 +109,20 @@ export function ImageUrlDialog({
           onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
           placeholder="https://…/picture.jpg"
           aria-label="Image URL"
+          aria-invalid={invalidMessage !== null}
+          aria-describedby={invalidMessage ? "image-url-error" : undefined}
           inputMode="url"
           className="mt-3 w-full rounded-xl bg-muted/60 px-3 py-2 font-mono text-[12.5px] outline-none placeholder:text-muted-foreground/60"
         />
+        {invalidMessage && (
+          <p
+            id="image-url-error"
+            role="alert"
+            className="mt-2 rounded-xl bg-destructive/10 px-3 py-2 text-[12px] leading-5 text-destructive"
+          >
+            {invalidMessage}
+          </p>
+        )}
         {valid && !url.trim().startsWith("data:") && (
           <div className="mt-3 overflow-hidden rounded-2xl bg-muted/40">
             {/* eslint-disable-next-line jsx-a11y/alt-text */}

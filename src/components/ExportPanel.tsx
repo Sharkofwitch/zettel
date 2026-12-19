@@ -6,6 +6,9 @@ type Format =
 
 type Props = {
   onClose: () => void;
+  /** A dialog stacked above this panel (share link) owns Escape;
+   *  this panel must not also close underneath it. */
+  escapeBlocked?: boolean;
   filename: string;
   wordCount: number;
   minutes: number;
@@ -67,7 +70,9 @@ export function ExportPanel(p: Props) {
     return () => { cancelled = true; };
   }, []);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); };
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !p.escapeBlocked) p.onClose();
+    };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [p]);
@@ -94,11 +99,12 @@ export function ExportPanel(p: Props) {
       else if (id === "link") {
         setLinkError(null);
         const url = await p.shareLink();
-        // The link dialog lives under this panel in the tree; close
-        // the panel so the dialog is what the writer sees. Too-large
-        // notes get the reason here instead of a hidden toast.
-        if (url) p.onClose();
-        else setLinkError("This note is too large for a share link — export a bundle or HTML instead.");
+        // Stack, not replace: the share dialog opens above this
+        // panel (higher z-index), and Escape or Done returns here
+        // with every export choice intact. Too-large notes get the
+        // reason here instead of a hidden toast.
+        if (!url)
+          setLinkError("This note is too large for a share link — export a bundle or HTML instead.");
       }
     } finally {
       setBusy(null);
