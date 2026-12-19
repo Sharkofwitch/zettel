@@ -19,9 +19,10 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   const [penColor, setPenColor] = useState("#b08d4f");
   const [chromeHidden, setChromeHidden] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  // The timer waits for the presenter instead of running while the
-  // deck is still being set up.
-  const [running, setRunning] = useState(false);
+  // The timer runs from the moment the deck opens; pausing is
+  // one key (T) or the More menu, and the bar says "paused"
+  // whenever it is not running.
+  const [running, setRunning] = useState(true);
   const [targetMin, setTargetMin] = useState(0); // 0 = no target
   const [notesOpen, setNotesOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);

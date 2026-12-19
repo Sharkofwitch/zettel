@@ -571,6 +571,16 @@ export function Editor(p: EditorProps) {
         value={p.value}
         onChange={onChange}
         onKeyDown={onKeyDown}
+        onKeyUp={(e) => {
+          // Repeated ArrowDown: the caret effect centres once, but
+          // the browser's own caret-follow scroll fights the
+          // animation between repeats and the line drifted off
+          // centre. Re-centre on keyup, when the mirror and the
+          // native scroll have both settled.
+          if (p.typewriter && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(e.key)) {
+            requestAnimationFrame(() => centreCaret(true));
+          }
+        }}
         onPaste={p.onPaste}
         onScroll={onScroll}
         onSelect={onSelect}

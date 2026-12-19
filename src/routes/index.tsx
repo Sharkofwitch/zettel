@@ -180,7 +180,13 @@ function Index() {
   const paneScroll = useRef<{ editor: number; preview: number; line: number; source: "editor" | "preview" }>(
     { editor: 0, preview: 0, line: 1, source: "editor" },
   );
-  const syncGuard = useRef(0);
+  // One guard per pane, not one global timestamp: a global guard
+  // meant jumpToLine (editor -> preview) also muted the editor's
+  // own next scroll reports for 180ms, so during a continuous
+  // wheel the preview systematically lagged 2-4 paragraphs behind
+  // and the final position was never reported. Each programmatic
+  // scroll now mutes only the pane it moves.
+  const syncGuard = useRef({ editor: 0, preview: 0 });
   // After an outline jump the heading is the active one, even
   // though the viewport top still shows the previous section
   // (the jump centres the heading). The pin holds until the
@@ -1051,7 +1057,7 @@ ${EXPORT_HEAD}
           ? el.offsetTop - els[0].offsetTop + (typewriter ? ta.clientHeight * 0.42 : 8)
           : (typewriter ? ta.clientHeight * 0.42 : 8) + (line - 1) * lineHeight;
         if (y < ta.scrollTop || y > ta.scrollTop + ta.clientHeight - lineHeight * 2) {
-          syncGuard.current = Date.now();
+          syncGuard.current.editor = Date.now();
           ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
           paneScroll.current.editor = ta.scrollTop;
         }
@@ -1086,7 +1092,7 @@ ${EXPORT_HEAD}
     if (target) {
       // Programmatic: the preview scroll handler must not sync
       // this straight back into the editor.
-      syncGuard.current = Date.now();
+      syncGuard.current.preview = Date.now();
       const startLine = Number(target.dataset.line) || 1;
       const endLine = next ? Number(next.dataset.line) || startLine + 1 : startLine + 1;
       const frac = endLine > startLine
@@ -1122,14 +1128,14 @@ ${EXPORT_HEAD}
     const el = els[whole - 1];
     if (el && els[0]) {
       const frac = Math.min(1, Math.max(0, line - whole));
-      syncGuard.current = Date.now();
+      syncGuard.current.editor = Date.now();
       // Same 24px anchor as the preview: the line rests 24px
       // below the pane top in both panes. Placing it at the very
       // top here while the preview anchored at 24px disagreed by
       // a line on every sync.
       ta.scrollTop = Math.max(0, el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24);
     } else {
-      syncGuard.current = Date.now();
+      syncGuard.current.editor = Date.now();
       ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75);
     }
     paneScroll.current.editor = ta.scrollTop;
@@ -1162,7 +1168,7 @@ ${EXPORT_HEAD}
             ta.setSelectionRange(offset, offset);
             setSelection([offset, offset]);
           } else if (paneScroll.current.editor > 0) {
-            syncGuard.current = Date.now();
+            syncGuard.current.editor = Date.now();
             ta.scrollTop = paneScroll.current.editor;
           } else if (line > 1) {
             scrollEditorToLine(line);
@@ -1206,9 +1212,18 @@ ${EXPORT_HEAD}
     setLibraryTag(null);
   };
 
+  const preFocusMode = useRef<Mode | null>(null);
   const setFocus = (on: boolean) => {
     setFocusState(on);
-    if (on && (mode === "read" || mode === "split")) setMode("write");
+    if (on) {
+      // Remember where focus was entered from: Escape used to
+      // leave focus but stay in Write, silently dropping Split.
+      preFocusMode.current = mode;
+      if (mode === "read" || mode === "split") setMode("write");
+    } else if (preFocusMode.current && preFocusMode.current !== mode) {
+      setMode(preFocusMode.current);
+      preFocusMode.current = null;
+    }
     if (on) {
       setMenu(null);
       setLibraryOpen(false);
@@ -1315,7 +1330,7 @@ ${EXPORT_HEAD}
           // must not claim the position or sync straight back —
           // including overwriting the source line with this pane's
           // derived line, which accumulated drift mid-document.
-          if (Date.now() - syncGuard.current > 180) {
+          if (Date.now() - syncGuard.current.editor > 180) {
             setTopLine(line);
             paneScroll.current.line = line;
             paneScroll.current.source = "editor";
@@ -1372,7 +1387,7 @@ ${EXPORT_HEAD}
           // Programmatic jumps are guarded so the two panes
           // never ping-pong, never steal the position source and
           // never overwrite the source line with a derived one.
-          if (Date.now() - syncGuard.current > 180) {
+          if (Date.now() - syncGuard.current.preview > 180) {
             paneScroll.current.line = line;
             setTopLine(line);
             paneScroll.current.source = "preview";
@@ -1848,7 +1863,7 @@ ${EXPORT_HEAD}
       )}
 
       {presentation && (
-        <PresentationMode source={text} filename={filename} features={features} onClose={() => setPresentation(false)} />
+        <PresentationMode source={text} filename={/^(untitled|shared|pasted|imported|blank)(-\d+)?\.md$/i.test(filename) ? noteTitle(active ?? { name: filename, text }) : filename} features={features} onClose={() => setPresentation(false)} />
       )}
 
       {learn && (
