@@ -244,7 +244,12 @@
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  /* Tall glyphs (integral, radical) need breathing room inside
+     the scroll box, or overflow-y clips their tops. */
+  padding-block: 0.55em;
+  margin-block: 0.4em;
 }
+.prose-zet .katex { line-height: 1.25; }
 .prose-zet svg, .prose-zet video { max-width: 100%; height: auto; }
 .prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4 {
   font-family: var(--font-serif);
@@ -643,7 +648,7 @@
   line-height: 1.0;
   letter-spacing: -0.02em;
 }
-.pp-display-hero { font-size: clamp(42px, 6.6vw, 96px); letter-spacing: -0.022em; }
+.pp-display-hero { font-size: clamp(38px, 5.4vw, 76px); letter-spacing: -0.022em; }
 .pp-h2 {
   font-family: var(--font-serif);
   font-size: clamp(42px, 6vw, 84px);
@@ -651,7 +656,7 @@
   line-height: 1.02;
   letter-spacing: -0.015em;
 }
-.pp-h2-lg { font-size: clamp(52px, 7.8vw, 108px); }
+.pp-h2-lg { font-size: clamp(44px, 6vw, 84px); }
 .pp-lead {
   font-size: clamp(18px, 2.1vw, 25px);
   line-height: 1.4;
@@ -723,19 +728,44 @@
    in either visitor theme. Dark visitors get the same rhythm
    transposed — warm ivory-dark, sheet-dark, true ink — never
    three chapters on one flat black. */
+/* Every surface re-points BOTH the raw variables and their
+   --color-* aliases. The aliases are resolved at :root, so a
+   surface that only sets --foreground still inherits the root
+   theme's --color-foreground — cream text on a cream slide in
+   dark mode. Local aliases resolve against local values. */
+.pp-surface-ivory, .pp-surface-sheet, .pp-surface-ink, .pp-slide-sheet {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface-elevated);
+  --color-popover-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+}
 .pp-surface-ivory { background: var(--background); color: var(--foreground); }
 .pp-surface-sheet { background: var(--surface); color: var(--foreground); }
 .dark .pp-surface-ivory {
-  --background: #1e1913; --surface: #2a231a; --surface-elevated: #2f281e;
-  --muted: #2b241b; --border: rgba(201, 164, 92, 0.24);
+  --background: #1e1913; --foreground: #f0e8d8;
+  --surface: #2a231a; --surface-elevated: #2f281e;
+  --muted: #2b241b; --muted-foreground: #bcae97;
+  --gold-text: #d6b26e; --border: rgba(201, 164, 92, 0.24);
+  --code-bg: #262019; --code-ink: #f0e8d8;
   background: #1e1913; color: #f0e8d8;
 }
 .dark .pp-surface-sheet {
-  --background: #282118; --surface: #332a1f; --surface-elevated: #382f22;
-  --muted: #372d20; --border: rgba(201, 164, 92, 0.26);
-  background: #282118; color: #f0e8d8;
+  --background: #2c241a; --foreground: #f0e8d8;
+  --surface: #382f22; --surface-elevated: #3f3527;
+  --muted: #372d20; --muted-foreground: #c4b59c;
+  --gold-text: #d6b26e; --border: rgba(201, 164, 92, 0.26);
+  --code-bg: #2b241b; --code-ink: #f0e8d8;
+  background: #2c241a; color: #f0e8d8;
 }
-.dark .pp-surface-ink { background: #100d0a; }
 .pp-surface-ink {
   --background: #171410;
   --foreground: #f0e8d8;
@@ -745,14 +775,39 @@
   --muted-foreground: #bcae97;
   --gold-text: #d6b26e;
   --border: rgba(201, 164, 92, 0.28);
-  --code-bg: #f5eddc;
-  --code-ink: #2b2620;
+  --code-bg: #262019;
+  --code-ink: #f0e8d8;
   background: #171410;
   color: #f0e8d8;
 }
-/* Inside the ink chapter the slide itself is a light sheet; its
-   own text returns to ink-on-paper. */
-.pp-surface-ink .bg-surface { color: #2b2620; }
+.dark .pp-surface-ink { background: #0d0a08; }
+/* A slide is always a light sheet, in either visitor theme:
+   ink text on paper, clearly separated from the dark stage. */
+.pp-slide-sheet {
+  --background: #fffcf5;
+  --foreground: #2b2620;
+  --surface: #fffcf5;
+  --surface-elevated: #fffdf8;
+  --muted: #efe7d8;
+  --muted-foreground: #665a49;
+  --gold-text: #85652c;
+  --border: rgba(176, 141, 79, 0.28);
+  --code-bg: #f5eddc;
+  --code-ink: #2b2620;
+  background: #fffcf5;
+  color: #2b2620;
+}
+/* Fit a 16:9 slide box inside whatever stage height remains:
+   width follows the smaller of stage width and stage height,
+   so the whole slide is always visible, never squeezed. */
+.pp-fit { container-type: size; min-height: 0; }
+.pp-fit > .pp-slide-box {
+  width: min(100cqw, 177.78cqh);
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  position: relative;
+}
+.pp-pin[id] { scroll-margin-top: 76px; }
 
 /* Plates are sheets on a surface, never framed cards: no border,
    one soft shadow, content cut by the stage edge. */
@@ -761,7 +816,7 @@
   border-radius: 28px;
   box-shadow: 0 24px 70px -24px rgba(43, 38, 32, 0.35);
 }
-.pp-hero-plate { border-radius: 28px 28px 0 0; min-height: 0; }
+.pp-hero-plate { border-radius: 28px; min-height: 0; }
 .pp-stage-dark { background: #201b15; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -784,6 +839,9 @@
   /* Staged sheets grow with their content standing still —
      fixed svh heights would clip the library story. */
   .pp-lib-sheet { height: auto !important; min-height: 16rem; }
+  /* Standing still, stages grow with content: no size container. */
+  .pp-fit { container-type: normal; }
+  .pp-fit > .pp-slide-box { width: 100%; }
   .pp-lib-sheet > .pp-anim { position: relative !important; }
   .pp-lib-sheet > .pp-anim + .pp-anim { margin-top: 1.5rem; }
 }

@@ -210,13 +210,13 @@ function HeroPlate() {
   const arrive = win(0.02, 0.3);
   return (
     <div
-      className="pp-anim pp-sheet pp-hero-plate mx-auto mt-6 grid w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden sm:mt-8 md:grid-cols-2 md:grid-rows-1"
+      className="pp-anim pp-sheet pp-hero-plate mx-auto mt-5 grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden md:grid-cols-2 md:grid-rows-1"
       style={{
-        transform: `translateY(calc((1 - ${arrive}) * 7svh)) scale(calc(0.965 + ${arrive} * 0.035))`,
+        transform: `translateY(calc((1 - ${arrive}) * 4svh)) scale(calc(0.98 + ${arrive} * 0.02))`,
         transformOrigin: "50% 100%",
       }}
     >
-      <div className="min-h-0 px-6 py-3 sm:px-9">
+      <div className="min-h-0 overflow-hidden px-6 py-3 sm:px-9">
         <Editor
           value={text}
           onChange={onChange}
@@ -231,21 +231,27 @@ function HeroPlate() {
           placeholder="Begin your zettel…"
         />
       </div>
-      <Stage className="pp-stage-dark relative flex min-h-0 flex-col justify-start gap-4 overflow-hidden px-8 py-5 sm:px-8 sm:py-6 md:justify-center">
-        <div className="relative mx-auto aspect-video w-full max-w-[320px] overflow-hidden rounded-[18px] bg-surface text-left shadow-pop md:max-w-none">
-          {slides[0] && (
-            <ScaledSlide
-              body={slides[0].body}
-              classified={slides[0].classified}
-              features={DEFAULT_FEATURES}
-            />
-          )}
+      {/* The stage is a grid with a flexible slide area and a
+          fixed thumbnail row: the main slide fits the remaining
+          height exactly (pp-fit), thumbnails keep their height,
+          nothing is squeezed or clipped. */}
+      <Stage className="pp-stage-dark grid h-[38svh] min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-3 px-5 py-4 sm:px-7 sm:py-5 md:h-auto">
+        <div className="pp-fit flex min-h-0 items-center">
+          <div className="pp-slide-box pp-slide-sheet overflow-hidden rounded-[18px] text-left shadow-pop">
+            {slides[0] && (
+              <ScaledSlide
+                body={slides[0].body}
+                classified={slides[0].classified}
+                features={DEFAULT_FEATURES}
+              />
+            )}
+          </div>
         </div>
-        <div className="hidden gap-3 md:flex">
+        <div className="hidden h-[11svh] min-h-[72px] shrink-0 items-stretch gap-3 md:flex">
           {slides.slice(1, 3).map((slide, i) => (
             <div
               key={i}
-              className="relative aspect-video flex-1 overflow-hidden rounded-xl bg-surface text-left shadow-soft"
+              className="pp-slide-sheet relative aspect-video h-full overflow-hidden rounded-xl text-left shadow-soft"
             >
               <ScaledSlide
                 body={slide.body}
@@ -278,6 +284,23 @@ export function ProductPage() {
       localStorage.setItem("zet.tel:theme", next ? "dark" : "light");
     } catch { /* the toggle still applies for this visit */ }
   };
+
+  // The copy promises ⌘K; on this page it travels to the library
+  // chapter at the moment the plate appears.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        const el = document.getElementById("library");
+        if (!el) return;
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        const travel = Math.max(0, el.offsetHeight - window.innerHeight);
+        window.scrollTo({ top: top + travel * 0.78, behavior: "smooth" });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -447,9 +470,8 @@ export function ProductPage() {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-pressed={dark}
-            aria-label={dark ? "Switch to light" : "Switch to dark"}
-            title={dark ? "Light" : "Dark"}
+            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+            title={dark ? "Switch to light mode" : "Switch to dark mode"}
             className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground zet-trans hover:bg-muted hover:text-foreground sm:ml-0"
           >
             {dark ? "☀" : "☾"}
@@ -459,7 +481,7 @@ export function ProductPage() {
 
       {/* ── Hero: two sentences, then the product ───────────────── */}
       <section data-pp-scene className="pp-pin pp-surface-ivory h-[150svh] sm:h-[168svh]" aria-label="Introduction">
-        <div className="pp-sticky flex flex-col px-5 pt-24 sm:pt-28">
+        <div className="pp-sticky flex flex-col px-5 pb-6 pt-24 sm:pt-28">
           {/* The hero words never fade: the plate carries the
               motion, the claim stays fully readable. */}
           <div className="mx-auto max-w-7xl text-center">
@@ -469,27 +491,25 @@ export function ProductPage() {
               <br />
               <span className="text-muted-foreground">Leave the slides to the text.</span>
             </h1>
-            <p className="pp-lead mx-auto mt-5 max-w-xl text-balance">
+            <p className="pp-lead mx-auto mt-4 max-w-xl text-balance">
               Write it like a document. Present it like slides.
               Free in your browser — no account.
             </p>
-            <div className="mt-6">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               <StartWriting />
+              <p className="text-[13px] text-muted-foreground">
+                Free · no account · your words stay on this device.
+                Below: the real editor — type in it.
+              </p>
             </div>
-            <p className="mt-3 text-[13px] text-muted-foreground">
-              Free · no account · your words stay on this device
-            </p>
           </div>
-          <p className="mx-auto mt-6 hidden w-full max-w-6xl text-[13px] text-muted-foreground sm:block">
-            Below is the real editor, and the slides it makes. Type in it.
-          </p>
           <HeroPlate />
         </div>
       </section>
 
       {/* ── Focus: the page becomes a sheet ─────────────────────── */}
       <section id="write" data-pp-scene className="pp-pin pp-surface-sheet h-[150svh] sm:h-[175svh]" aria-label="Focus and typewriter">
-        <div className="pp-sticky flex items-center px-5 pb-14 pt-24">
+        <div className="pp-sticky flex items-center px-5 pb-10 pt-28">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
               <Eyebrow num="02">Focus</Eyebrow>
@@ -559,7 +579,7 @@ export function ProductPage() {
 
       {/* ── Library: two sheets, one event ──────────────────────── */}
       <section id="library" data-pp-scene className="pp-pin pp-surface-ivory h-[145svh] sm:h-[160svh]" aria-label="Note library">
-        <div className="pp-sticky flex flex-col justify-center px-5 pb-14 pt-24">
+        <div className="pp-sticky flex flex-col justify-center px-5 pb-8 pt-28">
           <div className="mx-auto w-full max-w-6xl">
             <Eyebrow num="03">Library</Eyebrow>
             <h2 className="pp-h2 mt-4 max-w-2xl">Every note. One library.</h2>
@@ -571,7 +591,7 @@ export function ProductPage() {
             </p>
           </div>
           <Stage className="mx-auto mt-6 grid w-full max-w-6xl gap-5 sm:mt-10 md:grid-cols-[320px_minmax(0,1fr)]">
-            <div className="pp-sheet pp-lib-sheet relative h-[19svh] overflow-hidden md:h-[52svh]">
+            <div className="pp-sheet pp-lib-sheet relative h-[19svh] overflow-hidden md:h-[44svh]">
               <div
                 className="pp-anim absolute inset-0"
                 style={{ opacity: `calc(1 - ${win(0.38, 0.5)})` }}
@@ -599,7 +619,7 @@ export function ProductPage() {
                 />
               </div>
             </div>
-            <div className="pp-sheet pp-lib-sheet relative h-[27svh] overflow-hidden px-7 py-7 md:h-[52svh] sm:px-10 [&_.prose-zet]:text-[18px]">
+            <div className="pp-sheet pp-lib-sheet relative h-[27svh] overflow-hidden px-7 py-7 md:h-[44svh] sm:px-10 [&_.prose-zet]:text-[18px]">
               <div
                 className="pp-anim absolute inset-x-7 top-7 sm:inset-x-10"
                 style={{ opacity: `calc(1 - ${win(0.4, 0.52)})` }}
@@ -628,10 +648,10 @@ export function ProductPage() {
             </div>
           </Stage>
           <div
-            className="pp-anim pointer-events-none mx-auto mt-6 flex w-full max-w-6xl justify-center sm:justify-end"
+            className="pp-anim pointer-events-none mx-auto mt-5 flex shrink-0 w-full max-w-6xl justify-center sm:justify-end"
             style={{
-              opacity: win(0.56, 0.68),
-              transform: `translateY(calc((1 - ${win(0.56, 0.68)}) * 18px))`,
+              opacity: win(0.5, 0.62),
+              transform: `translateY(calc((1 - ${win(0.5, 0.62)}) * 18px))`,
             }}
             aria-hidden="true"
           >
@@ -645,7 +665,7 @@ export function ProductPage() {
 
       {/* ── Horizontal: math, diagrams, code ────────────────────── */}
       <section data-pp-scene className="pp-pin pp-surface-sheet h-[210svh] sm:h-[235svh]" aria-label="Maths, diagrams and code">
-        <div className="pp-sticky flex flex-col justify-center pb-14 pt-24">
+        <div className="pp-sticky flex flex-col justify-center pb-8 pt-28">
           <div className="mx-auto w-full max-w-6xl px-5">
             <Eyebrow num="04">In the same text</Eyebrow>
             <h2 className="pp-h2 mt-4">Math. Diagrams. Code.</h2>
@@ -671,12 +691,12 @@ export function ProductPage() {
                 {[MATH_CARD, DIAGRAM_CARD, CODE_CARD].map((body, i) => (
                   <article
                     key={i}
-                    className="pp-sheet h-[56svh] w-[min(84vw,560px)] shrink-0 overflow-hidden p-7 sm:p-9"
+                    className="pp-sheet h-[64svh] max-h-[640px] w-[min(84vw,560px)] shrink-0 overflow-hidden p-7 sm:p-8"
                   >
                     <p className="pp-card-num mb-5" aria-hidden="true">
                       {String(i + 1).padStart(2, "0")} / 03
                     </p>
-                    <div className="[&_.prose-zet]:text-[17px] [&_.prose-zet_h2]:mt-0">
+                    <div className="[&_.prose-zet]:text-[16px] [&_.prose-zet_h2]:text-[26px] [&_.prose-zet_h2]:mt-0">
                       <MarkdownPreview source={body} />
                     </div>
                   </article>
@@ -692,10 +712,14 @@ export function ProductPage() {
 
       {/* ── Present: the dark chapter ───────────────────────────── */}
       <section id="present" data-pp-scene className="pp-pin pp-surface-ink h-[165svh] sm:h-[185svh]" aria-label="Presenting">
-        <div className="pp-sticky flex flex-col items-center justify-center px-5 pb-14 pt-24 text-center">
+        {/* One column that always fits the viewport: claim,
+            caption, the slide fitted to the remaining height,
+            thumbnails at a fixed height, the subtitle pill.
+            Nothing is pushed below the fold. */}
+        <div className="pp-sticky flex flex-col items-center px-5 pb-8 pt-28 text-center">
           <Eyebrow num="05">Present</Eyebrow>
-          <h2 className="pp-h2 pp-h2-lg mt-4">Then the slides.</h2>
-          <div className="relative mx-auto mt-5 w-full max-w-xl">
+          <h2 className="pp-h2 pp-h2-lg mt-3">Then the slides.</h2>
+          <div className="relative mx-auto mt-4 w-full max-w-xl shrink-0">
             <p className="sr-only">
               Three dashes start a new slide. Nothing to convert. Headings
               become slides, paragraphs become your notes — if you want it
@@ -721,29 +745,31 @@ export function ProductPage() {
               if you want it that way.
             </p>
           </div>
-          <Stage className="relative mt-8 aspect-video w-full max-w-4xl">
-            <div
-              className="pp-anim absolute inset-0 overflow-hidden rounded-[24px] bg-surface text-left shadow-pop"
-              style={{
-                transform: `translateY(calc((1 - ${win(0.04, 0.32)}) * 5svh)) scale(calc(0.84 + ${win(0.04, 0.32)} * 0.16))`,
-                opacity: `calc(1 - ${win(0.52, 0.62)})`,
-              }}
-            >
-              <ScaledSlide body={SLIDE_MAIN} features={DEFAULT_FEATURES} />
-            </div>
-            <div
-              className="pp-anim absolute inset-0 overflow-hidden rounded-[24px] bg-surface text-left shadow-pop"
-              style={{
-                opacity: win(0.54, 0.64),
-                transform: `scale(calc(0.97 + ${win(0.54, 0.64)} * 0.03))`,
-              }}
-            >
-              <ScaledSlide body={SLIDE_SECOND} features={DEFAULT_FEATURES} />
+          <Stage className="pp-fit mt-6 flex min-h-0 w-full max-w-5xl flex-1 items-center">
+            <div className="pp-slide-box">
+              <div
+                className="pp-anim pp-slide-sheet absolute inset-0 overflow-hidden rounded-[24px] text-left shadow-pop"
+                style={{
+                  transform: `translateY(calc((1 - ${win(0.04, 0.32)}) * 5svh)) scale(calc(0.92 + ${win(0.04, 0.32)} * 0.08))`,
+                  opacity: `calc(1 - ${win(0.52, 0.62)})`,
+                }}
+              >
+                <ScaledSlide body={SLIDE_MAIN} features={DEFAULT_FEATURES} />
+              </div>
+              <div
+                className="pp-anim pp-slide-sheet absolute inset-0 overflow-hidden rounded-[24px] text-left shadow-pop"
+                style={{
+                  opacity: win(0.54, 0.64),
+                  transform: `scale(calc(0.97 + ${win(0.54, 0.64)} * 0.03))`,
+                }}
+              >
+                <ScaledSlide body={SLIDE_SECOND} features={DEFAULT_FEATURES} />
+              </div>
             </div>
           </Stage>
-          <Stage className="mt-6 hidden w-full max-w-4xl gap-3 sm:flex">
+          <Stage className="mt-5 hidden h-[12svh] min-h-[76px] w-full max-w-5xl shrink-0 sm:block">
             <div
-              className="pp-anim flex w-full gap-3"
+              className="pp-anim flex h-full justify-center gap-3"
               style={{
                 opacity: win(0.62, 0.74),
                 transform: `translateY(calc((1 - ${win(0.62, 0.74)}) * 22px))`,
@@ -752,7 +778,7 @@ export function ProductPage() {
               {SLIDE_THUMBS.map((body, i) => (
                 <div
                   key={i}
-                  className="relative aspect-video flex-1 overflow-hidden rounded-2xl bg-surface text-left shadow-soft"
+                  className="pp-slide-sheet relative aspect-video h-full overflow-hidden rounded-2xl text-left shadow-soft"
                 >
                   <ScaledSlide body={body} features={DEFAULT_FEATURES} thumb />
                 </div>
@@ -760,10 +786,10 @@ export function ProductPage() {
             </div>
           </Stage>
           <div
-            className="pp-anim mt-6"
+            className="pp-anim mt-5 shrink-0"
             style={{
-              opacity: win(0.6, 0.72),
-              transform: `translateY(calc((1 - ${win(0.6, 0.72)}) * 16px))`,
+              opacity: win(0.56, 0.68),
+              transform: `translateY(calc((1 - ${win(0.56, 0.68)}) * 16px))`,
             }}
             aria-hidden="true"
           >
@@ -772,7 +798,7 @@ export function ProductPage() {
               Your notes, running like subtitles — only you see them.
             </span>
           </div>
-          <p className="pp-footnote mt-6">
+          <p className="pp-footnote mt-4 shrink-0">
             A timer, laser and ink — and an editable .pptx when you need one.
           </p>
         </div>
