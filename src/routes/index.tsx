@@ -2,19 +2,35 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  MarkdownPreview, DEFAULT_FEATURES, type MdFeatures, type ImageSelection,
+  MarkdownPreview,
+  DEFAULT_FEATURES,
+  type MdFeatures,
+  type ImageSelection,
 } from "@/components/MarkdownPreview";
 import { Editor, applyEdit } from "@/components/Editor";
 import { LibraryPanel } from "@/components/LibraryPanel";
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
 import {
-  storeImage, inlineZettelImagesInHtml, imageHashesIn, resolveToDataUrl, storeDataUrl,
-  probeImage, resizeImageBlob, getImageBlob, listImages, deleteImage,
+  storeImage,
+  inlineZettelImagesInHtml,
+  imageHashesIn,
+  resolveToDataUrl,
+  storeDataUrl,
+  probeImage,
+  resizeImageBlob,
+  getImageBlob,
+  listImages,
+  deleteImage,
 } from "@/lib/image-store";
 import {
-  altFromFilename, findImages, imagesForOtherTools, isGenericAlt,
-  serializeImage, stripCommentsFenceSafe, type ImageRef,
+  altFromFilename,
+  findImages,
+  imagesForOtherTools,
+  isGenericAlt,
+  serializeImage,
+  stripCommentsFenceSafe,
+  type ImageRef,
 } from "@/lib/image-syntax";
 import { ImageToolbar } from "@/components/ImageToolbar";
 import { ImageUrlDialog } from "@/components/ImageUrlDialog";
@@ -30,13 +46,29 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { ExportPanel } from "@/components/ExportPanel";
 import { DocumentPanel } from "@/components/DocumentPanel";
 import {
-  LIBRARY_KEY, makeNote, noteTitle, noteSnippet, proseStats, searchNotes, tocMarkdown,
-  findNoteByTitle, outlineOf, uniqueNoteName, dedupeNoteNames, type Library, type Note,
+  LIBRARY_KEY,
+  makeNote,
+  noteTitle,
+  noteSnippet,
+  proseStats,
+  searchNotes,
+  tocMarkdown,
+  findNoteByTitle,
+  outlineOf,
+  uniqueNoteName,
+  dedupeNoteNames,
+  type Library,
+  type Note,
 } from "@/lib/notes";
 import { matchShortcut, shortcutKeys } from "@/lib/shortcuts";
 import {
-  appendImageToSlide, exportPptx, hasTitlesDirective, setSlideLayout,
-  splitSlides, withTitlesDirective, type SlideTheme,
+  appendImageToSlide,
+  exportPptx,
+  hasTitlesDirective,
+  setSlideLayout,
+  splitSlides,
+  withTitlesDirective,
+  type SlideTheme,
 } from "@/lib/slides";
 import { LAYOUT_NAMES, type SlideLayoutName } from "@/lib/slide-layout";
 
@@ -44,7 +76,11 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "zet-tel — write, present, publish" },
-      { name: "description", content: "zet-tel. Notes for writing and presenting: markdown with LaTeX, diagrams and slides, free in your browser. Your words stay on your device." },
+      {
+        name: "description",
+        content:
+          "zet-tel. Notes for writing and presenting: markdown with LaTeX, diagrams and slides, free in your browser. Your words stay on your device.",
+      },
     ],
   }),
   component: Index,
@@ -92,13 +128,37 @@ flowchart LR
 
 function templates() {
   const today = new Date().toLocaleDateString();
-  const long = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const long = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
   return [
     { id: "blank", name: "Blank page", hint: "A clean slate", body: `# Untitled\n\n` },
-    { id: "meeting", name: "Meeting notes", hint: "Agenda · decisions · actions", body: `# Meeting — ${today}\n\n**Attendees:** \n**Goal:** \n\n## Agenda\n1. \n2. \n3. \n\n## Decisions\n- \n\n## Action items\n- [ ] Owner · task · due\n- [ ] Owner · task · due\n\n## Notes\n` },
-    { id: "daily", name: "Daily journal", hint: "Today · wins · tomorrow", body: `# ${long}\n\n## Three things\n1. \n2. \n3. \n\n## Wins\n- \n\n## Friction\n- \n\n## Tomorrow\n- [ ] One thing for tomorrow\n` },
-    { id: "spec", name: "Product spec", hint: "Problem · scope · risks", body: `# Spec — \n\n> **Status:** draft · **Owner:** · **Last updated:** ${today}\n\n## Problem\n\n## Goals & non-goals\n\n## Proposed solution\n\n## Open questions\n- \n\n## Risks\n| Risk | Likelihood | Mitigation |\n|---|---|---|\n|  |  |  |\n` },
-    { id: "math", name: "Math problem set", hint: "LaTeX-first", body: `# Problem set\n\n## 1.\n\nProve that for all $n \\in \\NN$,\n$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.$$\n\n**Solution.** \n\n## 2.\n\nEvaluate $\\int_0^1 x^2\\,dx$.\n\n**Solution.** \n` },
+    {
+      id: "meeting",
+      name: "Meeting notes",
+      hint: "Agenda · decisions · actions",
+      body: `# Meeting — ${today}\n\n**Attendees:** \n**Goal:** \n\n## Agenda\n1. \n2. \n3. \n\n## Decisions\n- \n\n## Action items\n- [ ] Owner · task · due\n- [ ] Owner · task · due\n\n## Notes\n`,
+    },
+    {
+      id: "daily",
+      name: "Daily journal",
+      hint: "Today · wins · tomorrow",
+      body: `# ${long}\n\n## Three things\n1. \n2. \n3. \n\n## Wins\n- \n\n## Friction\n- \n\n## Tomorrow\n- [ ] One thing for tomorrow\n`,
+    },
+    {
+      id: "spec",
+      name: "Product spec",
+      hint: "Problem · scope · risks",
+      body: `# Spec — \n\n> **Status:** draft · **Owner:** · **Last updated:** ${today}\n\n## Problem\n\n## Goals & non-goals\n\n## Proposed solution\n\n## Open questions\n- \n\n## Risks\n| Risk | Likelihood | Mitigation |\n|---|---|---|\n|  |  |  |\n`,
+    },
+    {
+      id: "math",
+      name: "Math problem set",
+      hint: "LaTeX-first",
+      body: `# Problem set\n\n## 1.\n\nProve that for all $n \\in \\NN$,\n$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.$$\n\n**Solution.** \n\n## 2.\n\nEvaluate $\\int_0^1 x^2\\,dx$.\n\n**Solution.** \n`,
+    },
 
     {
       id: "slides-demo",
@@ -237,13 +297,25 @@ same by hand.
 <!-- notes: Expected: stack, the fallback. The directive above is in backticks, so it is code, not a directive. -->
 `,
     },
-    { id: "readme", name: "README", hint: "Project starter", body: `# project-name\n\n> One-line tagline that sells it.\n\n## Install\n\n\`\`\`bash\nnpm i project-name\n\`\`\`\n\n## Usage\n\n\`\`\`ts\nimport { thing } from "project-name";\nthing();\n\`\`\`\n\n## License\nMIT\n` },
+    {
+      id: "readme",
+      name: "README",
+      hint: "Project starter",
+      body: `# project-name\n\n> One-line tagline that sells it.\n\n## Install\n\n\`\`\`bash\nnpm i project-name\n\`\`\`\n\n## Usage\n\n\`\`\`ts\nimport { thing } from "project-name";\nthing();\n\`\`\`\n\n## License\nMIT\n`,
+    },
   ];
 }
 
 type Mode = "write" | "read" | "split" | "live";
 type Theme = "light" | "dark" | "auto";
-type Version = { id: string; at: number; text: string; name: string; label?: string; noteId?: string };
+type Version = {
+  id: string;
+  at: number;
+  text: string;
+  name: string;
+  label?: string;
+  noteId?: string;
+};
 
 // Original keys, unchanged. New state only ever adds keys.
 const LS = {
@@ -350,9 +422,12 @@ function Index() {
   // matters: scrolling the preview to paragraph 16 and switching
   // to Write must land the editor (and caret) there, not at the
   // editor's stale scrollTop from before.
-  const paneScroll = useRef<{ editor: number; preview: number; line: number; source: "editor" | "preview" }>(
-    { editor: 0, preview: 0, line: 1, source: "editor" },
-  );
+  const paneScroll = useRef<{
+    editor: number;
+    preview: number;
+    line: number;
+    source: "editor" | "preview";
+  }>({ editor: 0, preview: 0, line: 1, source: "editor" });
   // One guard per pane, not one global timestamp: a global guard
   // meant jumpToLine (editor -> preview) also muted the editor's
   // own next scroll reports for 180ms, so during a continuous
@@ -457,12 +532,20 @@ function Index() {
       "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
     document.body.appendChild(iframe);
     const doc = iframe.contentDocument;
-    if (!doc) { iframe.remove(); flash("Print failed"); return; }
+    if (!doc) {
+      iframe.remove();
+      flash("Print failed");
+      return;
+    }
     doc.open();
     doc.write(html);
     doc.close();
     const win = iframe.contentWindow;
-    if (!win) { iframe.remove(); flash("Print failed"); return; }
+    if (!win) {
+      iframe.remove();
+      flash("Print failed");
+      return;
+    }
     let done = false;
     let armed = false;
     const timers: number[] = [];
@@ -480,9 +563,13 @@ function Index() {
       if (printCleanup.current === cleanup) printCleanup.current = null;
       setMenu(null);
       setToast((t) => (t === message ? null : t));
-      try { window.focus(); } catch {}
+      try {
+        window.focus();
+      } catch {}
     };
-    const onInteract = () => { if (armed) cleanup(); };
+    const onInteract = () => {
+      if (armed) cleanup();
+    };
     const onVisible = () => {
       if (armed && document.visibilityState === "visible") cleanup();
     };
@@ -494,7 +581,9 @@ function Index() {
     window.addEventListener("keydown", onInteract, true);
     document.addEventListener("visibilitychange", onVisible);
     flash(message);
-    try { await (doc as any).fonts?.ready; } catch {}
+    try {
+      await (doc as any).fonts?.ready;
+    } catch {}
     if (done) return;
     timers.push(
       window.setTimeout(() => {
@@ -519,16 +608,22 @@ function Index() {
       return true;
     } catch {
       // Quota or private mode: say so, loudly, with a way out.
-      setSaveError("This browser refused to save (storage full or blocked). Export a bundle to keep your notes safe.");
+      setSaveError(
+        "This browser refused to save (storage full or blocked). Export a bundle to keep your notes safe.",
+      );
       return false;
     }
   }, []);
 
   const setText = useCallback((value: string) => {
-    setNotes((prev) => prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, text: value } : n)));
+    setNotes((prev) =>
+      prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, text: value } : n)),
+    );
   }, []);
   const setFilename = useCallback((name: string) => {
-    setNotes((prev) => prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, name } : n)));
+    setNotes((prev) =>
+      prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, name } : n)),
+    );
   }, []);
   // On blur a renamed note becomes unique again (counter if another
   // note already carries the name), so exports stay distinct.
@@ -544,22 +639,35 @@ function Index() {
   // whatever changed before it, instead of losing the selection.
   const applyRemoteText = useCallback((value: string) => {
     const ta = editorRef.current;
-    const current = stateRef.current.notes.find((n) => n.id === stateRef.current.activeId)?.text ?? "";
+    const current =
+      stateRef.current.notes.find((n) => n.id === stateRef.current.activeId)?.text ?? "";
     if (ta && document.activeElement === ta && current !== value) {
       const s = ta.selectionStart;
       const e = ta.selectionEnd;
       let prefix = 0;
-      while (prefix < Math.min(current.length, value.length) && current[prefix] === value[prefix]) prefix++;
+      while (
+        prefix < Math.min(current.length, value.length) &&
+        current[prefix] === value[prefix]
+      )
+        prefix++;
       let suffix = 0;
       while (
         suffix < Math.min(current.length, value.length) - prefix &&
         current[current.length - 1 - suffix] === value[value.length - 1 - suffix]
-      ) suffix++;
+      )
+        suffix++;
       const delta = value.length - current.length;
-      const adjust = (pos: number) => (pos <= prefix ? pos : pos >= current.length - suffix ? pos + delta : prefix);
+      const adjust = (pos: number) =>
+        pos <= prefix
+          ? pos
+          : pos >= current.length - suffix
+            ? pos + delta
+            : prefix;
       setText(value);
       requestAnimationFrame(() => {
-        try { ta.setSelectionRange(adjust(s), adjust(e)); } catch {}
+        try {
+          ta.setSelectionRange(adjust(s), adjust(e));
+        } catch {}
       });
     } else {
       setText(value);
@@ -615,14 +723,20 @@ function Index() {
     const intent = new URLSearchParams(window.location.search).get("intent");
     if (intent) {
       history.replaceState(null, "", window.location.pathname + hash);
-      try { localStorage.setItem(LS.welcomed, "1"); } catch {}
+      try {
+        localStorage.setItem(LS.welcomed, "1");
+      } catch {}
     }
     const lib = readJson<Library>(LS.library);
     let initial: Note[] = [];
     let initialActive = "";
     if (lib && Array.isArray(lib.notes) && lib.notes.length) {
-      initial = dedupeNoteNames(lib.notes.filter((n) => n && typeof n.text === "string" && typeof n.id === "string"));
-      initialActive = initial.some((n) => n.id === lib.activeId) ? lib.activeId : initial[0]?.id ?? "";
+      initial = dedupeNoteNames(
+        lib.notes.filter((n) => n && typeof n.text === "string" && typeof n.id === "string"),
+      );
+      initialActive = initial.some((n) => n.id === lib.activeId)
+        ? lib.activeId
+        : (initial[0]?.id ?? "");
     }
     if (!initial.length) {
       // Lossless migration: the single document becomes the first
@@ -637,7 +751,13 @@ function Index() {
       const first = makeNote(savedName || "zettel.md", savedDoc ?? SAMPLE);
       initial = [first];
       initialActive = first.id;
-      if (!savedDoc && !intent && !localStorage.getItem(LS.welcomed) && !hash.startsWith("#s") && !hash.startsWith("#room=")) {
+      if (
+        !savedDoc &&
+        !intent &&
+        !localStorage.getItem(LS.welcomed) &&
+        !hash.startsWith("#s") &&
+        !hash.startsWith("#room=")
+      ) {
         // First visit: the product page is its own route now.
         void navigate({ to: "/product", replace: true });
       }
@@ -652,7 +772,8 @@ function Index() {
     if (t === "light" || t === "dark" || t === "auto") setTheme(t);
     const fs = Number(localStorage.getItem(LS.font));
     if (fs >= 12 && fs <= 22) setFontSize(fs);
-    if (localStorage.getItem(LS.serif) !== null) setSerifEditor(localStorage.getItem(LS.serif) === "1");
+    if (localStorage.getItem(LS.serif) !== null)
+      setSerifEditor(localStorage.getItem(LS.serif) === "1");
     // Focus is deliberately not restored: a reload lands on the
     // normal page, never silently inside focus mode.
     setFocusSentence(localStorage.getItem(LS.focusSentence) === "1");
@@ -720,7 +841,10 @@ function Index() {
       const viewMatch = hash.match(/&view=(article|slides)$/);
       const payload = viewMatch ? hash.slice(0, viewMatch.index) : hash;
       const open = (decoded: string) => {
-        const note = makeNote(uniqueNoteName("shared.md", decoded, stateRef.current.notes.map((n) => n.name)), decoded);
+        const note = makeNote(
+          uniqueNoteName("shared.md", decoded, stateRef.current.notes.map((n) => n.name)),
+          decoded,
+        );
         setNotes((prev) => [note, ...prev]);
         setActiveId(note.id);
         stateRef.current = { ...stateRef.current, activeId: note.id };
@@ -742,17 +866,24 @@ function Index() {
           flash("That share link could not be read");
         }
       } else {
-        decompressText(payload.slice(4)).then(open).catch(() => flash("That share link could not be read"));
+        decompressText(payload.slice(4))
+          .then(open)
+          .catch(() => flash("That share link could not be read"));
       }
     } else if (hash.startsWith("#room=")) {
       const room = decodeURIComponent(hash.slice(6));
-      const note = makeNote(uniqueNoteName(`room-${room}.md`, "", stateRef.current.notes.map((n) => n.name)), "");
+      const note = makeNote(
+        uniqueNoteName(`room-${room}.md`, "", stateRef.current.notes.map((n) => n.name)),
+        "",
+      );
       setNotes((prev) => [note, ...prev]);
       setActiveId(note.id);
       stateRef.current = { ...stateRef.current, activeId: note.id };
       setTimeout(() => {
         collab.start(room);
-        flash(`Joined room ${room} as a new note — last writer wins; embedded images stay on each device`);
+        flash(
+          `Joined room ${room} as a new note — last writer wins; embedded images stay on each device`,
+        );
       }, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -767,7 +898,10 @@ function Index() {
     // shows the same stamp).
     root.dataset.zetBuild = "2026-12-19-r4-product3";
     const apply = () => {
-      const want = theme === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
+      const want =
+        theme === "auto"
+          ? window.matchMedia("(prefers-color-scheme: dark)").matches
+          : theme === "dark";
       root.classList.toggle("dark", want);
     };
     apply();
@@ -781,7 +915,10 @@ function Index() {
   const persistAll = useCallback(() => {
     const { notes: ns, activeId: aid, versions: vs } = stateRef.current;
     if (!ns.length) return;
-    const okLib = safeSet(LS.library, JSON.stringify({ version: 1, notes: ns, activeId: aid } satisfies Library));
+    const okLib = safeSet(
+      LS.library,
+      JSON.stringify({ version: 1, notes: ns, activeId: aid } satisfies Library),
+    );
     const current = ns.find((n) => n.id === aid) ?? ns[0];
     // Mirror the active note into the original keys.
     const okDoc = safeSet(LS.doc, current.text);
@@ -809,24 +946,55 @@ function Index() {
     };
   }, [persistAll]);
 
-  useEffect(() => { if (hydrated) safeSet(LS.mode, mode); }, [mode, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.theme, theme); }, [theme, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.font, String(fontSize)); }, [fontSize, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.serif, serifEditor ? "1" : "0"); }, [serifEditor, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.typewriter, typewriter ? "1" : "0"); }, [typewriter, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.focusSentence, focusSentence ? "1" : "0"); }, [focusSentence, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.styleCheck, styleCheck ? "1" : "0"); }, [styleCheck, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.goal, String(goalWords)); }, [goalWords, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.libraryOpen, libraryOpen ? "1" : "0"); }, [libraryOpen, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.splitSync, splitSync ? "1" : "0"); }, [splitSync, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.autoLayout, autoLayout ? "1" : "0"); }, [autoLayout, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.slideTheme, slideTheme); }, [slideTheme, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.features, JSON.stringify(features)); }, [features, hydrated, safeSet]);
-  useEffect(() => { if (hydrated) safeSet(LS.live, JSON.stringify(liveConfig)); }, [liveConfig, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.mode, mode);
+  }, [mode, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.theme, theme);
+  }, [theme, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.font, String(fontSize));
+  }, [fontSize, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.serif, serifEditor ? "1" : "0");
+  }, [serifEditor, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.typewriter, typewriter ? "1" : "0");
+  }, [typewriter, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.focusSentence, focusSentence ? "1" : "0");
+  }, [focusSentence, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.styleCheck, styleCheck ? "1" : "0");
+  }, [styleCheck, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.goal, String(goalWords));
+  }, [goalWords, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.libraryOpen, libraryOpen ? "1" : "0");
+  }, [libraryOpen, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.splitSync, splitSync ? "1" : "0");
+  }, [splitSync, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.autoLayout, autoLayout ? "1" : "0");
+  }, [autoLayout, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.slideTheme, slideTheme);
+  }, [slideTheme, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.features, JSON.stringify(features));
+  }, [features, hydrated, safeSet]);
+  useEffect(() => {
+    if (hydrated) safeSet(LS.live, JSON.stringify(liveConfig));
+  }, [liveConfig, hydrated, safeSet]);
   useEffect(() => {
     if (!hydrated) return;
     if (userName) safeSet(LS.user, userName);
-    else try { localStorage.removeItem(LS.user); } catch {}
+    else
+      try {
+        localStorage.removeItem(LS.user);
+      } catch {}
     if (userName) collab.setName(userName);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userName, hydrated]);
@@ -837,37 +1005,44 @@ function Index() {
     return e > s ? proseStats(text.slice(s, e)).words : 0;
   }, [selection, text]);
 
-  const snapshot = useCallback((label?: string, of?: { text: string; name: string; noteId?: string }) => {
-    const current = stateRef.current.notes.find((n) => n.id === stateRef.current.activeId);
-    const v: Version = {
-      id: Math.random().toString(36).slice(2, 9),
-      at: Date.now(),
-      text: of?.text ?? current?.text ?? "",
-      name: of?.name ?? current?.name ?? "untitled.md",
-      label,
-      noteId: of?.noteId ?? current?.id,
-    };
-    lastSnapText.current = v.text;
-    setVersions((prev) => {
-      // Bounded by count and by total size, so history can never
-      // silently eat the storage the notes themselves need.
-      const next = [v, ...prev];
-      let total = 0;
-      return next.filter((x, i) => {
-        total += x.text.length;
-        return i < 30 && total <= 900_000;
+  const snapshot = useCallback(
+    (label?: string, of?: { text: string; name: string; noteId?: string }) => {
+      const current = stateRef.current.notes.find((n) => n.id === stateRef.current.activeId);
+      const v: Version = {
+        id: Math.random().toString(36).slice(2, 9),
+        at: Date.now(),
+        text: of?.text ?? current?.text ?? "",
+        name: of?.name ?? current?.name ?? "untitled.md",
+        label,
+        noteId: of?.noteId ?? current?.id,
+      };
+      lastSnapText.current = v.text;
+      setVersions((prev) => {
+        // Bounded by count and by total size, so history can never
+        // silently eat the storage the notes themselves need.
+        const next = [v, ...prev];
+        let total = 0;
+        return next.filter((x, i) => {
+          total += x.text.length;
+          return i < 30 && total <= 900_000;
+        });
       });
-    });
-    if (label !== "auto") flash("Snapshot saved");
-  }, [flash]);
+      if (label !== "auto") flash("Snapshot saved");
+    },
+    [flash],
+  );
 
   // Auto-snapshot on a steady clock (not reset by every keystroke).
   useEffect(() => {
     if (!hydrated) return;
     const id = window.setInterval(() => {
       const current = stateRef.current.notes.find((n) => n.id === stateRef.current.activeId);
-      if (current && current.text && current.text !== lastSnapText.current &&
-          Math.abs(current.text.length - lastSnapText.current.length) > 40) {
+      if (
+        current &&
+        current.text &&
+        current.text !== lastSnapText.current &&
+        Math.abs(current.text.length - lastSnapText.current.length) > 40
+      ) {
         snapshot("auto");
       }
     }, 120_000);
@@ -915,10 +1090,14 @@ function Index() {
     }
     if (name.endsWith(".pdf") || file.type === "application/pdf") {
       flash("Importing PDF…");
-      pdfToMarkdownRich(file).then((res) => {
-        createNote(file.name.replace(/\.pdf$/i, ".md"), res.markdown);
-        flash(`PDF imported as a new note — ${res.pages} pages, ${res.images} image${res.images === 1 ? "" : "s"}`);
-      }).catch((e: any) => flash(`PDF failed: ${e?.message ?? e}`));
+      pdfToMarkdownRich(file)
+        .then((res) => {
+          createNote(file.name.replace(/\.pdf$/i, ".md"), res.markdown);
+          flash(
+            `PDF imported as a new note — ${res.pages} pages, ${res.images} image${res.images === 1 ? "" : "s"}`,
+          );
+        })
+        .catch((e: any) => flash(`PDF failed: ${e?.message ?? e}`));
       return;
     }
     if (name.endsWith(".json")) {
@@ -936,20 +1115,32 @@ function Index() {
             const imported: Note[] = data.notes
               .filter((n: any) => n && typeof n.text === "string")
               .map((n: any) => {
-                const name = uniqueNoteName(typeof n.name === "string" ? n.name : "imported.md", n.text, taken);
+                const name = uniqueNoteName(
+                  typeof n.name === "string" ? n.name : "imported.md",
+                  n.text,
+                  taken,
+                );
                 taken.push(name);
                 return makeNote(name, n.text);
               });
-            if (!imported.length) { flash("Bundle contained no notes"); return; }
+            if (!imported.length) {
+              flash("Bundle contained no notes");
+              return;
+            }
             setNotes((prev) => [...imported, ...prev]);
             setActiveId(imported[0].id);
             stateRef.current = { ...stateRef.current, activeId: imported[0].id };
             if (Array.isArray(data.versions)) {
               setVersions((prev) => [...data.versions, ...prev].slice(0, 30));
             }
-            flash(`Bundle imported — ${imported.length} note${imported.length === 1 ? "" : "s"} added`);
+            flash(
+              `Bundle imported — ${imported.length} note${imported.length === 1 ? "" : "s"} added`,
+            );
           } else if (typeof data?.text === "string") {
-            createNote(typeof data.filename === "string" ? data.filename : "imported.md", data.text);
+            createNote(
+              typeof data.filename === "string" ? data.filename : "imported.md",
+              data.text,
+            );
             if (Array.isArray(data.versions)) {
               setVersions((prev) => [...data.versions.slice(0, 30), ...prev].slice(0, 30));
             }
@@ -957,7 +1148,9 @@ function Index() {
           } else {
             flash("Not a zet-tel bundle");
           }
-        } catch { flash("Invalid JSON bundle"); }
+        } catch {
+          flash("Invalid JSON bundle");
+        }
       };
       reader.readAsText(file);
       return;
@@ -1006,16 +1199,18 @@ function Index() {
 
   /** Insert markdown image blocks at a target. Returns an undo
    *  that removes exactly what was inserted. */
-  const insertImageMarkdown = (
-    blocks: string[],
-    target: InsertTarget,
-  ): { undo: () => void } => {
+  const insertImageMarkdown = (blocks: string[], target: InsertTarget): { undo: () => void } => {
     const joined = blocks.join("\n\n");
     const ta = editorRef.current;
     if (target.kind === "caret" && ta && document.activeElement === ta) {
       const at = target.offset ?? ta.selectionStart;
       const before = ta.value.slice(0, at);
-      const lead = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+      const lead =
+        before && !before.endsWith("\n\n")
+          ? before.endsWith("\n")
+            ? "\n"
+            : "\n\n"
+          : "";
       const insert = `${lead}${joined}\n\n`;
       applyEdit(ta, at, at, insert, at + insert.length, at + insert.length);
       return {
@@ -1033,13 +1228,7 @@ function Index() {
     } else if (target.kind === "afterLine") {
       const lines = source.split("\n");
       const at = Math.min(Math.max(1, target.line), lines.length);
-      next = [
-        ...lines.slice(0, at),
-        "",
-        joined,
-        "",
-        ...lines.slice(at),
-      ].join("\n");
+      next = [...lines.slice(0, at), "", joined, "", ...lines.slice(at)].join("\n");
     } else if (target.kind === "caret" && target.offset !== undefined) {
       const at = Math.min(target.offset, source.length);
       next = `${source.slice(0, at)}\n\n${joined}\n\n${source.slice(at)}`;
@@ -1098,15 +1287,14 @@ function Index() {
         const dims2 = stored.meta.width && stored.meta.height
           ? { width: stored.meta.width, height: stored.meta.height }
           : dims;
-        blocks.push(serializeImage({
-          alt: altFromFilename(file.name),
-          src: ref,
-          ratio: dims2 ? `${dims2.width}x${dims2.height}` : undefined,
-        }));
-        if (
-          dims &&
-          (file.size > 8 * 1024 * 1024 || Math.max(dims.width, dims.height) > 4000)
-        ) {
+        blocks.push(
+          serializeImage({
+            alt: altFromFilename(file.name),
+            src: ref,
+            ratio: dims2 ? `${dims2.width}x${dims2.height}` : undefined,
+          }),
+        );
+        if (dims && (file.size > 8 * 1024 * 1024 || Math.max(dims.width, dims.height) > 4000)) {
           large.push({ file, ref, width: dims.width, height: dims.height });
         }
       } catch {
@@ -1194,10 +1382,17 @@ function Index() {
     if (embed) {
       try {
         const res = await fetch(url);
-        if (!res.ok) return { ok: false, reason: `Download of ${name} failed (${res.status}) — ${url}. Linking still works.` };
+        if (!res.ok)
+          return {
+            ok: false,
+            reason: `Download of ${name} failed (${res.status}) — ${url}. Linking still works.`,
+          };
         const blob = await res.blob();
         if (!blob.type.startsWith("image/")) {
-          return { ok: false, reason: `${name} did not return an image — ${url}. Linking still works.` };
+          return {
+            ok: false,
+            reason: `${name} did not return an image — ${url}. Linking still works.`,
+          };
         }
         const stored = await storeImage(blob);
         src = stored.url;
@@ -1225,7 +1420,10 @@ function Index() {
           window.clearTimeout(t);
           res(img.naturalWidth > 0 ? `${img.naturalWidth}x${img.naturalHeight}` : undefined);
         };
-        img.onerror = () => { window.clearTimeout(t); res(undefined); };
+        img.onerror = () => {
+          window.clearTimeout(t);
+          res(undefined);
+        };
         img.src = url;
       });
     }
@@ -1240,7 +1438,9 @@ function Index() {
       }
     }
     insertImageMarkdown([md], target);
-    flash(embed ? "Image embedded on this device" : "Image linked — it loads from its server each open");
+    flash(
+      embed ? "Image embedded on this device" : "Image linked — it loads from its server each open",
+    );
     return { ok: true };
   };
 
@@ -1280,10 +1480,7 @@ function Index() {
       .filter((f): f is File => !!f);
     if (files.length) {
       e.preventDefault();
-      void insertImageFiles(files, {
-        kind: "afterLine",
-        line: lastTouchedLine.current,
-      });
+      void insertImageFiles(files, { kind: "afterLine", line: lastTouchedLine.current });
     }
   };
 
@@ -1292,9 +1489,7 @@ function Index() {
     const now = currentText();
     // The stored offsets may be stale after typing; relocate by
     // matching the exact construct nearest the old position.
-    const candidates = findImages(now).filter(
-      (c) => c.src === ref.src && c.line === ref.line,
-    );
+    const candidates = findImages(now).filter((c) => c.src === ref.src && c.line === ref.line);
     const target =
       candidates[0] ??
       findImages(now).find((c) => c.start === ref.start) ??
@@ -1317,11 +1512,23 @@ function Index() {
       if (ta && ta.value === now) {
         // Through the textarea, so caption/alt/size is one native
         // undo step instead of bypassing the undo stack via setText.
-        applyEdit(ta, target.start, target.end, md, target.start + md.length, target.start + md.length);
+        applyEdit(
+          ta,
+          target.start,
+          target.end,
+          md,
+          target.start + md.length,
+          target.start + md.length,
+        );
       } else {
         setText(now.slice(0, target.start) + md + now.slice(target.end));
       }
-      setSelectedImage({ ...merged, start: target.start, end: target.start + md.length, line: target.line });
+      setSelectedImage({
+        ...merged,
+        start: target.start,
+        end: target.start + md.length,
+        line: target.line,
+      });
     }
   };
 
@@ -1431,24 +1638,20 @@ function Index() {
         embedded++;
       }
     }
-    return {
-      embedded,
-      linked,
-      missing,
-      hasNotes: /<!--\s*notes?:/i.test(source),
-    };
+    return { embedded, linked, missing, hasNotes: /<!--\s*notes?:/i.test(source) };
   };
   const [exportReport, setExportReport] = useState<{
-    embedded: number; linked: number; missing: string[]; hasNotes: boolean;
+    embedded: number;
+    linked: number;
+    missing: string[];
+    hasNotes: boolean;
   } | null>(null);
   useEffect(() => {
     if (exportOpen) void imageReport(text).then(setExportReport);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exportOpen]);
 
-  const downloadMd = async (
-    opts: { otherTools?: boolean; stripNotes?: boolean } = {},
-  ) => {
+  const downloadMd = async (opts: { otherTools?: boolean; stripNotes?: boolean } = {}) => {
     // Images travel as data URLs so the file is complete anywhere.
     // A missing image becomes a named placeholder, not a dead ref.
     let out = opts.stripNotes
@@ -1465,7 +1668,9 @@ function Index() {
     const kb = Math.max(1, Math.round(new Blob([out]).size / 1024));
     flash(
       `Markdown downloaded (${kb} KB)` +
-        (report.missing.length ? ` — missing images as placeholders: ${report.missing.join(", ")}` : "") +
+        (report.missing.length
+          ? ` — missing images as placeholders: ${report.missing.join(", ")}`
+          : "") +
         (report.hasNotes && !opts.stripNotes ? " — speaker notes included" : ""),
     );
   };
@@ -1481,13 +1686,21 @@ function Index() {
       version: 2,
       app: "zet.tel",
       exportedAt: Date.now(),
-      notes: notes.map(({ name, text: t, createdAt, updatedAt }) => ({ name, text: t, createdAt, updatedAt })),
+      notes: notes.map(({ name, text: t, createdAt, updatedAt }) => ({
+        name,
+        text: t,
+        createdAt,
+        updatedAt,
+      })),
       images,
       versions,
       features,
-      theme, fontSize, serifEditor,
+      theme,
+      fontSize,
+      serifEditor,
       // v1 readers: the active note at the top level.
-      filename, text,
+      filename,
+      text,
     };
     triggerDownload(JSON.stringify(data, null, 2), "application/json", `${baseName()}.zet.json`);
     const missingCount = imageHashesIn(allText).length - Object.keys(images).length;
@@ -1551,7 +1764,12 @@ function Index() {
     section[data-footnotes] h2{display:none}
     hr{border:none;height:1px;background:rgba(176,141,79,.6);margin:2.4em 0}`;
 
-  const downloadHtml = async (opts: { selfContained: boolean; theme: "light" | "dark" } = { selfContained: true, theme: "light" }) => {
+  const downloadHtml = async (
+    opts: { selfContained: boolean; theme: "light" | "dark" } = {
+      selfContained: true,
+      theme: "light",
+    },
+  ) => {
     let body = await renderHtml();
     const failedLinked: string[] = [];
     if (opts.selfContained) {
@@ -1738,10 +1956,12 @@ ${EXPORT_HEAD}
         "text/html": new Blob([`<div>${body}</div>`], { type: "text/html" }),
         // Plain fallback without speaker notes, like the HTML.
         "text/plain": new Blob(
-          [stripCommentsFenceSafe(text).replace(
-            /!\[([^\]]*)\]\([^)]*\)(\{[^}]*\})?/g,
-            "[image: $1]",
-          )],
+          [
+            stripCommentsFenceSafe(text).replace(
+              /!\[([^\]]*)\]\([^)]*\)(\{[^}]*\})?/g,
+              "[image: $1]",
+            ),
+          ],
           { type: "text/plain" },
         ),
       });
@@ -1755,12 +1975,18 @@ ${EXPORT_HEAD}
   const downloadPdf = async (opts: { cover: boolean } = { cover: true }) => {
     const body = await inlineZettelImagesInHtml(await renderHtml());
     const title = baseName();
-    const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-    const cover = opts.cover ? `<section class="cover">
+    const dateStr = new Date().toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    const cover = opts.cover
+      ? `<section class="cover">
   <div class="top">zet-tel</div>
   <div class="title">${escapeHtml(title)}</div>
   <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
-</section>` : "";
+</section>`
+      : "";
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 ${EXPORT_HEAD}
 <style>
@@ -1779,10 +2005,7 @@ ${EXPORT_HEAD}
 </style>
 </head><body>${cover}<article class="doc">${body}</article></body></html>`;
 
-    await openPrintDocument(
-      html,
-      "Opening print dialog — choose “Save as PDF” there",
-    );
+    await openPrintDocument(html, "Opening print dialog — choose “Save as PDF” there");
   };
 
   const copyMarkdown = async () => {
@@ -1818,7 +2041,8 @@ ${EXPORT_HEAD}
       if (compressed) {
         url = `${window.location.origin}${window.location.pathname}#s2=${compressed}`;
       }
-      const plain = `${window.location.origin}${window.location.pathname}#s=${encodeURIComponent(btoa(unescape(encodeURIComponent(text))))}`;
+      const plain =
+        `${window.location.origin}${window.location.pathname}#s=${encodeURIComponent(btoa(unescape(encodeURIComponent(text))))}`;
       if (!url || plain.length < url.length) url = plain;
       if (url.length > 7500) {
         flash("Note too large for a share link — export a bundle instead");
@@ -1830,7 +2054,9 @@ ${EXPORT_HEAD}
       setShareHasLinked(findImages(text).some((i) => /^https?:\/\//i.test(i.src)));
       setShareHasNotes(/<!--\s*notes?:/i.test(text));
       setShareUrl(url);
-      try { await navigator.clipboard.writeText(url); } catch {}
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {}
       return url;
     } catch {
       flash("Could not create link");
@@ -1846,18 +2072,33 @@ ${EXPORT_HEAD}
     let room = collab.state.room;
     if (!collab.state.enabled) room = await collab.start();
     if (room) {
-      const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
+      const url =
+        `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
       try {
         await navigator.clipboard.writeText(url);
         flash("Room link copied — anyone with it can write, last writer wins");
-      } catch { flash(url); }
+      } catch {
+        flash(url);
+      }
     }
     setMenu(null);
   };
 
   const openGuide = (kind: "beginner" | "advanced" | "cheatsheet") => {
-    const guide = kind === "beginner" ? GUIDE_BEGINNER : kind === "advanced" ? GUIDE_ADVANCED : GUIDE_CHEATSHEET;
-    createNote(kind === "beginner" ? "getting-started.md" : kind === "advanced" ? "advanced.md" : "cheatsheet.md", guide);
+    const guide =
+      kind === "beginner"
+        ? GUIDE_BEGINNER
+        : kind === "advanced"
+          ? GUIDE_ADVANCED
+          : GUIDE_CHEATSHEET;
+    createNote(
+      kind === "beginner"
+        ? "getting-started.md"
+        : kind === "advanced"
+          ? "advanced.md"
+          : "cheatsheet.md",
+      guide,
+    );
     setLearn(false);
     setMenu(null);
     markWelcomed();
@@ -1871,8 +2112,18 @@ ${EXPORT_HEAD}
     const s = ta.selectionStart, e = ta.selectionEnd;
     const value = ta.value;
     // Toggle: already wrapped → unwrap.
-    if (value.slice(s - before.length, s) === before && value.slice(e, e + after.length) === after) {
-      applyEdit(ta, s - before.length, e + after.length, value.slice(s, e), s - before.length, e - before.length);
+    if (
+      value.slice(s - before.length, s) === before &&
+      value.slice(e, e + after.length) === after
+    ) {
+      applyEdit(
+        ta,
+        s - before.length,
+        e + after.length,
+        value.slice(s, e),
+        s - before.length,
+        e - before.length,
+      );
       return;
     }
     const sel = value.slice(s, e);
@@ -1889,7 +2140,9 @@ ${EXPORT_HEAD}
     const end = endIdx === -1 ? value.length : endIdx;
     const lines = value.slice(start, end).split("\n");
     const first = typeof prefix === "string" ? prefix : prefix(0);
-    const allHave = typeof prefix === "string" && lines.every((l) => l.startsWith(first) || l.trim() === "");
+    const allHave =
+      typeof prefix === "string" &&
+      lines.every((l) => l.startsWith(first) || l.trim() === "");
     const out = allHave
       ? lines.map((l) => (l.startsWith(first) ? l.slice(first.length) : l)).join("\n")
       : lines.map((l, i) => (typeof prefix === "string" ? prefix : prefix(i)) + l).join("\n");
@@ -1920,7 +2173,12 @@ ${EXPORT_HEAD}
     }
     const s = ta.selectionStart;
     const before = ta.value.slice(0, s);
-    const needsNL = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const needsNL =
+      before && !before.endsWith("\n\n")
+        ? before.endsWith("\n")
+          ? "\n"
+          : "\n\n"
+        : "";
     const insert = needsNL + snippet + "\n\n";
     applyEdit(ta, s, s, insert, s + insert.length, s + insert.length);
   };
@@ -1972,28 +2230,30 @@ ${EXPORT_HEAD}
     // Two frames: the editor may mount on the mode switch first.
     // The editor itself then keeps the caret paragraph visible
     // (focus/typewriter) via its caret effect.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const ta = editorRef.current;
-      if (ta) {
-        ta.focus();
-        ta.setSelectionRange(at, at + len);
-        const lineHeight = fontSize * 1.75;
-        // Measured on the backdrop's wrapped line boxes when
-        // available; (line - 1) * lineHeight ignores wrapping
-        // and landed short in long documents.
-        const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
-        const els = backdrop ? Array.from(backdrop.children) as HTMLElement[] : [];
-        const el = els[line - 1];
-        const y = el && els[0]
-          ? el.offsetTop - els[0].offsetTop + (typewriter ? ta.clientHeight * 0.42 : 8)
-          : (typewriter ? ta.clientHeight * 0.42 : 8) + (line - 1) * lineHeight;
-        if (y < ta.scrollTop || y > ta.scrollTop + ta.clientHeight - lineHeight * 2) {
-          syncGuard.current.editor = Date.now();
-          ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
-          paneScroll.current.editor = ta.scrollTop;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const ta = editorRef.current;
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(at, at + len);
+          const lineHeight = fontSize * 1.75;
+          // Measured on the backdrop's wrapped line boxes when
+          // available; (line - 1) * lineHeight ignores wrapping
+          // and landed short in long documents.
+          const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
+          const els = backdrop ? Array.from(backdrop.children) as HTMLElement[] : [];
+          const el = els[line - 1];
+          const y = el && els[0]
+            ? el.offsetTop - els[0].offsetTop + (typewriter ? ta.clientHeight * 0.42 : 8)
+            : (typewriter ? ta.clientHeight * 0.42 : 8) + (line - 1) * lineHeight;
+          if (y < ta.scrollTop || y > ta.scrollTop + ta.clientHeight - lineHeight * 2) {
+            syncGuard.current.editor = Date.now();
+            ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
+            paneScroll.current.editor = ta.scrollTop;
+          }
         }
-      }
-    }));
+      }),
+    );
   }, [mode, fontSize, text, typewriter]);
 
   // Rendered blocks at the top level only: nested data-line
@@ -2016,19 +2276,37 @@ ${EXPORT_HEAD}
     let inFence = false;
     for (const raw of text.split("\n")) {
       const line = raw.trim();
-      if (/^(```|~~~)/.test(line)) { inFence = !inFence; out.push(0.6); continue; }
-      if (inFence) { out.push(1); continue; }
+      if (/^(```|~~~)/.test(line)) {
+        inFence = !inFence;
+        out.push(0.6);
+        continue;
+      }
+      if (inFence) {
+        out.push(1);
+        continue;
+      }
       if (inComment) {
         if (line.includes("-->")) inComment = false;
-        out.push(0); continue;
+        out.push(0);
+        continue;
       }
       if (line.startsWith("<!--")) {
         if (!line.includes("-->")) inComment = true;
-        out.push(0); continue;
+        out.push(0);
+        continue;
       }
-      if (!line) { out.push(0); continue; }
-      if (/^---+$/.test(line)) { out.push(0.4); continue; }
-      if (/^#{1,6}\s/.test(line)) { out.push(1.9); continue; }
+      if (!line) {
+        out.push(0);
+        continue;
+      }
+      if (/^---+$/.test(line)) {
+        out.push(0.4);
+        continue;
+      }
+      if (/^#{1,6}\s/.test(line)) {
+        out.push(1.9);
+        continue;
+      }
       out.push(1);
     }
     return out;
@@ -2079,7 +2357,10 @@ ${EXPORT_HEAD}
     let next: HTMLElement | undefined;
     for (const el of els) {
       if (Number(el.dataset.line) <= line) target = el;
-      else { next = el; break; }
+      else {
+        next = el;
+        break;
+      }
     }
     if (target) {
       // Programmatic: the preview scroll handler must not sync
@@ -2098,9 +2379,12 @@ ${EXPORT_HEAD}
       // Anchor: the line rests 24px below the pane top, matching
       // the editor's top padding. The old -12/+12 pair disagreed
       // by 24px between directions.
-      const top = preview.scrollTop
-        + target.getBoundingClientRect().top - preview.getBoundingClientRect().top
-        + frac * span - 24;
+      const top =
+        preview.scrollTop +
+        target.getBoundingClientRect().top -
+        preview.getBoundingClientRect().top +
+        frac * span -
+        24;
       preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
       paneScroll.current.preview = preview.scrollTop;
     }
@@ -2129,7 +2413,10 @@ ${EXPORT_HEAD}
       // padTop of 24 that is exactly the relative offset — the
       // old unconditional -24 put the line 48px down, a line low.
       const padTop = parseFloat(getComputedStyle(ta).paddingTop) || 24;
-      ta.scrollTop = Math.max(0, padTop + el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24);
+      ta.scrollTop = Math.max(
+        0,
+        padTop + el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24,
+      );
     } else {
       syncGuard.current.editor = Date.now();
       ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75);
@@ -2160,7 +2447,9 @@ ${EXPORT_HEAD}
           }
           if (source === "preview" && line > 1) {
             scrollEditorToLine(line);
-            const offset = text.split("\n").slice(0, Math.floor(line) - 1)
+            const offset = text
+              .split("\n")
+              .slice(0, Math.floor(line) - 1)
               .reduce((n, l) => n + l.length + 1, 0);
             ta.setSelectionRange(offset, offset);
             setSelection([offset, offset]);
@@ -2181,7 +2470,10 @@ ${EXPORT_HEAD}
         if (line <= 1 && ta && paneScroll.current.editor === 0) ta.scrollTop = 0;
       });
     });
-    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(raf2); };
+    return () => {
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf2);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, liveEditing, activeId]);
 
@@ -2245,7 +2537,15 @@ ${EXPORT_HEAD}
     return () => window.removeEventListener("mousemove", show);
   }, []);
 
-  const anyOverlay = presentation || settingsOpen || exportOpen || docPanelOpen || learn || searchOpen || quickOpen || editingImage !== null;
+  const anyOverlay =
+    presentation ||
+    settingsOpen ||
+    exportOpen ||
+    docPanelOpen ||
+    learn ||
+    searchOpen ||
+    quickOpen ||
+    editingImage !== null;
 
   // ── Keyboard: one table, no conflicts, no firing behind panels ─
   useEffect(() => {
@@ -2255,27 +2555,71 @@ ${EXPORT_HEAD}
         // a dialog hands focus back to the editor — Escape then
         // typing must work, never type into the void.
         const backToEditor = focusEditor;
-        if (shareUrl) { setShareUrl(null); if (!exportOpen) backToEditor(); return; }
-        if (imageUrlDialog) { setImageUrlDialog(null); backToEditor(); return; }
-        if (menu) { setMenu(null); backToEditor(); return; }
-        if (selectedImage) { setSelectedImage(null); backToEditor(); return; }
-        if (quickOpen) { setQuickOpen(false); backToEditor(); return; }
-        if (searchOpen) { setSearchOpen(false); backToEditor(); return; }
-        if (docPanelOpen) { setDocPanelOpen(false); backToEditor(); return; }
-        if (settingsOpen) { setSettingsOpen(false); backToEditor(); return; }
-        if (exportOpen) { setExportOpen(false); backToEditor(); return; }
-        if (learn) { setLearn(false); backToEditor(); return; }
+        if (shareUrl) {
+          setShareUrl(null);
+          if (!exportOpen) backToEditor();
+          return;
+        }
+        if (imageUrlDialog) {
+          setImageUrlDialog(null);
+          backToEditor();
+          return;
+        }
+        if (menu) {
+          setMenu(null);
+          backToEditor();
+          return;
+        }
+        if (selectedImage) {
+          setSelectedImage(null);
+          backToEditor();
+          return;
+        }
+        if (quickOpen) {
+          setQuickOpen(false); backToEditor();
+          return;
+        }
+        if (searchOpen) {
+          setSearchOpen(false); backToEditor();
+          return;
+        }
+        if (docPanelOpen) {
+          setDocPanelOpen(false); backToEditor();
+          return;
+        }
+        if (settingsOpen) {
+          setSettingsOpen(false); backToEditor();
+          return;
+        }
+        if (exportOpen) {
+          setExportOpen(false); backToEditor();
+          return;
+        }
+        if (learn) {
+          setLearn(false); backToEditor();
+          return;
+        }
         if (anyOverlay) return;
         // Innermost layer first: Live editing returns to preview
         // (as its pill says), then focus leaves.
-        if (mode === "live" && liveEditing && !liveConfig.alwaysEditing) { setLiveEditing(false); return; }
-        if (focus) { setFocus(false); return; }
+        if (mode === "live" && liveEditing && !liveConfig.alwaysEditing) {
+          setLiveEditing(false);
+          return;
+        }
+        if (focus) {
+          setFocus(false);
+          return;
+        }
         return;
       }
       const sc = matchShortcut(e);
       if (!sc) return;
       const target = e.target as HTMLElement;
-      const inField = target && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.isContentEditable);
+      const inField =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
       const inEditor = target === editorRef.current;
       if (inField && !inEditor && !["present", "quickOpen", "search"].includes(sc.id)) return;
       if (anyOverlay && sc.id !== "quickOpen" && sc.id !== "search") return;
@@ -2290,24 +2634,54 @@ ${EXPORT_HEAD}
           setQuickOpen(false);
           setSearchOpen((v) => !v);
           break;
-        case "newNote": createNote("untitled.md", "# Untitled\n\n"); break;
-        case "library": setLibraryOpen((v) => !v); break;
-        case "saveMd": void downloadMd(); break;
-        case "snapshot": snapshot("manual"); break;
-        case "printPdf": void downloadPdf(); break;
-        case "present": setPresentation(true); break;
-        case "cycleMode":
-          setMode((m) => (m === "write" ? "split" : m === "split" ? "read" : m === "read" ? "live" : "write"));
+        case "newNote":
+          createNote("untitled.md", "# Untitled\n\n");
           break;
-        case "bold": wrap("**"); break;
-        case "italic": wrap("*"); break;
-        case "link": insertLink(); break;
-        case "focus": setFocus(!focus); break;
+        case "library":
+          setLibraryOpen((v) => !v);
+          break;
+        case "saveMd":
+          void downloadMd();
+          break;
+        case "snapshot":
+          snapshot("manual");
+          break;
+        case "printPdf":
+          void downloadPdf();
+          break;
+        case "present":
+          setPresentation(true);
+          break;
+        case "cycleMode":
+          setMode((m) =>
+            m === "write"
+              ? "split"
+              : m === "split"
+                ? "read"
+                : m === "read"
+                  ? "live"
+                  : "write",
+          );
+          break;
+        case "bold":
+          wrap("**");
+          break;
+        case "italic":
+          wrap("*");
+          break;
+        case "link":
+          insertLink();
+          break;
+        case "focus":
+          setFocus(!focus);
+          break;
         case "typewriter":
           setTypewriter((v) => !v);
           flash(typewriter ? "Typewriter off" : "Typewriter on — your line rests in the middle");
           break;
-        case "outline": setLibraryOpen(true); break;
+        case "outline":
+          setLibraryOpen(true);
+          break;
       }
     };
     window.addEventListener("keydown", h);
@@ -2315,7 +2689,15 @@ ${EXPORT_HEAD}
   });
 
   useEffect(() => {
-    if (settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen) setMenu(null);
+    if (
+      settingsOpen ||
+      exportOpen ||
+      searchOpen ||
+      docPanelOpen ||
+      learn ||
+      quickOpen
+    )
+      setMenu(null);
   }, [settingsOpen, exportOpen, searchOpen, docPanelOpen, learn, quickOpen]);
 
   // A clicked image's toolbar belongs to the view it was opened
@@ -2328,28 +2710,42 @@ ${EXPORT_HEAD}
   const [suppressedCaretImage, setSuppressedCaretImage] = useState<string | null>(null);
   useEffect(() => {
     setSelectedImage(null);
-    const c = findImages(text).find(
-      (x) => selection[0] >= x.start && selection[0] <= x.end,
-    );
+    const c = findImages(text).find((x) => selection[0] >= x.start && selection[0] <= x.end);
     setSuppressedCaretImage(c ? `${activeId}:${c.start}` : null);
     // text/selection are read for the switch moment only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, activeId]);
   useEffect(() => {
     if (!suppressedCaretImage) return;
-    const c = findImages(text).find(
-      (x) => selection[0] >= x.start && selection[0] <= x.end,
-    );
+    const c = findImages(text).find((x) => selection[0] >= x.start && selection[0] <= x.end);
     if (!c || `${activeId}:${c.start}` !== suppressedCaretImage) {
       setSuppressedCaretImage(null);
     }
   }, [selection, text, activeId, suppressedCaretImage]);
 
-  const overlayOpen = menu !== null || settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen;
+  const overlayOpen =
+    menu !== null ||
+    settingsOpen ||
+    exportOpen ||
+    searchOpen ||
+    docPanelOpen ||
+    learn ||
+    quickOpen;
   // The insert menu lives inside the dock, so it must not count as
   // an overlay that hides the dock — opening it unmounted the dock
   // and the menu with it, leaving only the dimming scrim.
-  const showDock = !(settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen || (menu !== null && menu !== "insert")) && showToolbar && (mode === "write" || mode === "split" || (mode === "live" && liveEditing));
+  const showDock =
+    !(
+      settingsOpen ||
+      exportOpen ||
+      searchOpen ||
+      docPanelOpen ||
+      learn ||
+      quickOpen ||
+      (menu !== null && menu !== "insert")
+    ) &&
+    showToolbar &&
+    (mode === "write" || mode === "split" || (mode === "live" && liveEditing));
   const goalPct = goalWords > 0 ? Math.min(100, Math.round((stats.words / goalWords) * 100)) : null;
 
   const editorPane = (
@@ -2398,7 +2794,9 @@ ${EXPORT_HEAD}
             }, 200);
           }
         }}
-        onScrollTop={(top) => { paneScroll.current.editor = top; }}
+        onScrollTop={(top) => {
+          paneScroll.current.editor = top;
+        }}
       />
       {collab.state.enabled && collab.state.remotes.length > 0 && (
         <RemoteCursors
@@ -2478,7 +2876,10 @@ ${EXPORT_HEAD}
               const el = (e.target as HTMLElement).closest<HTMLElement>("[data-line]");
               if (el?.dataset.line) lastTouchedLine.current = Number(el.dataset.line);
               const line = el ? Number(el.dataset.line) : 1;
-              const offset = text.split("\n").slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
+              const offset = text
+                .split("\n")
+                .slice(0, line - 1)
+                .reduce((n, l) => n + l.length + 1, 0);
               // jumpToOffset mounts the editor, places the caret
               // in the tapped paragraph and scrolls it into view.
               // Setting selection alone opened editing at the top
@@ -2499,7 +2900,10 @@ ${EXPORT_HEAD}
           source={text}
           features={features}
           onWikiLink={openWiki}
-          onTag={(tag) => { setLibraryTag(tag); setLibraryOpen(true); }}
+          onTag={(tag) => {
+            setLibraryTag(tag);
+            setLibraryOpen(true);
+          }}
           onToggleTask={toggleTask}
           onImageSelect={(img: ImageSelection) => {
             const candidates = findImages(text).filter((c) => c.src === img.src);
@@ -2522,7 +2926,10 @@ ${EXPORT_HEAD}
   return (
     <main
       className="relative flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground"
-      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false);
       }}
@@ -2532,7 +2939,9 @@ ${EXPORT_HEAD}
         const files = Array.from(e.dataTransfer.files ?? []);
         if (!files.length) return;
         const imageFiles = files.filter(
-          (f) => f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif)$/i.test(f.name),
+          (f) =>
+            f.type.startsWith("image/") ||
+            /\.(png|jpe?g|gif|webp|svg|avif|heic|heif)$/i.test(f.name),
         );
         if (imageFiles.length) {
           // Images insert where they land: after the block under
@@ -2553,7 +2962,9 @@ ${EXPORT_HEAD}
         }
         openFile(files[0]);
         if (files.length > 1) {
-          flash(`Opened ${files[0].name} — ${files.length - 1} more file${files.length > 2 ? "s" : ""} not opened`);
+          flash(
+            `Opened ${files[0].name} — ${files.length - 1} more file${files.length > 2 ? "s" : ""} not opened`,
+          );
         }
       }}
     >
@@ -2564,19 +2975,32 @@ ${EXPORT_HEAD}
           chromeVisible || menu ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
-        {menu && <div className="scrim fixed inset-0 -z-10" onMouseDown={() => setMenu(null)} aria-hidden="true" />}
-        <div className="sheet mx-auto w-full max-w-[1180px] rounded-[28px] border border-border px-1.5 py-1.5">
+        {menu && (
+          <div
+            className="scrim fixed inset-0 -z-10"
+            onMouseDown={() => setMenu(null)}
+            aria-hidden="true"
+          />
+        )}
+        <div
+          className="sheet mx-auto w-full max-w-[1180px] rounded-[28px] border border-border px-1.5 py-1.5"
+        >
           <div className="flex h-9 items-center gap-1.5 pl-2 sm:gap-2 sm:pl-3">
             <button
               onClick={() => setLibraryOpen((v) => !v)}
               title={`Library (${shortcutKeys("library")})`}
               aria-label="Toggle library"
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full zet-trans hover:bg-muted ${libraryOpen ? "bg-muted text-foreground" : "text-muted-foreground"}`}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full zet-trans hover:bg-muted ${
+                libraryOpen ? "bg-muted text-foreground" : "text-muted-foreground"
+              }`}
             >
               <LibraryIcon />
             </button>
             <button
-              onClick={() => { setMenu(null); void navigate({ to: "/product" }); }}
+              onClick={() => {
+                setMenu(null);
+                void navigate({ to: "/product" });
+              }}
               className="hidden shrink-0 font-serif text-[17px] font-semibold tracking-tight zet-trans hover:text-primary min-[430px]:block"
               title="zet-tel product page"
             >
@@ -2591,13 +3015,17 @@ ${EXPORT_HEAD}
               className="hidden w-28 min-w-0 truncate bg-transparent text-[13px] text-muted-foreground outline-none zet-trans placeholder:text-muted-foreground/60 focus:text-foreground lg:block"
               placeholder="untitled.md"
             />
-            <div className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px] sm:flex">
+            <div
+              className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px] sm:flex"
+            >
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
                   className={`rounded-full px-3 py-1 capitalize zet-trans ${
-                    mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
+                    mode === m
+                      ? "bg-background text-foreground shadow-soft"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {m}
@@ -2609,11 +3037,22 @@ ${EXPORT_HEAD}
                 className="hidden items-center gap-1.5 text-[11px] font-medium text-primary md:inline-flex"
                 title={`Room ${collab.state.room} · ${collab.state.status} · last writer wins`}
               >
-                <span className={`h-1.5 w-1.5 rounded-full ${collab.state.status === "connected" ? "bg-primary" : "bg-amber-500"}`} />
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    collab.state.status === "connected" ? "bg-primary" : "bg-amber-500"
+                  }`}
+                />
                 Room · {collab.state.peers}
               </span>
             )}
-            <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground" title={goalPct !== null ? `${goalPct}% of your ${goalWords}-word goal` : undefined}>
+            <span
+              className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground"
+              title={
+                goalPct !== null
+                  ? `${goalPct}% of your ${goalWords}-word goal`
+                  : undefined
+              }
+            >
               {selectionWords > 0
                 ? `${selectionWords} selected`
                 : `${stats.words} words${goalPct !== null ? ` · ${goalPct}%` : ""} · ${stats.minutes} min`}
@@ -2625,24 +3064,39 @@ ${EXPORT_HEAD}
             >
               <PresentIcon /> Present
             </button>
-            <IconBtn label="More — notes, share, view, app" onClick={() => setMenu((m) => (m === "more" ? null : "more"))}><DotsIcon /></IconBtn>
+            <IconBtn
+              label="More — notes, share, view, app"
+              onClick={() => setMenu((m) => (m === "more" ? null : "more"))}
+            >
+              <DotsIcon />
+            </IconBtn>
             <input
               ref={fileInputRef}
               type="file"
               accept=".md,.markdown,.txt,.json,.html,.htm,.pdf,image/*,application/pdf,text/markdown,text/plain"
               hidden
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.currentTarget.value = ""; }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) openFile(f);
+                e.currentTarget.value = "";
+              }}
             />
           </div>
           <div className="flex items-center justify-between gap-2 pb-0.5 pl-3 pr-1 pt-1 sm:hidden">
-            <span className="min-w-0 truncate text-[11px] text-muted-foreground">{noteTitle(active ?? { name: filename, text })}</span>
-            <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px]">
+            <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+              {noteTitle(active ?? { name: filename, text })}
+            </span>
+            <div
+              className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px]"
+            >
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
                   className={`rounded-full px-3 py-1 capitalize zet-trans ${
-                    mode === m ? "bg-background text-foreground shadow-soft" : "text-muted-foreground"
+                    mode === m
+                      ? "bg-background text-foreground shadow-soft"
+                      : "text-muted-foreground"
                   }`}
                 >
                   {m}
@@ -2665,70 +3119,250 @@ ${EXPORT_HEAD}
                 placeholder="untitled.md"
               />
               <div className="mt-0.5 text-[11px] text-muted-foreground">
-                {saveError ? "Saving is blocked — see the banner" : saved ? `Saved ${timeAgo(saved)} · on this device` : "Autosaves on this device"}
+                {saveError
+                  ? "Saving is blocked — see the banner"
+                  : saved
+                    ? `Saved ${timeAgo(saved)} · on this device`
+                    : "Autosaves on this device"}
                 {` · ${notes.length} note${notes.length === 1 ? "" : "s"}`}
               </div>
             </div>
             <Sep />
             <MenuGroup>Notes</MenuGroup>
-            <MenuItem onClick={() => { createNote("untitled.md", "# Untitled\n\n"); setMenu(null); }} hint={shortcutKeys("newNote")}>New note</MenuItem>
-            <MenuItem onClick={() => { setQuickOpen(true); setMenu(null); }} hint={shortcutKeys("quickOpen")}>Quick open…</MenuItem>
-            <MenuItem onClick={() => { fileInputRef.current?.click(); setMenu(null); }}>Open file as new note…</MenuItem>
-            <MenuItem onClick={() => { setDocPanelSection("create"); setDocPanelOpen(true); setMenu(null); }}>Templates & history…</MenuItem>
-            <MenuItem onClick={() => { snapshot("manual"); setMenu(null); }} hint={shortcutKeys("snapshot")}>Snapshot now</MenuItem>
-            <MenuItem onClick={() => setMenu("versions")} hint={versions.length ? String(versions.length) : undefined}>History…</MenuItem>
+            <MenuItem
+              onClick={() => {
+                createNote("untitled.md", "# Untitled\n\n");
+                setMenu(null);
+              }}
+              hint={shortcutKeys("newNote")}
+            >
+              New note
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setQuickOpen(true);
+                setMenu(null);
+              }}
+              hint={shortcutKeys("quickOpen")}
+            >
+              Quick open…
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                fileInputRef.current?.click();
+                setMenu(null);
+              }}
+            >
+              Open file as new note…
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setDocPanelSection("create");
+                setDocPanelOpen(true);
+                setMenu(null);
+              }}
+            >
+              Templates & history…
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                snapshot("manual");
+                setMenu(null);
+              }}
+              hint={shortcutKeys("snapshot")}
+            >
+              Snapshot now
+            </MenuItem>
+            <MenuItem
+              onClick={() => setMenu("versions")}
+              hint={versions.length ? String(versions.length) : undefined}
+            >
+              History…
+            </MenuItem>
             <Sep />
             <MenuGroup>Share & export</MenuGroup>
-            <MenuItem onClick={startCollaboration}>{collab.state.enabled ? "Copy room link" : "Start room (last writer wins)"}</MenuItem>
+            <MenuItem onClick={startCollaboration}>
+              {collab.state.enabled ? "Copy room link" : "Start room (last writer wins)"}
+            </MenuItem>
             {collab.state.enabled && (
-              <MenuItem onClick={() => { collab.stop(); setMenu(null); flash("Room closed"); }}>End room</MenuItem>
+              <MenuItem
+                onClick={() => {
+                  collab.stop();
+                  setMenu(null);
+                  flash("Room closed");
+                }}
+              >
+                End room
+              </MenuItem>
             )}
-            <MenuItem onClick={() => { void shareLink(); setMenu(null); }}>Share link…</MenuItem>
-            <MenuItem onClick={() => { void copyMarkdown(); setMenu(null); }}>Copy markdown</MenuItem>
-            <MenuItem onClick={() => { setExportOpen(true); setMenu(null); }}>Export…</MenuItem>
+            <MenuItem
+              onClick={() => {
+                void shareLink();
+                setMenu(null);
+              }}
+            >
+              Share link…
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                void copyMarkdown();
+                setMenu(null);
+              }}
+            >
+              Copy markdown
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setExportOpen(true);
+                setMenu(null);
+              }}
+            >
+              Export…
+            </MenuItem>
             <Sep />
             <MenuGroup>View</MenuGroup>
-            <MenuItem onClick={() => { setSearchOpen(true); setMenu(null); }} hint={shortcutKeys("search")}>Search & replace…</MenuItem>
-            <MenuItem onClick={() => { setFocus(true); }} hint={shortcutKeys("focus")}>Focus</MenuItem>
-            <MenuItem onClick={() => { setTypewriter((v) => !v); setMenu(null); }} hint={typewriter ? "on" : shortcutKeys("typewriter")}>Typewriter</MenuItem>
-            <MenuItem onClick={() => { setFocusSentence((v) => !v); setMenu(null); }} hint={focusSentence ? "on" : "off"}>Focus by sentence</MenuItem>
-            <MenuItem onClick={() => { setStyleCheck((v) => !v); setMenu(null); }} hint={styleCheck ? "on" : "off"}>Style hints</MenuItem>
+            <MenuItem
+              onClick={() => {
+                setSearchOpen(true);
+                setMenu(null);
+              }}
+              hint={shortcutKeys("search")}
+            >
+              Search & replace…
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setFocus(true);
+              }}
+              hint={shortcutKeys("focus")}
+            >
+              Focus
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setTypewriter((v) => !v);
+                setMenu(null);
+              }}
+              hint={typewriter ? "on" : shortcutKeys("typewriter")}
+            >
+              Typewriter
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setFocusSentence((v) => !v);
+                setMenu(null);
+              }}
+              hint={focusSentence ? "on" : "off"}
+            >
+              Focus by sentence
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setStyleCheck((v) => !v);
+                setMenu(null);
+              }}
+              hint={styleCheck ? "on" : "off"}
+            >
+              Style hints
+            </MenuItem>
             {mode === "split" && (
-              <MenuItem onClick={() => { setSplitSync((v) => !v); setMenu(null); }} hint={splitSync ? "on" : "off"}>Preview follows editor</MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setSplitSync((v) => !v);
+                  setMenu(null);
+                }}
+                hint={splitSync ? "on" : "off"}
+              >
+                Preview follows editor
+              </MenuItem>
             )}
-            <MenuItem onClick={() => { setShowToolbar((v) => !v); setMenu(null); }} hint={showToolbar ? "on" : "off"}>Format bar</MenuItem>
+            <MenuItem
+              onClick={() => {
+                setShowToolbar((v) => !v);
+                setMenu(null);
+              }}
+              hint={showToolbar ? "on" : "off"}
+            >
+              Format bar
+            </MenuItem>
             <Sep />
             <MenuGroup>App</MenuGroup>
-            <MenuItem onClick={() => { setLearn(true); setMenu(null); }}>Learn markdown…</MenuItem>
-            <MenuItem onClick={() => { setSettingsOpen(true); setMenu(null); }}>Settings…</MenuItem>
-            <MenuItem onClick={() => { setMenu(null); void navigate({ to: "/product" }); }}>Product page…</MenuItem>
+            <MenuItem
+              onClick={() => {
+                setLearn(true);
+                setMenu(null);
+              }}
+            >
+              Learn markdown…
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setSettingsOpen(true);
+                setMenu(null);
+              }}
+            >
+              Settings…
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setMenu(null);
+                void navigate({ to: "/product" });
+              }}
+            >
+              Product page…
+            </MenuItem>
           </Popover>
         )}
 
         {menu === "versions" && (
           <Popover onClose={() => setMenu(null)} alignRight wide tall>
             <div className="flex items-center justify-between px-2.5 pb-1 pt-1">
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">History</span>
-              <button onClick={() => snapshot("manual")} className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                History
+              </span>
+              <button
+                onClick={() => snapshot("manual")}
+                className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background"
+              >
                 + Snapshot
               </button>
             </div>
             {versions.length === 0 ? (
               <div className="px-2.5 py-4 text-[12px] text-muted-foreground">
-                No snapshots yet. One is taken automatically every couple of minutes when a note changes a lot, or press {shortcutKeys("snapshot")}.
+                No snapshots yet. One is taken automatically every couple of
+                minutes when a note changes a lot, or press{" "}
+                {shortcutKeys("snapshot")}.
               </div>
             ) : (
               <div className="scroll-clean max-h-[60dvh] overflow-y-auto overscroll-contain">
                 {versions.map((v) => (
-                  <div key={v.id} className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 hover:bg-accent">
+                  <div
+                    key={v.id}
+                    className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 hover:bg-accent"
+                  >
                     <div className="min-w-0">
-                      <div className="truncate text-[13px] text-foreground/90">{v.name} <span className="text-muted-foreground">· {v.label ?? "snapshot"}</span></div>
-                      <div className="text-[11px] text-muted-foreground">{new Date(v.at).toLocaleString()} · {v.text.length} chars</div>
+                      <div className="truncate text-[13px] text-foreground/90">
+                        {v.name}{" "}
+                        <span className="text-muted-foreground">
+                          · {v.label ?? "snapshot"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {new Date(v.at).toLocaleString()} · {v.text.length} chars
+                      </div>
                     </div>
                     <div className="flex shrink-0 gap-1 opacity-60 group-hover:opacity-100">
-                      <button onClick={() => restore(v)} className="rounded-md bg-muted px-2 py-0.5 text-[11px] hover:bg-accent">Restore</button>
                       <button
-                        onClick={() => { if (window.confirm("Delete this snapshot?")) setVersions((p) => p.filter((x) => x.id !== v.id)); }}
+                        onClick={() => restore(v)}
+                        className="rounded-md bg-muted px-2 py-0.5 text-[11px] hover:bg-accent"
+                      >
+                        Restore
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (window.confirm("Delete this snapshot?"))
+                          setVersions((p) => p.filter((x) => x.id !== v.id));
+                        }}
                         className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-destructive"
                       >✕</button>
                     </div>
@@ -2742,10 +3376,23 @@ ${EXPORT_HEAD}
 
       {saveError && (
         <div className="absolute inset-x-0 top-[4.75rem] z-40 flex justify-center px-3">
-          <div className="sheet flex max-w-xl items-center gap-3 rounded-2xl border border-destructive/40 px-4 py-2.5 text-[13px] shadow-pop">
+          <div
+            className="sheet flex max-w-xl items-center gap-3 rounded-2xl border border-destructive/40 px-4 py-2.5 text-[13px] shadow-pop"
+          >
             <span className="min-w-0">{saveError}</span>
-            <button onClick={() => void downloadBundle()} className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background">Export bundle</button>
-            <button onClick={() => setSaveError(null)} aria-label="Dismiss" className="shrink-0 text-muted-foreground hover:text-foreground">✕</button>
+            <button
+              onClick={() => void downloadBundle()}
+              className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background"
+            >
+              Export bundle
+            </button>
+            <button
+              onClick={() => setSaveError(null)}
+              aria-label="Dismiss"
+              className="shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              ✕
+            </button>
           </div>
         </div>
       )}
@@ -2756,7 +3403,11 @@ ${EXPORT_HEAD}
       <div className="flex min-h-0 flex-1 gap-2 px-2 pb-16 pt-[4.75rem] sm:px-4 sm:pt-[5.25rem]">
         {libraryOpen && !focus && (
           <>
-            <div className="scrim fixed inset-0 z-20 lg:hidden" onMouseDown={() => setLibraryOpen(false)} aria-hidden="true" />
+            <div
+              className="scrim fixed inset-0 z-20 lg:hidden"
+              onMouseDown={() => setLibraryOpen(false)}
+              aria-hidden="true"
+            />
             <aside
               className="sheet fixed inset-y-0 left-0 z-30 flex w-[300px] max-w-[86vw] flex-col border-r border-border pt-[4.75rem] lg:static lg:z-auto lg:w-[264px] lg:shrink-0 lg:rounded-3xl lg:border lg:pt-0"
               aria-label="Note library"
@@ -2770,7 +3421,10 @@ ${EXPORT_HEAD}
                 onJumpHeading={onOutlineJump}
                 onSearchEscape={focusEditor}
                 initialTag={libraryTag}
-                activeHeadingLine={outlinePin ?? outlineOf(text).filter((h) => h.line <= topLine).at(-1)?.line}
+                activeHeadingLine={
+                  outlinePin ??
+                  outlineOf(text).filter((h) => h.line <= topLine).at(-1)?.line
+                }
               />
             </aside>
           </>
@@ -2781,9 +3435,13 @@ ${EXPORT_HEAD}
             <div className="h-full w-full min-w-0 max-w-[720px]">{editorPane}</div>
           )}
           {mode === "split" && (
-            <div className="flex h-full w-full min-w-0 max-w-[1180px] flex-col gap-2 md:flex-row md:gap-0">
+            <div
+              className="flex h-full w-full min-w-0 max-w-[1180px] flex-col gap-2 md:flex-row md:gap-0"
+            >
               <div className="min-h-0 min-w-0 flex-1 md:basis-0 md:pr-5">{editorPane}</div>
-              <div className="min-h-0 min-w-0 flex-1 border-t border-border pt-2 md:basis-0 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+              <div
+                className="min-h-0 min-w-0 flex-1 border-t border-border pt-2 md:basis-0 md:border-l md:border-t-0 md:pl-5 md:pt-0"
+              >
                 {previewPane(false)}
               </div>
             </div>
@@ -2794,9 +3452,17 @@ ${EXPORT_HEAD}
           {mode === "live" && (
             <div className="flex h-full w-full max-w-[720px] flex-col">
               <div className="pointer-events-none flex h-7 shrink-0 items-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-foreground/80 shadow-soft">
-                  <span className={`h-2 w-2 rounded-full ${liveEditing ? "bg-primary" : "bg-muted-foreground/60"}`} />
-                  {liveEditing ? "Live · editing — Esc for preview" : "Live · tap a paragraph to edit"}
+                <span
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-foreground/80 shadow-soft"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      liveEditing ? "bg-primary" : "bg-muted-foreground/60"
+                    }`}
+                  />
+                  {liveEditing
+                    ? "Live · editing — Esc for preview"
+                    : "Live · tap a paragraph to edit"}
                 </span>
               </div>
               <div
@@ -2818,7 +3484,11 @@ ${EXPORT_HEAD}
 
       {/* Format dock */}
       {menu === "insert" && (
-        <div className="scrim fixed inset-0 z-20" onMouseDown={() => setMenu(null)} aria-hidden="true" />
+        <div
+          className="scrim fixed inset-0 z-20"
+          onMouseDown={() => setMenu(null)}
+          aria-hidden="true"
+        />
       )}
       {showDock && (
         <div
@@ -2826,7 +3496,9 @@ ${EXPORT_HEAD}
             chromeVisible || menu === "insert" ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          <div className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[13px]">
+          <div
+            className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[13px]"
+          >
             <TB title="Heading (cycles ## → ### → none)" onClick={cycleHeading}>H</TB>
             <TB title={`Bold ${shortcutKeys("bold")}`} onClick={() => wrap("**")}><b>B</b></TB>
             <TB title={`Italic ${shortcutKeys("italic")}`} onClick={() => wrap("*")}><i>I</i></TB>
@@ -2835,33 +3507,159 @@ ${EXPORT_HEAD}
             <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
             <TB title={`Link ${shortcutKeys("link")}`} onClick={insertLink}>Link</TB>
             <TBSep />
-            <TB title="Slide break — a new slide in Present" onClick={() => insertBlock("---")}>Slide</TB>
+            <TB
+              title="Slide break — a new slide in Present"
+              onClick={() => insertBlock("---")}
+            >
+              Slide
+            </TB>
             <button
-              onMouseDown={(e) => { e.preventDefault(); setMenu(menu === "insert" ? null : "insert"); }}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setMenu(menu === "insert" ? null : "insert");
+              }}
               title="Insert table, image, code, math…"
-              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 zet-trans ${menu === "insert" ? "bg-muted text-foreground" : "text-foreground/80 hover:bg-muted hover:text-foreground"}`}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 zet-trans ${
+                menu === "insert"
+                  ? "bg-muted text-foreground"
+                  : "text-foreground/80 hover:bg-muted hover:text-foreground"
+              }`}
             >
               Insert <span className="text-[10px] text-muted-foreground">▾</span>
             </button>
             {menu === "insert" && (
-              <div data-pop className="sheet zet-pop absolute bottom-full right-0 mb-2 max-h-[70dvh] w-[240px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop">
-                <MenuItem onClick={() => { linePrefix((i) => `${i + 1}. `); setMenu(null); }}>Numbered list</MenuItem>
-                <MenuItem onClick={() => { linePrefix("- [ ] "); setMenu(null); }}>Task list</MenuItem>
-                <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="several at once">Image…</MenuItem>
-                <MenuItem onClick={() => { setImageUrlDialog({}); setMenu(null); }} hint="embed or link">Image from URL…</MenuItem>
-                <MenuItem onClick={() => { insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |"); setMenu(null); }}>Table</MenuItem>
+              <div
+                data-pop
+                className="sheet zet-pop absolute bottom-full right-0 mb-2 max-h-[70dvh] w-[240px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop"
+              >
+                <MenuItem
+                  onClick={() => {
+                    linePrefix((i) => `${i + 1}. `);
+                    setMenu(null);
+                  }}
+                >
+                  Numbered list
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    linePrefix("- [ ] ");
+                    setMenu(null);
+                  }}
+                >
+                  Task list
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    pickImage();
+                    setMenu(null);
+                  }}
+                  hint="several at once"
+                >
+                  Image…
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setImageUrlDialog({});
+                    setMenu(null);
+                  }}
+                  hint="embed or link"
+                >
+                  Image from URL…
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |");
+                    setMenu(null);
+                  }}
+                >
+                  Table
+                </MenuItem>
                 <Sep />
-                <MenuItem onClick={() => { insertBlock("$$\n\n$$"); setMenu(null); }} hint="LaTeX">Math block</MenuItem>
-                <MenuItem onClick={() => { insertBlock("```ts\n\n```"); setMenu(null); }}>Code block</MenuItem>
-                <MenuItem onClick={() => { insertBlock("```python\nprint('hello')\n```"); setMenu(null); }} hint="runnable">Python</MenuItem>
-                <MenuItem onClick={() => { insertBlock("```mermaid\nflowchart LR\n  A --> B\n```"); setMenu(null); }}>Diagram</MenuItem>
-                <MenuItem onClick={() => { insertBlock("```chart\nApples, 12\nPears, 7\nPlums, 19\n```"); setMenu(null); }} hint="label, value">Chart</MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertBlock("$$\n\n$$");
+                    setMenu(null);
+                  }}
+                  hint="LaTeX"
+                >
+                  Math block
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertBlock("```ts\n\n```");
+                    setMenu(null);
+                  }}
+                >
+                  Code block
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertBlock("```python\nprint('hello')\n```");
+                    setMenu(null);
+                  }}
+                  hint="runnable"
+                >
+                  Python
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertBlock("```mermaid\nflowchart LR\n  A --> B\n```");
+                    setMenu(null);
+                  }}
+                >
+                  Diagram
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertBlock("```chart\nApples, 12\nPears, 7\nPlums, 19\n```");
+                    setMenu(null);
+                  }}
+                  hint="label, value"
+                >
+                  Chart
+                </MenuItem>
                 <Sep />
-                <MenuItem onClick={() => { wrap("~~"); setMenu(null); }}>Strikethrough</MenuItem>
-                <MenuItem onClick={() => { wrap("`"); setMenu(null); }}>Inline code</MenuItem>
-                <MenuItem onClick={() => { wrap("=="); setMenu(null); }}>Highlight</MenuItem>
-                <MenuItem onClick={() => { insertFootnote(); setMenu(null); }}>Footnote</MenuItem>
-                <MenuItem onClick={() => { wrap("[[", "]]"); setMenu(null); }} hint="link a note">Wiki link</MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    wrap("~~");
+                    setMenu(null);
+                  }}
+                >
+                  Strikethrough
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    wrap("`");
+                    setMenu(null);
+                  }}
+                >
+                  Inline code
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    wrap("==");
+                    setMenu(null);
+                  }}
+                >
+                  Highlight
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertFootnote();
+                    setMenu(null);
+                  }}
+                >
+                  Footnote
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    wrap("[[", "]]");
+                    setMenu(null);
+                  }}
+                  hint="link a note"
+                >
+                  Wiki link
+                </MenuItem>
                 <MenuItem
                   onClick={() => {
                     const toc = tocMarkdown(text);
@@ -2869,8 +3667,18 @@ ${EXPORT_HEAD}
                     else flash("Add ## headings first — the contents list is built from them");
                     setMenu(null);
                   }}
-                >Table of contents</MenuItem>
-                <MenuItem onClick={() => { insertBlock("<!-- notes:  -->"); setMenu(null); }} hint="presenter only">Speaker note</MenuItem>
+                >
+                  Table of contents
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    insertBlock("<!-- notes:  -->");
+                    setMenu(null);
+                  }}
+                  hint="presenter only"
+                >
+                  Speaker note
+                </MenuItem>
                 <MenuItem
                   onClick={() => {
                     const on = !hasTitlesDirective(text);
@@ -2924,8 +3732,12 @@ ${EXPORT_HEAD}
       )}
 
       {dragOver && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/50 backdrop-blur-sm">
-          <div className="sheet rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center">
+        <div
+          className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/50 backdrop-blur-sm"
+        >
+          <div
+            className="sheet rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center"
+          >
             <div className="text-base font-medium tracking-tight">Drop here</div>
             <div className="mt-0.5 text-xs text-muted-foreground">
               Images insert into this note at the cursor · documents open as a new note
@@ -2935,8 +3747,14 @@ ${EXPORT_HEAD}
       )}
 
       {toast && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3">
-          <div className="sheet max-w-xl rounded-full px-4 py-1.5 text-center text-[12px] text-foreground shadow-pop">{toast}</div>
+        <div
+          className="pointer-events-none fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3"
+        >
+          <div
+            className="sheet max-w-xl rounded-full px-4 py-1.5 text-center text-[12px] text-foreground shadow-pop"
+          >
+            {toast}
+          </div>
         </div>
       )}
 
@@ -2951,11 +3769,16 @@ ${EXPORT_HEAD}
 
       {actionToast && (
         <div className="fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3">
-          <div className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop">
+          <div
+            className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop"
+          >
             <span className="min-w-0">{actionToast.message}</span>
             {actionToast.actionLabel && actionToast.onAction && (
               <button
-                onClick={() => { actionToast.onAction?.(); setActionToast(null); }}
+                onClick={() => {
+                  actionToast.onAction?.();
+                  setActionToast(null);
+                }}
                 className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background"
               >
                 {actionToast.actionLabel}
@@ -2976,7 +3799,10 @@ ${EXPORT_HEAD}
         // The image toolbar: for a clicked image in a preview, or
         // for the image whose line holds the caret while writing.
         const caretImage =
-          !selectedImage && (mode === "write" || mode === "split" || (mode === "live" && liveEditing))
+          !selectedImage &&
+          (mode === "write" ||
+            mode === "split" ||
+            (mode === "live" && liveEditing))
             ? findImages(text).find(
                 (c) =>
                   selection[0] >= c.start &&
@@ -3000,7 +3826,10 @@ ${EXPORT_HEAD}
               onEdit={() => void editSelectedImage(activeImage)}
               onReplace={() => replaceSelectedImage(activeImage)}
               onRemove={() => removeImage(activeImage)}
-              onClose={() => { setSelectedImage(null); focusEditor(); }}
+              onClose={() => {
+                setSelectedImage(null);
+                focusEditor();
+              }}
             />
           </div>
         );
@@ -3009,15 +3838,16 @@ ${EXPORT_HEAD}
       {imageUrlDialog && (
         <ImageUrlDialog
           initialUrl={imageUrlDialog.initialUrl ?? ""}
-          onCancel={() => { setImageUrlDialog(null); focusEditor(); }}
+          onCancel={() => {
+            setImageUrlDialog(null);
+            focusEditor();
+          }}
           onEmbed={async (url) => {
             const target: InsertTarget =
               imageUrlDialog.slideIndex !== undefined
                 ? { kind: "slide", index: imageUrlDialog.slideIndex }
                 : defaultImageTarget();
-            const result = await insertImageFromUrl(
-              url, true, target, imageUrlDialog.replaceText,
-            );
+            const result = await insertImageFromUrl(url, true, target, imageUrlDialog.replaceText);
             if (result.ok) setImageUrlDialog(null);
             return result;
           }}
@@ -3033,16 +3863,31 @@ ${EXPORT_HEAD}
       )}
 
       {shareUrl && (
-        <section className="scrim fixed inset-0 z-[75] flex items-start justify-center px-3 pt-[14dvh]" onMouseDown={() => { setShareUrl(null); if (!exportOpen) focusEditor(); }}>
-          <div className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
+        <section
+          className="scrim fixed inset-0 z-[75] flex items-start justify-center px-3 pt-[14dvh]"
+          onMouseDown={() => {
+            setShareUrl(null);
+            if (!exportOpen) focusEditor();
+          }}
+        >
+          <div
+            className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
             <div className="font-serif text-[15px] font-semibold">Share link</div>
             <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
               This URL carries the note's full source text itself — comments and
               speaker notes included — and opens as a new note for the reader.
               Anyone with the link can read all of it.
-              {shareHasNotes ? " This note contains speaker notes; they travel in the link." : ""}
-              {shareHasImages ? " Embedded images do not travel in links — the reader sees a placeholder with its alt text." : ""}
-              {shareHasLinked ? " Linked images travel as URLs and load from their server for the reader." : ""}
+              {shareHasNotes
+                ? " This note contains speaker notes; they travel in the link."
+                : ""}
+              {shareHasImages
+                ? " Embedded images do not travel in links — the reader sees a placeholder with its alt text."
+                : ""}
+              {shareHasLinked
+                ? " Linked images travel as URLs and load from their server for the reader."
+                : ""}
             </p>
             <input
               readOnly
@@ -3055,8 +3900,12 @@ ${EXPORT_HEAD}
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <button
                 onClick={async () => {
-                  try { await navigator.clipboard.writeText(`${shareUrl}&view=article`); flash("Article link copied — opens in read view"); }
-                  catch { flash("Select the link and copy it manually"); }
+                  try {
+                    await navigator.clipboard.writeText(`${shareUrl}&view=article`);
+                    flash("Article link copied — opens in read view");
+                  } catch {
+                    flash("Select the link and copy it manually");
+                  }
                 }}
                 className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent"
               >
@@ -3064,8 +3913,12 @@ ${EXPORT_HEAD}
               </button>
               <button
                 onClick={async () => {
-                  try { await navigator.clipboard.writeText(`${shareUrl}&view=slides`); flash("Slideshow link copied — notes show as subtitles"); }
-                  catch { flash("Select the link and copy it manually"); }
+                  try {
+                    await navigator.clipboard.writeText(`${shareUrl}&view=slides`);
+                    flash("Slideshow link copied — notes show as subtitles");
+                  } catch {
+                    flash("Select the link and copy it manually");
+                  }
                 }}
                 className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent"
               >
@@ -3073,14 +3926,24 @@ ${EXPORT_HEAD}
               </button>
               <button
                 onClick={async () => {
-                  try { await navigator.clipboard.writeText(shareUrl); flash("Share link copied"); }
-                  catch { flash("Select the link and copy it manually"); }
+                  try {
+                    await navigator.clipboard.writeText(shareUrl);
+                    flash("Share link copied");
+                  } catch {
+                    flash("Select the link and copy it manually");
+                  }
                 }}
                 className="rounded-full bg-foreground px-4 py-1.5 text-[12px] font-medium text-background zet-trans hover:opacity-90"
               >
                 Copy link
               </button>
-              <button onClick={() => { setShareUrl(null); if (!exportOpen) focusEditor(); }} className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent">
+              <button
+                onClick={() => {
+                  setShareUrl(null);
+                  if (!exportOpen) focusEditor();
+                }}
+                className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium zet-trans hover:bg-accent"
+              >
                 Done
               </button>
             </div>
@@ -3092,8 +3955,15 @@ ${EXPORT_HEAD}
         <QuickOpen
           notes={notes}
           activeId={activeId}
-          onClose={() => { setQuickOpen(false); focusEditor(); }}
-          onOpenNote={(id) => { openNote(id); setQuickOpen(false); focusEditor(); }}
+          onClose={() => {
+            setQuickOpen(false);
+            focusEditor();
+          }}
+          onOpenNote={(id) => {
+            openNote(id);
+            setQuickOpen(false);
+            focusEditor();
+          }}
           onCommand={(cmd) => {
             setQuickOpen(false);
             if (cmd === "new") createNote("untitled.md", "# Untitled\n\n");
@@ -3105,7 +3975,10 @@ ${EXPORT_HEAD}
             else if (cmd === "settings") setSettingsOpen(true);
             else if (cmd === "share") void shareLink();
             else if (cmd === "snapshot") snapshot("manual");
-            else if (cmd === "templates") { setDocPanelSection("templates"); setDocPanelOpen(true); }
+            else if (cmd === "templates") {
+              setDocPanelSection("templates");
+              setDocPanelOpen(true);
+            }
           }}
         />
       )}
@@ -3114,7 +3987,10 @@ ${EXPORT_HEAD}
         <SearchPanel
           notes={notes}
           activeId={activeId}
-          onClose={() => { setSearchOpen(false); focusEditor(); }}
+          onClose={() => {
+            setSearchOpen(false);
+            focusEditor();
+          }}
           onJump={(noteId, at, len) => {
             if (noteId !== activeId) openNote(noteId);
             setSearchOpen(false);
@@ -3122,7 +3998,10 @@ ${EXPORT_HEAD}
           }}
           onReplaceAll={(query, replacement) => {
             const count = text.toLowerCase().split(query.toLowerCase()).length - 1;
-            if (!count) { flash("No matches in this note"); return; }
+            if (!count) {
+              flash("No matches in this note");
+              return;
+            }
             snapshot("before replace");
             setText(text.split(query).join(replacement));
             flash(`Replaced ${count} occurrence${count === 1 ? "" : "s"} in this note`);
@@ -3157,16 +4036,26 @@ ${EXPORT_HEAD}
 
       {learn && (
         <LearnMode
-          onClose={() => { setLearn(false); focusEditor(); }}
+          onClose={() => {
+            setLearn(false);
+            focusEditor();
+          }}
           onOpenGuide={openGuide}
-          onInsert={(snippet) => { insertBlock(snippet); setLearn(false); flash("Inserted example"); }}
+          onInsert={(snippet) => {
+            insertBlock(snippet);
+            setLearn(false);
+            flash("Inserted example");
+          }}
         />
       )}
 
       {editingImage && (
         <ImageEditor
           file={editingImage}
-          onCancel={() => { setEditingImage(null); setEditingImageTarget(null); }}
+          onCancel={() => {
+            setEditingImage(null);
+            setEditingImageTarget(null);
+          }}
           onConfirm={async (blob, name) => {
             const target = editingImageTarget;
             setEditingImage(null);
@@ -3213,7 +4102,10 @@ ${EXPORT_HEAD}
 
       {settingsOpen && (
         <SettingsPanel
-          onClose={() => { setSettingsOpen(false); focusEditor(); }}
+          onClose={() => {
+            setSettingsOpen(false);
+            focusEditor();
+          }}
           theme={theme}
           setTheme={setTheme}
           fontSize={fontSize}
@@ -3249,9 +4141,7 @@ ${EXPORT_HEAD}
           setAutoLayout={setAutoLayout}
           onCleanupImages={async () => {
             const all = await listImages().catch(() => []);
-            const used = new Set(
-              notes.flatMap((n) => imageHashesIn(n.text)),
-            );
+            const used = new Set(notes.flatMap((n) => imageHashesIn(n.text)));
             const orphans = all.filter((img) => !used.has(img.hash));
             return orphans;
           }}
@@ -3268,7 +4158,10 @@ ${EXPORT_HEAD}
 
       {exportOpen && (
         <ExportPanel
-          onClose={() => { setExportOpen(false); focusEditor(); }}
+          onClose={() => {
+            setExportOpen(false);
+            focusEditor();
+          }}
           escapeBlocked={shareUrl !== null}
           filename={`${baseName()}.md`}
           wordCount={stats.words}
@@ -3293,37 +4186,98 @@ ${EXPORT_HEAD}
       {docPanelOpen && (
         <DocumentPanel
           initialSection={docPanelSection}
-          onClose={() => { setDocPanelOpen(false); focusEditor(); }}
+          onClose={() => {
+            setDocPanelOpen(false);
+            focusEditor();
+          }}
           filename={filename}
           wordCount={stats.words}
           minutes={stats.minutes}
           templates={templates()}
           versions={versions}
-          onNewPage={() => { createNote("untitled.md", ""); setDocPanelOpen(false); markWelcomed(); flash("New note"); }}
-          onOpenSample={() => { createNote("zettel.md", SAMPLE); setDocPanelOpen(false); flash("Sample added as a new note"); }}
-          onOpenLearn={() => { setLearn(true); setDocPanelOpen(false); }}
-          onOpenPresentation={() => { setPresentation(true); setDocPanelOpen(false); }}
-          onOpenSettings={() => { setSettingsOpen(true); setDocPanelOpen(false); }}
-          onOpenFile={() => { fileInputRef.current?.click(); setDocPanelOpen(false); }}
-          onPickImage={() => { pickImage(); setDocPanelOpen(false); }}
+          onNewPage={() => {
+            createNote("untitled.md", "");
+            setDocPanelOpen(false);
+            markWelcomed();
+            flash("New note");
+          }}
+          onOpenSample={() => {
+            createNote("zettel.md", SAMPLE);
+            setDocPanelOpen(false);
+            flash("Sample added as a new note");
+          }}
+          onOpenLearn={() => {
+            setLearn(true);
+            setDocPanelOpen(false);
+          }}
+          onOpenPresentation={() => {
+            setPresentation(true);
+            setDocPanelOpen(false);
+          }}
+          onOpenSettings={() => {
+            setSettingsOpen(true);
+            setDocPanelOpen(false);
+          }}
+          onOpenFile={() => {
+            fileInputRef.current?.click();
+            setDocPanelOpen(false);
+          }}
+          onPickImage={() => {
+            pickImage();
+            setDocPanelOpen(false);
+          }}
           onPasteFromClipboard={async () => {
             try {
               const t = await navigator.clipboard.readText();
-              if (t) { createNote("pasted.md", t); flash("Pasted as a new note"); }
-            } catch { flash("Clipboard blocked"); }
+              if (t) {
+                createNote("pasted.md", t);
+                flash("Pasted as a new note");
+              }
+            } catch {
+              flash("Clipboard blocked");
+            }
             setDocPanelOpen(false);
           }}
-          onOpenExport={() => { setExportOpen(true); setDocPanelOpen(false); }}
-          onQuickMd={() => { void downloadMd(); setDocPanelOpen(false); }}
-          onQuickPdf={() => { void downloadPdf(); setDocPanelOpen(false); }}
-          onCopyMarkdown={() => { void copyMarkdown(); setDocPanelOpen(false); }}
-          onCopyRich={() => { void copyRich(); setDocPanelOpen(false); }}
-          onCopyShareLink={() => { void shareLink(); setDocPanelOpen(false); }}
-          onLoadTemplate={(t) => { createNote(`${t.id}.md`, t.body); setDocPanelOpen(false); flash(`${t.name} added as a new note`); }}
-          onRestoreVersion={(v) => { restore(v); setDocPanelOpen(false); }}
+          onOpenExport={() => {
+            setExportOpen(true);
+            setDocPanelOpen(false);
+          }}
+          onQuickMd={() => {
+            void downloadMd();
+            setDocPanelOpen(false);
+          }}
+          onQuickPdf={() => {
+            void downloadPdf();
+            setDocPanelOpen(false);
+          }}
+          onCopyMarkdown={() => {
+            void copyMarkdown();
+            setDocPanelOpen(false);
+          }}
+          onCopyRich={() => {
+            void copyRich();
+            setDocPanelOpen(false);
+          }}
+          onCopyShareLink={() => {
+            void shareLink();
+            setDocPanelOpen(false);
+          }}
+          onLoadTemplate={(t) => {
+            createNote(`${t.id}.md`, t.body);
+            setDocPanelOpen(false);
+            flash(`${t.name} added as a new note`);
+          }}
+          onRestoreVersion={(v) => {
+            restore(v);
+            setDocPanelOpen(false);
+          }}
           onDeleteVersion={(id) => setVersions((p) => p.filter((x) => x.id !== id))}
           onSnapshot={() => snapshot("manual")}
-          onInsertBlock={(snippet) => { insertBlock(snippet); setDocPanelOpen(false); flash("Inserted"); }}
+          onInsertBlock={(snippet) => {
+            insertBlock(snippet);
+            setDocPanelOpen(false);
+            flash("Inserted");
+          }}
         />
       )}
     </main>
@@ -3331,9 +4285,7 @@ ${EXPORT_HEAD}
 }
 
 /* ── Quick open (⌘K): notes and commands, keyboard first ──────── */
-function QuickOpen({
-  notes, activeId, onClose, onOpenNote, onCommand,
-}: {
+function QuickOpen({ notes, activeId, onClose, onOpenNote, onCommand }: {
   notes: Note[];
   activeId: string;
   onClose: () => void;
@@ -3384,7 +4336,12 @@ function QuickOpen({
       kind: "note" as const,
       id: n.id,
       label: noteTitle(n),
-      hint: n.id === activeId ? "current" : query && !noteTitle(n).toLowerCase().includes(query) ? noteSnippet(n.text).slice(0, 42) : n.name,
+      hint:
+        n.id === activeId
+          ? "current"
+          : query && !noteTitle(n).toLowerCase().includes(query)
+            ? noteSnippet(n.text).slice(0, 42)
+            : n.name,
     })),
     ...cmdHits.map((c) => ({ kind: "cmd" as const, id: c.id, label: c.label, hint: c.hint })),
   ];
@@ -3395,31 +4352,57 @@ function QuickOpen({
     else onCommand(item.id);
   };
   return (
-    <section className="scrim fixed inset-0 z-[65] flex items-start justify-center px-3 pt-[10dvh]" onMouseDown={onClose}>
-      <div className="sheet zet-rise w-full max-w-xl rounded-3xl p-3 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
+    <section
+      className="scrim fixed inset-0 z-[65] flex items-start justify-center px-3 pt-[10dvh]"
+      onMouseDown={onClose}
+    >
+      <div
+        className="sheet zet-rise w-full max-w-xl rounded-3xl p-3 shadow-pop"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <input
           autoFocus
           value={q}
-          onChange={(e) => { setQ(e.target.value); setSel(0); }}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setSel(0);
+          }}
           onKeyDown={(e) => {
             e.stopPropagation();
-            if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
-            else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-            else if (e.key === "Enter") { e.preventDefault(); choose(sel); }
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setSel((s) => Math.min(items.length - 1, s + 1));
+            }
+            else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setSel((s) => Math.max(0, s - 1));
+            }
+            else if (e.key === "Enter") {
+              e.preventDefault();
+              choose(sel);
+            }
             else if (e.key === "Escape") onClose();
           }}
           placeholder="Open a note or run a command…"
           aria-label="Quick open"
           className="w-full bg-transparent px-2 py-1.5 font-serif text-lg outline-none placeholder:text-muted-foreground/60"
         />
-        <div className="scroll-clean mt-2 max-h-[55dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2">
-          {items.length === 0 && <p className="px-2 py-3 text-[13px] text-muted-foreground">Nothing matches.</p>}
+        <div
+          className="scroll-clean mt-2 max-h-[55dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2"
+        >
+          {items.length === 0 && (
+            <p className="px-2 py-3 text-[13px] text-muted-foreground">
+              Nothing matches.
+            </p>
+          )}
           {items.map((item, i) => (
             <button
               key={`${item.kind}-${item.id}`}
               onMouseEnter={() => setSel(i)}
               onClick={() => choose(i)}
-              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left zet-trans ${i === sel ? "bg-muted" : ""}`}
+              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left zet-trans ${
+                i === sel ? "bg-muted" : ""
+              }`}
             >
               <span className="min-w-0 truncate text-[14px]">
                 {item.kind === "cmd" && <span className="mr-2 text-muted-foreground">›</span>}
@@ -3435,9 +4418,7 @@ function QuickOpen({
 }
 
 /* ── Search & replace across every note ───────────────────────── */
-function SearchPanel({
-  notes, activeId, onClose, onJump, onReplaceAll,
-}: {
+function SearchPanel({ notes, activeId, onClose, onJump, onReplaceAll }: {
   notes: Note[];
   activeId: string;
   onClose: () => void;
@@ -3449,25 +4430,46 @@ function SearchPanel({
   const [sel, setSel] = useState(0);
   const hits = useMemo(() => searchNotes(notes, q, 8).slice(0, 40), [notes, q]);
   return (
-    <section className="scrim fixed inset-0 z-[65] flex items-start justify-center px-3 pt-[10dvh]" onMouseDown={onClose}>
-      <div className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
+    <section
+      className="scrim fixed inset-0 z-[65] flex items-start justify-center px-3 pt-[10dvh]"
+      onMouseDown={onClose}
+    >
+      <div
+        className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center gap-2">
           <SearchIcon />
           <input
             autoFocus
             value={q}
-            onChange={(e) => { setQ(e.target.value); setSel(0); }}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setSel(0);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
-              else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)); }
-              else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-              else if (e.key === "Enter" && hits[sel]) onJump(hits[sel].note.id, hits[sel].at, q.trim().length);
+              else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSel((s) => Math.min(hits.length - 1, s + 1));
+              }
+              else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSel((s) => Math.max(0, s - 1));
+              }
+              else if (e.key === "Enter" && hits[sel])
+                onJump(hits[sel].note.id, hits[sel].at, q.trim().length);
             }}
             placeholder="Search all notes…"
             aria-label="Search all notes"
             className="min-w-0 flex-1 bg-transparent font-serif text-lg outline-none placeholder:text-muted-foreground/60"
           />
-          <button onClick={onClose} className="rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground">Esc</button>
+          <button
+            onClick={onClose}
+            className="rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+          >
+            Esc
+          </button>
         </div>
         <div className="mt-2 flex items-center gap-2">
           <input
@@ -3485,10 +4487,14 @@ function SearchPanel({
             Replace all
           </button>
         </div>
-        <div className="scroll-clean mt-3 max-h-[50dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2">
+        <div
+          className="scroll-clean mt-3 max-h-[50dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2"
+        >
           {q.trim().length < 2 && (
             <p className="px-1 py-3 text-[13px] text-muted-foreground">
-              Type at least two characters. Everything searched lives only in this browser — {notes.length} note{notes.length === 1 ? "" : "s"}.
+              Type at least two characters. Everything searched lives only in
+              this browser — {notes.length} note
+              {notes.length === 1 ? "" : "s"}.
             </p>
           )}
           {q.trim().length >= 2 && hits.length === 0 && (
@@ -3499,12 +4505,16 @@ function SearchPanel({
               key={`${h.note.id}-${h.at}-${i}`}
               onMouseEnter={() => setSel(i)}
               onClick={() => onJump(h.note.id, h.at, q.trim().length)}
-              className={`block w-full rounded-xl px-3 py-2 text-left zet-trans ${i === sel ? "bg-muted" : "hover:bg-muted/60"}`}
+              className={`block w-full rounded-xl px-3 py-2 text-left zet-trans ${
+                i === sel ? "bg-muted" : "hover:bg-muted/60"
+              }`}
             >
               <span className="text-[10px] uppercase tracking-wider text-primary">
                 {noteTitle(h.note)}{h.note.id === activeId ? " · this note" : ""}
               </span>
-              <span className="block truncate font-serif text-[14px] text-foreground/90">…{h.ctx}…</span>
+              <span className="block truncate font-serif text-[14px] text-foreground/90">
+                …{h.ctx}…
+              </span>
             </button>
           ))}
         </div>
@@ -3514,7 +4524,11 @@ function SearchPanel({
 }
 
 /* ── small UI helpers ─────────────────────────────────────────── */
-function IconBtn({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
+function IconBtn({ children, onClick, label }: {
+  children: React.ReactNode;
+  onClick: () => void;
+  label: string;
+}) {
   return (
     <button
       onClick={onClick}
@@ -3528,7 +4542,11 @@ function IconBtn({ children, onClick, label }: { children: React.ReactNode; onCl
 }
 
 function Popover({ children, onClose, alignRight, wide, tall }: {
-  children: React.ReactNode; onClose: () => void; alignRight?: boolean; wide?: boolean; tall?: boolean;
+  children: React.ReactNode;
+  onClose: () => void;
+  alignRight?: boolean;
+  wide?: boolean;
+  tall?: boolean;
 }) {
   useEffect(() => {
     const h = (e: MouseEvent) => {
@@ -3542,7 +4560,9 @@ function Popover({ children, onClose, alignRight, wide, tall }: {
     <div className="relative mx-auto w-full max-w-[1180px]">
       <div
         data-pop
-        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px] max-w-[calc(100vw-1rem)]" : "w-[220px]"} ${tall ? "scroll-clean max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain" : "overflow-hidden"} rounded-3xl p-1.5 text-[13px] shadow-pop`}
+        className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px] max-w-[calc(100vw-1rem)]" : "w-[220px]"} ${
+          tall ? "scroll-clean max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain" : "overflow-hidden"
+        } rounded-3xl p-1.5 text-[13px] shadow-pop`}
       >
         {children}
       </div>
@@ -3550,7 +4570,11 @@ function Popover({ children, onClose, alignRight, wide, tall }: {
   );
 }
 
-function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onClick: () => void; hint?: string }) {
+function MenuItem({ children, onClick, hint }: {
+  children: React.ReactNode;
+  onClick: () => void;
+  hint?: string;
+}) {
   return (
     <button
       onMouseDown={(e) => e.preventDefault()}
@@ -3563,11 +4587,21 @@ function MenuItem({ children, onClick, hint }: { children: React.ReactNode; onCl
   );
 }
 
-function Sep() { return <div className="my-0.5 h-px bg-border" />; }
-function MenuGroup({ children }: { children: React.ReactNode }) {
-  return <div className="px-2.5 pb-0 pt-1 text-[11px] font-medium uppercase leading-4 tracking-wider text-muted-foreground">{children}</div>;
+function Sep() {
+  return <div className="my-0.5 h-px bg-border" />;
 }
-function TB({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title: string }) {
+function MenuGroup({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="px-2.5 pb-0 pt-1 text-[11px] font-medium uppercase leading-4 tracking-wider text-muted-foreground">
+      {children}
+    </div>
+  );
+}
+function TB({ children, onClick, title }: {
+  children: React.ReactNode;
+  onClick: () => void;
+  title: string;
+}) {
   return (
     <button
       onMouseDown={(e) => e.preventDefault()}
@@ -3580,12 +4614,77 @@ function TB({ children, onClick, title }: { children: React.ReactNode; onClick: 
     </button>
   );
 }
-function TBSep() { return <span className="mx-0.5 h-5 w-px self-center bg-border" />; }
+function TBSep() {
+  return <span className="mx-0.5 h-5 w-px self-center bg-border" />;
+}
 
-function SearchIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>; }
-function DotsIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>; }
-function PresentIcon() { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4"/><path d="m8 20 4-4 4 4"/></svg>; }
-function LibraryIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>; }
+function SearchIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+function DotsIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <circle cx="5" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="19" cy="12" r="1.4" />
+    </svg>
+  );
+}
+function PresentIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M12 16v4" />
+      <path d="m8 20 4-4 4 4" />
+    </svg>
+  );
+}
+function LibraryIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
 
 function timeAgo(ts: number) {
   const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
@@ -3596,7 +4695,10 @@ function timeAgo(ts: number) {
 }
 
 function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string),
+  );
 }
 
 /* Share-link compression (#s2=). Old #s= links keep working; new

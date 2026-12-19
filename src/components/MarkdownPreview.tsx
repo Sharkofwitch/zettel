@@ -218,7 +218,9 @@ function readPreNode(node: any): { lang?: string; code: string } {
 
 function InlineCode({ children, className }: any) {
   return (
-    <code className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
+    <code
+      className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}
+    >
       {children}
     </code>
   );
@@ -253,8 +255,9 @@ function makeBlock(Tag: string) {
 }
 
 function Paragraph(props: any) {
-  const kids = (Array.isArray(props.children) ? props.children : [props.children])
-    .filter((c: any) => c !== null && c !== undefined && c !== "");
+  const kids = (Array.isArray(props.children) ? props.children : [props.children]).filter(
+    (c: any) => c !== null && c !== undefined && c !== "",
+  );
   const only = kids.length === 1 ? kids[0] : null;
   const imgProps = only?.props;
   if (imgProps && typeof imgProps.src === "string" && imgProps.title) {

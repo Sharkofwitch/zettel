@@ -36,10 +36,7 @@ import { ratioCss } from "@/lib/image-syntax";
 //   or re-decode it.
 // SVG renders only through <img>, so script inside it never runs.
 
-function knownAspect(
-  ratioAttr: string | undefined,
-  hash: string | undefined,
-): string | undefined {
+function knownAspect(ratioAttr: string | undefined, hash: string | undefined): string | undefined {
   const fromAttr = ratioCss(ratioAttr);
   if (fromAttr) return fromAttr;
   if (hash) {
@@ -75,9 +72,7 @@ export const ZettelImage = memo(function ZettelImage(
   // ratio on load and applying it then is exactly the layout
   // shift this component exists to prevent, so aspect never
   // changes after mount.
-  const [aspect, setAspect] = useState<string | undefined>(() =>
-    knownAspect(ratioAttr, hash),
-  );
+  const [aspect, setAspect] = useState<string | undefined>(() => knownAspect(ratioAttr, hash));
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   // Keep state in step when the reference itself changes (replace
@@ -166,8 +161,7 @@ export const ZettelImage = memo(function ZettelImage(
     // exported HTML alike. A cold zettel:// reference stays in
     // the markup so the exporter can inline it by src.
     const { onClick, className, title } = rest as any;
-    const local =
-      resolved?.startsWith("blob:") || resolved?.startsWith("data:");
+    const local = resolved?.startsWith("blob:") || resolved?.startsWith("data:");
     return (
       <span
         className={`zet-img-plate${className ? ` ${className}` : ""}`}
@@ -178,8 +172,7 @@ export const ZettelImage = memo(function ZettelImage(
           ...boxStyle,
           position: "relative",
           overflow: "hidden",
-          background:
-            "color-mix(in oklab, var(--muted) 55%, transparent)",
+          background: "color-mix(in oklab, var(--muted) 55%, transparent)",
           borderRadius: 14,
         }}
       >
@@ -235,8 +228,7 @@ export const ZettelImage = memo(function ZettelImage(
     );
   }
 
-  const local =
-    resolved.startsWith("blob:") || resolved.startsWith("data:");
+  const local = resolved.startsWith("blob:") || resolved.startsWith("data:");
   return (
     <img
       key={resolved}

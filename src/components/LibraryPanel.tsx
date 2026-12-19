@@ -40,7 +40,9 @@ export function LibraryPanel({
   const [tag, setTag] = useState<string | null>(initialTag ?? null);
   // Tag arrives as a prop, not a remount key: switching tags must
   // not lose the search query, scroll position or focus.
-  useEffect(() => { setTag(initialTag ?? null); }, [initialTag]);
+  useEffect(() => {
+    setTag(initialTag ?? null);
+  }, [initialTag]);
   const [tab, setTab] = useState<"notes" | "outline">("notes");
   // Inline two-step delete confirm. window.confirm was the old
   // gate and silently did nothing where native dialogs are
@@ -89,7 +91,9 @@ export function LibraryPanel({
               key={t}
               onClick={() => setTab(t)}
               className={`rounded-full px-3 py-1 capitalize zet-trans ${
-                tab === t ? "bg-background text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
+                tab === t
+                  ? "bg-background text-foreground shadow-soft"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {t}
@@ -146,7 +150,9 @@ export function LibraryPanel({
                     key={t}
                     onClick={() => setTag(tag === t ? null : t)}
                     className={`rounded-full px-2 py-0.5 text-[11px] zet-trans ${
-                      tag === t ? "bg-foreground text-background" : "bg-muted/60 text-muted-foreground hover:text-foreground"
+                      tag === t
+                        ? "bg-foreground text-background"
+                        : "bg-muted/60 text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     #{t} {count > 1 ? count : ""}
@@ -177,9 +183,11 @@ export function LibraryPanel({
                   </span>
                   <span className="mt-1 block text-[11px] tabular-nums text-muted-foreground/80">
                     {new Date(n.updatedAt).toLocaleDateString(undefined, {
-                      month: "short", day: "numeric",
+                      month: "short",
+                      day: "numeric",
                     })}
-                    {tagsOf(n.text).length > 0 && ` · ${tagsOf(n.text).map((t) => `#${t}`).join(" ")}`}
+                    {tagsOf(n.text).length > 0 &&
+                      ` · ${tagsOf(n.text).map((t) => `#${t}`).join(" ")}`}
                   </span>
                 </button>
                 {notes.length > 1 && confirmDeleteId !== n.id && (
@@ -195,7 +203,10 @@ export function LibraryPanel({
                 {confirmDeleteId === n.id && (
                   <span className="mt-2 flex items-center gap-1">
                     <button
-                      onClick={() => { setConfirmDeleteId(null); onDelete(n.id); }}
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        onDelete(n.id);
+                      }}
                       aria-label={`Confirm delete ${noteTitle(n)}`}
                       className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-medium text-white zet-trans hover:opacity-90"
                     >
@@ -244,7 +255,9 @@ export function LibraryPanel({
                 aria-current={activeHeadingLine === h.line ? "true" : undefined}
                 className={`block w-full truncate rounded-lg px-2 py-1 text-left zet-trans hover:bg-muted/60 ${
                   activeHeadingLine === h.line ? "bg-muted text-foreground" : "text-foreground/80"
-                } ${h.level === 1 ? "font-serif text-[14px] font-semibold" : "text-[13px]"}`}
+                } ${
+                  h.level === 1 ? "font-serif text-[14px] font-semibold" : "text-[13px]"
+                }`}
                 style={{ paddingLeft: `${8 + (h.level - 1) * 14}px` }}
               >
                 {h.title}

@@ -33,12 +33,22 @@ export async function getPyodide(): Promise<any> {
   return window.__pyodidePromise;
 }
 
-export async function runPython(code: string): Promise<{ stdout: string; result: string; error?: string }> {
+export async function runPython(
+  code: string,
+): Promise<{ stdout: string; result: string; error?: string }> {
   try {
     const pyodide = await getPyodide();
     let stdout = "";
-    pyodide.setStdout({ batched: (s: string) => { stdout += s + "\n"; } });
-    pyodide.setStderr({ batched: (s: string) => { stdout += s + "\n"; } });
+    pyodide.setStdout({
+      batched: (s: string) => {
+        stdout += s + "\n";
+      },
+    });
+    pyodide.setStderr({
+      batched: (s: string) => {
+        stdout += s + "\n";
+      },
+    });
     const result = await pyodide.runPythonAsync(code);
     return { stdout, result: result === undefined || result === null ? "" : String(result) };
   } catch (e: any) {

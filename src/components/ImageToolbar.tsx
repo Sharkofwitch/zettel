@@ -117,12 +117,15 @@ export function ImageToolbar({
         }
         onClick={() => openField("alt")}
       >
-        Alt{!value.alt && <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />}
+        Alt
+        {!value.alt && <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />}
       </button>
       <button
         type="button"
         className={`${btn} text-foreground/80`}
-        title={value.caption ? `Caption: ${value.caption}` : "Add a visible caption under the image"}
+        title={
+          value.caption ? `Caption: ${value.caption}` : "Add a visible caption under the image"
+        }
         onClick={() => openField("caption")}
       >
         Caption

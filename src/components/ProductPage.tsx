@@ -40,23 +40,38 @@ const FOCUS_PARAS = [
 
 const LIBRARY_NOTES: Note[] = [
   {
-    id: "pp-1", name: "on-quiet-tools.md", createdAt: 1735689600000, updatedAt: 1767225600000,
+    id: "pp-1",
+    name: "on-quiet-tools.md",
+    createdAt: 1735689600000,
+    updatedAt: 1767225600000,
     text: "# On quiet tools\n\nA page should hold a thought the way a plate holds a photograph. See [[Field notes]] and [[Reading list]]. #essay #tools",
   },
   {
-    id: "pp-2", name: "field-notes.md", createdAt: 1735689600000, updatedAt: 1767139200000,
+    id: "pp-2",
+    name: "field-notes.md",
+    createdAt: 1735689600000,
+    updatedAt: 1767139200000,
     text: "# Field notes\n\nLight over the viaduct, 7:40. The argument from [[On quiet tools]] holds outdoors too. #photo",
   },
   {
-    id: "pp-3", name: "reading-list.md", createdAt: 1735689600000, updatedAt: 1767052800000,
+    id: "pp-3",
+    name: "reading-list.md",
+    createdAt: 1735689600000,
+    updatedAt: 1767052800000,
     text: "# Reading list\n\n- Essays on attention\n- A history of the notebook\n- [[On quiet tools]], again #reading",
   },
   {
-    id: "pp-4", name: "talk.md", createdAt: 1735689600000, updatedAt: 1766966400000,
+    id: "pp-4",
+    name: "talk.md",
+    createdAt: 1735689600000,
+    updatedAt: 1766966400000,
     text: "# Talk — one text, two stages\n\nWrite the document. Present the document. #talk",
   },
   {
-    id: "pp-5", name: "problem-set.md", createdAt: 1735689600000, updatedAt: 1766880000000,
+    id: "pp-5",
+    name: "problem-set.md",
+    createdAt: 1735689600000,
+    updatedAt: 1766880000000,
     text: "# Problem set\n\nProve that the sum of the first n integers is n(n+1)/2. #math",
   },
 ];
@@ -135,7 +150,9 @@ function StartWriting({ large = false }: { large?: boolean }) {
     <a
       href="/?intent=new"
       className={`inline-flex items-center justify-center rounded-full bg-foreground font-medium text-background shadow-pop zet-trans hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${
-        large ? "min-h-[56px] px-12 py-4 text-base" : "min-h-[52px] px-8 py-3.5 text-[15px]"
+        large
+          ? "min-h-[56px] px-12 py-4 text-base"
+          : "min-h-[52px] px-8 py-3.5 text-[15px]"
       }`}
     >
       Start writing
@@ -262,8 +279,12 @@ function HeroPlate() {
             </div>
           ))}
           <div className="flex flex-1 flex-col items-start justify-end gap-1 pb-1 text-[13px] leading-snug text-[#bcae97]">
-            <span className="font-serif text-[17px] italic text-[#e8dcc2]">Next slide, same text.</span>
-            <span>{slides.length} slide{slides.length === 1 ? "" : "s"} · three dashes between them</span>
+            <span className="font-serif text-[17px] italic text-[#e8dcc2]">
+              Next slide, same text.
+            </span>
+            <span>
+              {slides.length} slide{slides.length === 1 ? "" : "s"} · three dashes between them
+            </span>
           </div>
         </div>
       </Stage>
@@ -495,7 +516,11 @@ export function ProductPage() {
       </div>
 
       {/* ── Hero: two sentences, then the product ───────────────── */}
-      <section data-pp-scene className="pp-pin pp-surface-ivory h-[150svh] sm:h-[168svh]" aria-label="Introduction">
+      <section
+        data-pp-scene
+        className="pp-pin pp-surface-ivory h-[150svh] sm:h-[168svh]"
+        aria-label="Introduction"
+      >
         <div className="pp-sticky flex flex-col px-5 pb-5 pt-20 sm:pt-24">
           {/* The hero words never fade: the plate carries the
               motion, the claim stays fully readable. */}
@@ -523,7 +548,12 @@ export function ProductPage() {
       </section>
 
       {/* ── Focus: the page becomes a sheet ─────────────────────── */}
-      <section id="write" data-pp-scene className="pp-pin pp-surface-sheet h-[150svh] sm:h-[175svh]" aria-label="Focus and typewriter">
+      <section
+        id="write"
+        data-pp-scene
+        className="pp-pin pp-surface-sheet h-[150svh] sm:h-[175svh]"
+        aria-label="Focus and typewriter"
+      >
         <div className="pp-sticky flex items-center px-5 pb-10 pt-28">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
@@ -593,7 +623,12 @@ export function ProductPage() {
       </section>
 
       {/* ── Library: two sheets, one event ──────────────────────── */}
-      <section id="library" data-pp-scene className="pp-pin pp-surface-ivory h-[145svh] sm:h-[160svh]" aria-label="Note library">
+      <section
+        id="library"
+        data-pp-scene
+        className="pp-pin pp-surface-ivory h-[145svh] sm:h-[160svh]"
+        aria-label="Note library"
+      >
         <div className="pp-sticky flex flex-col px-5 pb-6 pt-20 sm:pt-24">
           <div className="mx-auto w-full max-w-6xl shrink-0">
             <Eyebrow num="03">Library</Eyebrow>
@@ -679,7 +714,11 @@ export function ProductPage() {
       </section>
 
       {/* ── Horizontal: math, diagrams, code ────────────────────── */}
-      <section data-pp-scene className="pp-pin pp-surface-sheet h-[210svh] sm:h-[235svh]" aria-label="Maths, diagrams and code">
+      <section
+        data-pp-scene
+        className="pp-pin pp-surface-sheet h-[210svh] sm:h-[235svh]"
+        aria-label="Maths, diagrams and code"
+      >
         <div className="pp-sticky flex flex-col justify-center pb-8 pt-28">
           <div className="mx-auto w-full max-w-6xl px-5">
             <Eyebrow num="04">In the same text</Eyebrow>
@@ -726,7 +765,12 @@ export function ProductPage() {
       </section>
 
       {/* ── Present: the dark chapter ───────────────────────────── */}
-      <section id="present" data-pp-scene className="pp-pin pp-surface-ink h-[165svh] sm:h-[185svh]" aria-label="Presenting">
+      <section
+        id="present"
+        data-pp-scene
+        className="pp-pin pp-surface-ink h-[165svh] sm:h-[185svh]"
+        aria-label="Presenting"
+      >
         {/* One column that always fits the viewport: claim,
             caption, the slide fitted to the remaining height,
             thumbnails at a fixed height, the subtitle pill.
@@ -829,13 +873,37 @@ export function ProductPage() {
           </p>
           <div className="mt-14">
             {[
-              ["Print / PDF", "A typeset A4 page, images and diagrams embedded.", "Through the print dialog — choose “Save as PDF” there."],
-              [".pptx", "Editable slides in your theme; notes in the notes field.", "Code without syntax colours; diagrams and display math as named placeholders."],
+              [
+                "Print / PDF",
+                "A typeset A4 page, images and diagrams embedded.",
+                "Through the print dialog — choose “Save as PDF” there.",
+              ],
+              [
+                ".pptx",
+                "Editable slides in your theme; notes in the notes field.",
+                "Code without syntax colours; diagrams and display math as named placeholders.",
+              ],
               ["HTML", "One web page, images embedded.", "Math styling loads from a CDN."],
-              ["Markdown", "Plain .md, images inlined.", "Speaker notes travel unless you strip them."],
-              ["Bundle", "Every note, image, setting and snapshot in one file.", "The whole workspace, portable."],
-              ["Share link", "A URL that carries the text — as an article, or as a slideshow.", "Embedded images stay behind; opening never overwrites the reader’s notes."],
-              ["Room", "Write together through a relayed shared text.", "Anyone with the link can write; the last writer wins."],
+              [
+                "Markdown",
+                "Plain .md, images inlined.",
+                "Speaker notes travel unless you strip them.",
+              ],
+              [
+                "Bundle",
+                "Every note, image, setting and snapshot in one file.",
+                "The whole workspace, portable.",
+              ],
+              [
+                "Share link",
+                "A URL that carries the text — as an article, or as a slideshow.",
+                "Embedded images stay behind; opening never overwrites the reader’s notes.",
+              ],
+              [
+                "Room",
+                "Write together through a relayed shared text.",
+                "Anyone with the link can write; the last writer wins.",
+              ],
             ].map(([title, desc, note], i) => (
               <div
                 key={title}
@@ -857,7 +925,9 @@ export function ProductPage() {
       {/* ── Privacy: typography on ink ──────────────────────────── */}
       <section className="pp-surface-ink px-5 py-28 text-center sm:py-36" aria-label="Privacy">
         <Eyebrow num="07">Privacy</Eyebrow>
-        <p data-reveal className="zet-reveal pp-spec mt-8" aria-hidden="true">0 accounts. 0 uploads.</p>
+        <p data-reveal className="zet-reveal pp-spec mt-8" aria-hidden="true">
+          0 accounts. 0 uploads.
+        </p>
         <h2 data-reveal className="zet-reveal pp-display mx-auto mt-8 max-w-4xl text-balance">
           Your words stay on this device.
         </h2>
@@ -872,7 +942,10 @@ export function ProductPage() {
       </section>
 
       {/* ── Finale: one claim, one door ─────────────────────────── */}
-      <section className="pp-surface-ivory px-5 pb-16 pt-28 text-center sm:pt-36" aria-label="Start">
+      <section
+        className="pp-surface-ivory px-5 pb-16 pt-28 text-center sm:pt-36"
+        aria-label="Start"
+      >
         <h2 data-reveal className="zet-reveal pp-display">
           Less interface.
           <br />
@@ -886,7 +959,10 @@ export function ProductPage() {
         </p>
         <footer className="mx-auto mt-24 flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6 text-[13px] text-muted-foreground">
           <span className="font-serif text-[15px] font-semibold text-foreground">
-            zet-tel <span className="ml-2 font-sans text-[12px] font-normal text-muted-foreground">build 2026-12-19 · r4-product3</span>
+            zet-tel{" "}
+            <span className="ml-2 font-sans text-[12px] font-normal text-muted-foreground">
+              build 2026-12-19 · r4-product3
+            </span>
           </span>
           <span className="flex gap-5">
             <a href="/" onClick={markWelcomed} className="zet-trans hover:text-foreground">

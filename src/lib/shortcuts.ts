@@ -35,20 +35,56 @@ export type Shortcut = {
 
 export const SHORTCUTS: Shortcut[] = [
   { id: "quickOpen", keys: "⌘K", label: "Quick open — notes & commands", code: "KeyK", mod: true },
-  { id: "search", keys: "⇧⌘F", label: "Search & replace across notes", code: "KeyF", mod: true, shift: true },
+  {
+    id: "search",
+    keys: "⇧⌘F",
+    label: "Search & replace across notes",
+    code: "KeyF",
+    mod: true,
+    shift: true,
+  },
   { id: "newNote", keys: "⌥⌘N", label: "New note", code: "KeyN", mod: true, alt: true },
   { id: "library", keys: "⌘\\", label: "Show / hide library", code: "Backslash", mod: true },
   { id: "saveMd", keys: "⌘S", label: "Download markdown", code: "KeyS", mod: true },
-  { id: "snapshot", keys: "⇧⌘S", label: "Snapshot this note", code: "KeyS", mod: true, shift: true },
+  {
+    id: "snapshot",
+    keys: "⇧⌘S",
+    label: "Snapshot this note",
+    code: "KeyS",
+    mod: true,
+    shift: true,
+  },
   { id: "printPdf", keys: "⇧⌘P", label: "Print / PDF", code: "KeyP", mod: true, shift: true },
   { id: "present", keys: "F5", label: "Present as slides", code: "F5", mod: false },
-  { id: "cycleMode", keys: "⌥⌘P", label: "Cycle write · split · read · live", code: "KeyP", mod: true, alt: true },
+  {
+    id: "cycleMode",
+    keys: "⌥⌘P",
+    label: "Cycle write · split · read · live",
+    code: "KeyP",
+    mod: true,
+    alt: true,
+  },
   { id: "bold", keys: "⌘B", label: "Bold", code: "KeyB", mod: true, inEditor: true },
   { id: "italic", keys: "⌘I", label: "Italic", code: "KeyI", mod: true, inEditor: true },
-  { id: "link", keys: "⇧⌘K", label: "Insert link", code: "KeyK", mod: true, shift: true, inEditor: true },
+  {
+    id: "link",
+    keys: "⇧⌘K",
+    label: "Insert link",
+    code: "KeyK",
+    mod: true,
+    shift: true,
+    inEditor: true,
+  },
   { id: "focus", keys: "⌘.", label: "Focus mode", code: "Period", mod: true },
   { id: "typewriter", keys: "⌥⌘T", label: "Typewriter mode", code: "KeyT", mod: true, alt: true },
-  { id: "outline", keys: "⇧⌘O", label: "Show / hide outline", code: "KeyO", mod: true, shift: true },
+  {
+    id: "outline",
+    keys: "⇧⌘O",
+    label: "Show / hide outline",
+    code: "KeyO",
+    mod: true,
+    shift: true,
+  },
 ];
 
 export function shortcutKeys(id: ShortcutId): string {
@@ -60,7 +96,10 @@ export function shortcutKeys(id: ShortcutId): string {
 export function matchShortcut(e: KeyboardEvent): Shortcut | undefined {
   const mod = e.metaKey || e.ctrlKey;
   const sorted = [...SHORTCUTS].sort(
-    (a, b) => Number(b.shift ?? false) + Number(b.alt ?? false) - (Number(a.shift ?? false) + Number(a.alt ?? false)),
+    (a, b) =>
+      Number(b.shift ?? false) +
+      Number(b.alt ?? false) -
+      (Number(a.shift ?? false) + Number(a.alt ?? false)),
   );
   return sorted.find(
     (s) =>

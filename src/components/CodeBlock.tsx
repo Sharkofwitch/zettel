@@ -34,9 +34,13 @@ function getHljs() {
 
 // Map of friendly aliases -> hljs language names where they differ.
 const LANG_ALIAS: Record<string, string> = {
-  js: "javascript", jsx: "javascript",
-  ts: "typescript", tsx: "typescript",
-  sh: "bash", shell: "bash", zsh: "bash",
+  js: "javascript",
+  jsx: "javascript",
+  ts: "typescript",
+  tsx: "typescript",
+  sh: "bash",
+  shell: "bash",
+  zsh: "bash",
   py: "python",
   yml: "yaml",
   md: "markdown",
@@ -58,13 +62,22 @@ export async function prerenderHighlight(source: string): Promise<void> {
     const target = LANG_ALIAS[lang] ?? lang;
     if (target && hljs.getLanguage(target)) {
       try {
-        highlightCache.set(cacheKey(lang, code), hljs.highlight(code, { language: target, ignoreIllegals: true }).value);
+        highlightCache.set(
+          cacheKey(lang, code),
+          hljs.highlight(code, { language: target, ignoreIllegals: true }).value,
+        );
       } catch {}
     }
   }
 }
 
-export const CodeBlock = memo(function CodeBlock({ className, children, runnable = true, mermaidEnabled = true, highlight = true }: Props) {
+export const CodeBlock = memo(function CodeBlock({
+  className,
+  children,
+  runnable = true,
+  mermaidEnabled = true,
+  highlight = true,
+}: Props) {
   const lang = ((className ?? "").match(/language-([\w+-]+)/)?.[1] ?? "").toLowerCase();
   const code = useMemo(() => nodeToText(children).replace(/\n$/, ""), [children]);
   const [out, setOut] = useState<{ stdout: string; result: string; error?: string } | null>(null);
@@ -78,9 +91,13 @@ export const CodeBlock = memo(function CodeBlock({ className, children, runnable
     if (!highlight || hljsSync) return;
     let cancelled = false;
     getHljs()
-      .then(() => { if (!cancelled) setHljsReady(true); })
+      .then(() => {
+        if (!cancelled) setHljsReady(true);
+      })
       .catch(() => {});
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [highlight]);
   const highlighted = useMemo<string | null>(() => {
     if (!highlight || !code) return highlight ? "" : null;
@@ -93,7 +110,9 @@ export const CodeBlock = memo(function CodeBlock({ className, children, runnable
       if (target && hljsSync.getLanguage(target)) {
         html = hljsSync.highlight(code, { language: target, ignoreIllegals: true }).value;
       }
-    } catch { html = ""; }
+    } catch {
+      html = "";
+    }
     // Unknown or missing language stays plain: guessing a
     // language coloured ordinary prose as code.
     highlightCache.set(cacheKey(lang, code), html);
@@ -120,11 +139,16 @@ export const CodeBlock = memo(function CodeBlock({ className, children, runnable
   };
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch {}
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    } catch {}
   };
 
   // One quiet chip in the paper palette, whatever the language.
-  const langChip = "inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-[1.5px] font-mono text-[11px] tracking-wide text-muted-foreground";
+  const langChip =
+    "inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-[1.5px] font-mono text-[11px] tracking-wide text-muted-foreground";
 
   return (
     <div className="not-prose group/code my-5 overflow-hidden rounded-2xl border border-border bg-[var(--code-bg)] text-[var(--code-ink)] shadow-soft">
@@ -169,9 +193,13 @@ export const CodeBlock = memo(function CodeBlock({ className, children, runnable
             <pre className="whitespace-pre-wrap text-destructive">{out.error}</pre>
           ) : (
             <>
-              {out.stdout && <pre className="whitespace-pre-wrap text-foreground/90">{out.stdout}</pre>}
+              {out.stdout && (
+                <pre className="whitespace-pre-wrap text-foreground/90">{out.stdout}</pre>
+              )}
               {out.result && <pre className="whitespace-pre-wrap text-primary">⇒ {out.result}</pre>}
-              {!out.stdout && !out.result && <span className="text-muted-foreground">No output.</span>}
+              {!out.stdout && !out.result && (
+                <span className="text-muted-foreground">No output.</span>
+              )}
             </>
           )}
         </div>
@@ -180,7 +208,10 @@ export const CodeBlock = memo(function CodeBlock({ className, children, runnable
   );
 });
 
-
 function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+  return s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
+  );
 }

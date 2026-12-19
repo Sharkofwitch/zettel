@@ -27,7 +27,10 @@ export const SLIDE_THEMES: { id: SlideTheme; label: string }[] = [
   { id: "gold", label: "Gold wash" },
   { id: "sage", label: "Sage" },
 ];
-const THEME_COLORS: Record<SlideTheme, { bg: string; ink: string; muted: string; codeBg: string }> = {
+const THEME_COLORS: Record<
+  SlideTheme,
+  { bg: string; ink: string; muted: string; codeBg: string }
+> = {
   paper: { bg: "F7F2E9", ink: "2B2620", muted: "7A6F5F", codeBg: "F5EDDC" },
   evening: { bg: "171410", ink: "F0E8D8", muted: "BCAE97", codeBg: "262019" },
   gold: { bg: "F3E7CF", ink: "33291A", muted: "6F5C3D", codeBg: "EEE0C2" },
@@ -53,10 +56,7 @@ export function hasTitlesDirective(source: string): boolean {
 }
 
 export function withTitlesDirective(source: string, on: boolean): string {
-  const without = source.replace(
-    /^[ \t]*<!--\s*slides:\s*titles\s*-->[ \t]*\n?/m,
-    "",
-  );
+  const without = source.replace(/^[ \t]*<!--\s*slides:\s*titles\s*-->[ \t]*\n?/m, "");
   return on ? `<!-- slides: titles -->\n${without.replace(/^\n+/, "")}` : without;
 }
 
@@ -78,10 +78,7 @@ function titlesDeckChunks(source: string): string[] | null {
     if (block.kind === "heading" && (block.level ?? 9) <= 2) {
       current = { content: [block.source], notes: [] };
       chunks.push(current);
-    } else if (
-      block.kind === "paragraph" &&
-      /^<!--\s*(layout|notes?):/.test(block.source.trim())
-    ) {
+    } else if (block.kind === "paragraph" && /^<!--\s*(layout|notes?):/.test(block.source.trim())) {
       // Directives and explicit notes keep their meaning; they are
       // not paragraphs the speaker reads aloud.
       ensure().content.push(block.source);
@@ -155,7 +152,11 @@ export function splitSlides(source: string, autoLayout = true): Slide[] {
   // pause and stays; leading/trailing empties are discarded, so
   // the slide count matches the breaks the writer typed.
   let raws = chunks
-    .map((c, i) => ({ raw: c.join("\n"), keep: c.join("\n").trim() !== "" || (sawBreak && i > 0 && i < chunks.length - 1) }))
+    .map((c, i) => ({
+      raw: c.join("\n"),
+      keep:
+        c.join("\n").trim() !== "" || (sawBreak && i > 0 && i < chunks.length - 1),
+    }))
     .filter((c) => c.keep)
     .map((c) => c.raw.trim());
   if (!sawBreak && raws.length === 1 && raws[0]) {
@@ -215,12 +216,7 @@ export function appendImageToSlide(
       if (!inFence && /^#{1,2}\s+/.test(lines[i].trim())) {
         seen++;
         if (seen === slideIndex) {
-          return [
-            ...lines.slice(0, i + 1),
-            "",
-            imageMarkdown,
-            ...lines.slice(i + 1),
-          ].join("\n");
+          return [...lines.slice(0, i + 1), "", imageMarkdown, ...lines.slice(i + 1)].join("\n");
         }
       }
     }
@@ -320,17 +316,9 @@ export async function exportPptx(
     const n = index + 1;
     if (c.long) warnings.push(`Slide ${n} is long — its text may overflow the slide.`);
 
-    const addText = (
-      text: string,
-      opts: Record<string, unknown>,
-    ) => {
+    const addText = (text: string, opts: Record<string, unknown>) => {
       if (!text.trim()) return;
-      slide.addText(text, {
-        fontFace: "Georgia",
-        color: themeColors.ink,
-        valign: "top",
-        ...opts,
-      });
+      slide.addText(text, { fontFace: "Georgia", color: themeColors.ink, valign: "top", ...opts });
     };
 
     const blockText = (b: SlideBlock): string => {
@@ -371,7 +359,10 @@ export async function exportPptx(
                 },
               ],
               {
-                x: zone.x, y, w: zone.w, h,
+                x: zone.x,
+                y,
+                w: zone.w,
+                h,
                 barDir: "bar",
                 chartColors: [GOLD],
                 catAxisLabelColor: themeColors.ink,
@@ -403,7 +394,10 @@ export async function exportPptx(
           );
           const h = Math.min(0.42 * rows.length, zone.y + zone.h - y);
           slide.addTable(rows, {
-            x: zone.x, y, w: zone.w, h,
+            x: zone.x,
+            y,
+            w: zone.w,
+            h,
             border: { type: "solid", color: "D8CBB2", pt: 0.75 },
           });
           y += h + 0.25;
@@ -418,8 +412,14 @@ export async function exportPptx(
             `Slide ${n}: ${b.kind === "diagram" ? "a diagram" : "display math"} travels as a placeholder in .pptx.`,
           );
           addText(label, {
-            x: zone.x, y, w: zone.w, h: 0.6,
-            fontSize: 16, italic: true, color: themeColors.muted, align: opts.align ?? "left",
+            x: zone.x,
+            y,
+            w: zone.w,
+            h: 0.6,
+            fontSize: 16,
+            italic: true,
+            color: themeColors.muted,
+            align: opts.align ?? "left",
           });
           y += 0.75;
           continue;
@@ -428,12 +428,20 @@ export async function exportPptx(
           const lines = b.text.split("\n");
           const h = Math.min(lines.length * 0.3 + 0.3, zone.y + zone.h - y);
           slide.addShape("rect", {
-            x: zone.x, y, w: zone.w, h,
-            fill: { color: themeColors.codeBg }, line: { color: "D8CBB2", pt: 0.75 },
+            x: zone.x,
+            y,
+            w: zone.w,
+            h,
+            fill: { color: themeColors.codeBg },
+            line: { color: "D8CBB2", pt: 0.75 },
           });
           addText(b.text, {
-            x: zone.x + 0.2, y: y + 0.12, w: zone.w - 0.4, h: h - 0.2,
-            fontSize: Math.round(15 * c.scale), fontFace: "Consolas",
+            x: zone.x + 0.2,
+            y: y + 0.12,
+            w: zone.w - 0.4,
+            h: h - 0.2,
+            fontSize: Math.round(15 * c.scale),
+            fontFace: "Consolas",
           });
           y += h + 0.2;
           continue;
@@ -452,7 +460,10 @@ export async function exportPptx(
           .reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
         const h = Math.min(estLines * (size / 54) + 0.18, zone.y + zone.h - y);
         addText(text, {
-          x: zone.x, y, w: zone.w, h,
+          x: zone.x,
+          y,
+          w: zone.w,
+          h,
           fontSize: size,
           bold: b.kind === "heading",
           italic: b.kind === "quote",
@@ -475,7 +486,10 @@ export async function exportPptx(
       if (data) {
         slide.addImage({
           data,
-          x: zone.x, y: zone.y, w: zone.w, h: zone.h,
+          x: zone.x,
+          y: zone.y,
+          w: zone.w,
+          h: zone.h,
           sizing: { type: sizing, w: zone.w, h: zone.h },
         });
       } else {
@@ -483,8 +497,14 @@ export async function exportPptx(
           `Slide ${n}: image "${b.image?.alt || src}" could not be embedded — placeholder written.`,
         );
         addText(`[image: ${b.image?.alt || "missing"}]`, {
-          x: zone.x, y: zone.y + zone.h / 2 - 0.25, w: zone.w, h: 0.5,
-          fontSize: 16, italic: true, color: themeColors.muted, align: "center",
+          x: zone.x,
+          y: zone.y + zone.h / 2 - 0.25,
+          w: zone.w,
+          h: 0.5,
+          fontSize: 16,
+          italic: true,
+          color: themeColors.muted,
+          align: "center",
         });
       }
     };
@@ -506,8 +526,13 @@ export async function exportPptx(
         break;
       case "title": {
         addText(c.title?.text ?? s.title, {
-          x: 1.2, y: 2.4, w: 10.9, h: 1.8,
-          fontSize: 60, bold: true, align: "center",
+          x: 1.2,
+          y: 2.4,
+          w: 10.9,
+          h: 1.8,
+          fontSize: 60,
+          bold: true,
+          align: "center",
         });
         stackBlocks(c.main, { x: 2.2, y: 4.3, w: 8.9, h: 1.6 }, 24, { align: "center" });
         break;
@@ -518,7 +543,10 @@ export async function exportPptx(
         }
         if (c.overlay.length) {
           slide.addShape("rect", {
-            x: 0, y: 5.55, w: 13.33, h: 1.95,
+            x: 0,
+            y: 5.55,
+            w: 13.33,
+            h: 1.95,
             fill: { color: "171410", transparency: 32 },
             line: { type: "none" },
           });
@@ -544,8 +572,14 @@ export async function exportPptx(
         if (c.image) await addImageBlock(c.image, imageZone);
         if (c.image?.image?.caption) {
           addText(c.image.image.caption, {
-            x: imageZone.x, y: 6.45, w: imageZone.w, h: 0.4,
-            fontSize: 13, italic: true, color: themeColors.muted, align: "center",
+            x: imageZone.x,
+            y: 6.45,
+            w: imageZone.w,
+            h: 0.4,
+            fontSize: 13,
+            italic: true,
+            color: themeColors.muted,
+            align: "center",
           });
         }
         const blocks = c.title && !c.main.includes(c.title)
@@ -563,13 +597,21 @@ export async function exportPptx(
       case "quote": {
         if (c.title) {
           addText(c.title.text, {
-            x: 1.6, y: 1.1, w: 10.1, h: 0.6,
-            fontSize: 18, color: themeColors.muted,
+            x: 1.6,
+            y: 1.1,
+            w: 10.1,
+            h: 0.6,
+            fontSize: 18,
+            color: themeColors.muted,
           });
         }
         slide.addShape("rect", {
-          x: 1.6, y: 2.0, w: 0.06, h: 3.4,
-          fill: { color: GOLD }, line: { type: "none" },
+          x: 1.6,
+          y: 2.0,
+          w: 0.06,
+          h: 3.4,
+          fill: { color: GOLD },
+          line: { type: "none" },
         });
         stackBlocks(c.main, { x: 1.95, y: 2.0, w: 9.8, h: 4.2 }, 30);
         break;
@@ -578,11 +620,7 @@ export async function exportPptx(
       case "table":
       case "chart": {
         addTitle();
-        stackBlocks(
-          c.main.filter((b) => b !== c.title),
-          { x: 0.9, y: 1.85, w: 11.5, h: 5.1 },
-          20,
-        );
+        stackBlocks(c.main.filter((b) => b !== c.title), { x: 0.9, y: 1.85, w: 11.5, h: 5.1 }, 20);
         break;
       }
       case "list": {
@@ -590,11 +628,7 @@ export async function exportPptx(
         const listBlock = c.main.find((b) => b.kind === "list");
         const count = listBlock?.items?.length ?? 0;
         const base = count <= 3 ? 34 : count <= 7 ? 28 : 22;
-        stackBlocks(
-          c.main.filter((b) => b !== c.title),
-          { x: 0.9, y: 1.9, w: 11.5, h: 5.0 },
-          base,
-        );
+        stackBlocks(c.main.filter((b) => b !== c.title), { x: 0.9, y: 1.9, w: 11.5, h: 5.0 }, base);
         break;
       }
       default: {
@@ -605,16 +639,22 @@ export async function exportPptx(
           const first = blocks[0];
           if (first?.kind === "heading") {
             addText(first.text, {
-              x: 1.2, y: 0.7, w: 10.9, h: 1.2,
-              fontSize: Math.round(42 * c.scale), bold: true, align: "center",
-            });
-            stackBlocks(blocks.slice(1), { x: 1.6, y: 2.1, w: 10.1, h: 4.8 }, 22, {
+              x: 1.2,
+              y: 0.7,
+              w: 10.9,
+              h: 1.2,
+              fontSize: Math.round(42 * c.scale),
+              bold: true,
               align: "center",
             });
+            stackBlocks(
+              blocks.slice(1),
+              { x: 1.6, y: 2.1, w: 10.1, h: 4.8 },
+              22,
+              { align: "center" },
+            );
           } else {
-            stackBlocks(blocks, { x: 1.6, y: 1.0, w: 10.1, h: 5.9 }, 22, {
-              align: "center",
-            });
+            stackBlocks(blocks, { x: 1.6, y: 1.0, w: 10.1, h: 5.9 }, 22, { align: "center" });
           }
           // Images inside a stack still travel.
           for (const b of blocks.filter((x) => x.kind === "image")) {
@@ -622,11 +662,7 @@ export async function exportPptx(
           }
         } else {
           addTitle();
-          stackBlocks(
-            c.main.filter((b) => b !== c.title),
-            { x: 0.9, y: 1.9, w: 10.2, h: 5.0 },
-            23,
-          );
+          stackBlocks(c.main.filter((b) => b !== c.title), { x: 0.9, y: 1.9, w: 10.2, h: 5.0 }, 23);
         }
       }
     }
@@ -660,11 +696,7 @@ export function setSlideLayout(
             .slice(i + 1)
             .join("\n")
             .replace(/^[ \t]*<!--\s*layout:\s*[a-z-]+\s*-->[ \t]*\n?/m, "");
-          return [
-            ...lines.slice(0, i + 1),
-            `<!-- layout: ${layout} -->`,
-            rest,
-          ].join("\n");
+          return [...lines.slice(0, i + 1), `<!-- layout: ${layout} -->`, rest].join("\n");
         }
       }
     }

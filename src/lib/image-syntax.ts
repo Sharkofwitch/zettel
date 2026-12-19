@@ -58,7 +58,9 @@ const WIDTH_PRESETS: Record<string, string> = {
   full: "100%",
 };
 
-export function parseAttrs(raw: string | undefined): { width?: string; align?: ImageAlign; ratio?: string } {
+export function parseAttrs(
+  raw: string | undefined,
+): { width?: string; align?: ImageAlign; ratio?: string } {
   const out: { width?: string; align?: ImageAlign; ratio?: string } = {};
   if (!raw) return out;
   for (const part of raw.trim().split(/\s+/)) {

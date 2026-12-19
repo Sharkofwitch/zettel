@@ -109,9 +109,7 @@ describe("slide classification", () => {
 
 describe("slide splitting", () => {
   test("--- separates slides, notes stay with their slide", () => {
-    const slides = splitSlides(
-      "# One\n\n<!-- notes: first cue -->\n\n---\n\n## Two\n\nBody.",
-    );
+    const slides = splitSlides("# One\n\n<!-- notes: first cue -->\n\n---\n\n## Two\n\nBody.");
     expect(slides).toHaveLength(2);
     expect(slides[0].notes).toContain("first cue");
     expect(slides[0].body).not.toContain("first cue");
@@ -137,10 +135,7 @@ describe("slide splitting", () => {
 describe("charts and notes", () => {
   test("chart rows parse with a header", () => {
     const chart = parseChartData("Month, Value\nJan, 3\nFeb, 5");
-    expect(chart?.rows).toEqual([
-      { label: "Jan", value: 3 },
-      { label: "Feb", value: 5 },
-    ]);
+    expect(chart?.rows).toEqual([{ label: "Jan", value: 3 }, { label: "Feb", value: 5 }]);
     expect(parseChartData("just words")).toBeNull();
   });
 

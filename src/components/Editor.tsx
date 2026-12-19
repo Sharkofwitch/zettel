@@ -66,7 +66,12 @@ const FILLER = new Set([
   "einfach", "halt", "eben", "quasi", "irgendwie",
 ]);
 
-function tokenizeLine(line: string, at: number, inFence: boolean, styleCheck: boolean): Token[] {
+function tokenizeLine(
+  line: string,
+  at: number,
+  inFence: boolean,
+  styleCheck: boolean,
+): Token[] {
   if (inFence) return [{ text: line, cls: "src-code", at }];
   const tokens: Token[] = [];
   let rest = line;
@@ -98,18 +103,29 @@ function tokenizeLine(line: string, at: number, inFence: boolean, styleCheck: bo
   for (const m of rest.matchAll(inline)) {
     const i = m.index ?? 0;
     if (i > last) pushProse(rest.slice(last, i));
-    const cls = m[1] ? "src-code-inline"
-      : m[2] || m[3] ? "src-strong"
-      : m[4] || m[5] ? "src-em"
-      : m[6] ? "src-strike"
-      : m[7] ? "src-highlight"
-      : m[8] ? "src-image"
-      : m[9] ? "src-wiki"
-      : m[10] ? "src-link"
-      : m[11] ? "src-footnote"
-      : m[12] ? "src-math"
-      : m[13] ? "src-tag"
-      : "src-html";
+    const cls = m[1]
+      ? "src-code-inline"
+      : m[2] || m[3]
+        ? "src-strong"
+        : m[4] || m[5]
+          ? "src-em"
+          : m[6]
+            ? "src-strike"
+            : m[7]
+              ? "src-highlight"
+              : m[8]
+                ? "src-image"
+                : m[9]
+                  ? "src-wiki"
+                  : m[10]
+                    ? "src-link"
+                    : m[11]
+                      ? "src-footnote"
+                      : m[12]
+                        ? "src-math"
+                        : m[13]
+                          ? "src-tag"
+                          : "src-html";
     push(m[0], cls);
     last = i + m[0].length;
   }
@@ -180,11 +196,7 @@ const BackdropLine = memo(function BackdropLine({
   sentence: [number, number] | null;
 }) {
   return (
-    <div
-      data-line
-      className="zet-editor-line"
-      style={{ opacity: dimmed ? 0.26 : 1 }}
-    >
+    <div data-line className="zet-editor-line" style={{ opacity: dimmed ? 0.26 : 1 }}>
       {line.tokens.length === 0 ? (
         " "
       ) : (
@@ -231,7 +243,14 @@ export function applyEdit(
 }
 
 const PAIRS: Record<string, string> = {
-  "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`", "*": "*", _: "_",
+  "(": ")",
+  "[": "]",
+  "{": "}",
+  '"': '"',
+  "'": "'",
+  "`": "`",
+  "*": "*",
+  _: "_",
 };
 
 export function Editor(p: EditorProps) {
@@ -268,11 +287,19 @@ export function Editor(p: EditorProps) {
   );
 
   const padTop = p.embedded
-    ? p.typewriter ? "176px" : "14px"
-    : p.typewriter ? "42dvh" : `${PAD_TOP}px`;
+    ? p.typewriter
+      ? "176px"
+      : "14px"
+    : p.typewriter
+      ? "42dvh"
+      : `${PAD_TOP}px`;
   const padBottom = p.embedded
-    ? p.typewriter ? "176px" : "14px"
-    : p.typewriter ? "46dvh" : "38dvh";
+    ? p.typewriter
+      ? "176px"
+      : "14px"
+    : p.typewriter
+      ? "46dvh"
+      : "38dvh";
   const fontFamily = p.serif ? "var(--font-serif)" : "var(--font-mono)";
   const sharedStyle: React.CSSProperties = {
     fontSize: `${p.fontSize}px`,
@@ -464,10 +491,21 @@ export function Editor(p: EditorProps) {
     // jumps (Ctrl/Cmd+Home/End). The caret effect does the actual
     // scrolling once the mirror reflects the new position.
     if (
-      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(e.key)
+      [
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
+      ].includes(e.key)
     ) {
-      if (p.typewriter) { wantCentre.current = true; wantCentreInstant.current = true; }
-      else if (p.focus) wantVisible.current = true;
+      if (p.typewriter) {
+        wantCentre.current = true;
+        wantCentreInstant.current = true;
+      } else if (p.focus) wantVisible.current = true;
     }
 
     if (e.key === "Tab") {
@@ -550,7 +588,10 @@ export function Editor(p: EditorProps) {
 
   return (
     <div className="relative h-full min-h-0">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
         <div
           ref={backdropInnerRef}
           className="zet-source-backdrop whitespace-pre-wrap"
@@ -588,7 +629,19 @@ export function Editor(p: EditorProps) {
           // animation between repeats and the line drifted off
           // centre. Re-centre on keyup, when the mirror and the
           // native scroll have both settled.
-          if (p.typewriter && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(e.key)) {
+          if (
+            p.typewriter &&
+            [
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Home",
+              "End",
+              "PageUp",
+              "PageDown",
+            ].includes(e.key)
+          ) {
             requestAnimationFrame(() => centreCaret(true));
           }
         }}

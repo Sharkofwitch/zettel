@@ -29,14 +29,24 @@ export type SlideLayoutName =
   | "stack";
 
 export const LAYOUT_NAMES: SlideLayoutName[] = [
-  "blank", "title", "title-text", "split-left", "split-right",
-  "image-full", "two-column", "quote", "code", "table", "chart", "list", "stack",
+  "blank", "title", "title-text", "split-left", "split-right", "image-full",
+  "two-column", "quote", "code", "table", "chart", "list", "stack",
 ];
 
 export type SlideBlock = {
   kind:
-    | "heading" | "paragraph" | "list" | "quote" | "code" | "diagram"
-    | "math" | "table" | "chart" | "image" | "rule" | "column-break";
+    | "heading"
+    | "paragraph"
+    | "list"
+    | "quote"
+    | "code"
+    | "diagram"
+    | "math"
+    | "table"
+    | "chart"
+    | "image"
+    | "rule"
+    | "column-break";
   /** Exact source slice, so zones render through the real pipeline. */
   source: string;
   /** Plain text, for geometry estimates and the .pptx export. */
@@ -137,23 +147,23 @@ export function extractSlideMeta(raw: string): {
           pi % 2 === 1
             ? part
             : part.replace(/<!--([\s\S]*?)-->/g, (_whole, inner: string) => {
-        const note = inner.match(/^\s*notes?:\s*([\s\S]*)$/i);
-        if (note) {
-          if (note[1].trim()) notes.push(note[1].trim());
-          return "";
-        }
-        const dir = inner.match(/^\s*layout:\s*([a-z-]+)\s*$/i);
-        if (dir) {
-          const value = dir[1].toLowerCase();
-          if (value === "auto") directive = "auto";
-          else if ((LAYOUT_NAMES as string[]).includes(value)) {
-            directive = value as SlideLayoutName;
-          } else {
-            directiveIgnored = value;
-          }
-          return "";
-        }
-        if (/^\s*column\s*$/i.test(inner)) return "\u0001column\u0001";
+                const note = inner.match(/^\s*notes?:\s*([\s\S]*)$/i);
+                if (note) {
+                  if (note[1].trim()) notes.push(note[1].trim());
+                  return "";
+                }
+                const dir = inner.match(/^\s*layout:\s*([a-z-]+)\s*$/i);
+                if (dir) {
+                  const value = dir[1].toLowerCase();
+                  if (value === "auto") directive = "auto";
+                  else if ((LAYOUT_NAMES as string[]).includes(value)) {
+                    directive = value as SlideLayoutName;
+                  } else {
+                    directiveIgnored = value;
+                  }
+                  return "";
+                }
+                if (/^\s*column\s*$/i.test(inner)) return "\u0001column\u0001";
                 // Any other comment is invisible metadata, as before.
                 return "";
               }),
@@ -188,7 +198,10 @@ export function slideBlocks(body: string): SlideBlock[] {
   while (i < lines.length) {
     const line = lines[i];
     const trimmed = line.trim();
-    if (!trimmed) { i++; continue; }
+    if (!trimmed) {
+      i++;
+      continue;
+    }
     if (trimmed === "\u0001column\u0001") {
       push({ kind: "column-break", source: "", text: "" });
       i++;
@@ -326,9 +339,15 @@ export function slideBlocks(body: string): SlideBlock[] {
     const para: string[] = [];
     while (i < lines.length && lines[i].trim() !== "") {
       const l = lines[i].trim();
-      if (i > start && (/^(#{1,6})\s+/.test(l) || /^\s*>/.test(lines[i]) ||
-          /^\s*(```|~~~)/.test(lines[i]) || parseImageLine(l) ||
-          l === "\u0001column\u0001")) break;
+      if (
+        i > start &&
+        (/^(#{1,6})\s+/.test(l) ||
+          /^\s*>/.test(lines[i]) ||
+          /^\s*(```|~~~)/.test(lines[i]) ||
+          parseImageLine(l) ||
+          l === "\u0001column\u0001")
+      )
+        break;
       para.push(lines[i]);
       i++;
     }
@@ -409,15 +428,16 @@ function balanceColumns(blocks: SlideBlock[]): [SlideBlock[], SlideBlock[]] {
       ordered: blocks[0].ordered,
       chars: slice.join("").length,
     });
-    return [ [mk(items.slice(0, half))], [mk(items.slice(half))] ];
+    return [[mk(items.slice(0, half))], [mk(items.slice(half))]];
   }
   let best = 1;
   let bestDiff = Infinity;
   for (let cut = 1; cut < blocks.length; cut++) {
-    const diff = Math.abs(
-      estLines(blocks.slice(0, cut), 34) - estLines(blocks.slice(cut), 34),
-    );
-    if (diff < bestDiff) { bestDiff = diff; best = cut; }
+    const diff = Math.abs(estLines(blocks.slice(0, cut), 34) - estLines(blocks.slice(cut), 34));
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = cut;
+    }
   }
   return [blocks.slice(0, best), blocks.slice(best)];
 }
@@ -476,7 +496,8 @@ function classifyAuto(blocks: SlideBlock[]): {
     const textBlocks = visible.filter((b) => b !== images[0]);
     const chars = textBlocks.reduce((n, b) => n + b.text.length, 0);
     const kindsOk = textBlocks.every((b) =>
-      ["heading", "paragraph", "list", "quote"].includes(b.kind));
+      ["heading", "paragraph", "list", "quote"].includes(b.kind),
+    );
     if (kindsOk && chars <= 700 && estLines(textBlocks, 34) <= 11) {
       const imageFirst = visible.indexOf(images[0]) < visible.findIndex((b) => b !== images[0]);
       return done(imageFirst ? "split-left" : "split-right", textBlocks, { image: images[0] });
@@ -563,7 +584,8 @@ function forcedLayout(
     case "split-right":
       return { layout, title, main: visible.filter((b) => b !== image), image, overlay: [] };
     case "two-column": {
-      const cols = splitColumns(blocks.filter((b) => b !== title)) ??
+      const cols =
+        splitColumns(blocks.filter((b) => b !== title)) ??
         balanceColumns(rest.length ? rest : visible);
       return { layout, title, main: [], columns: cols, overlay: [] };
     }
@@ -634,7 +656,9 @@ export function classifySlide(raw: string, autoLayout = true): ClassifiedSlide {
       fit(estLines(result.main, 60), 14);
       break;
     case "code": {
-      const codeBlock = result.main.find((b) => ["code", "diagram", "math", "chart"].includes(b.kind));
+      const codeBlock = result.main.find((b) =>
+        ["code", "diagram", "math", "chart"].includes(b.kind),
+      );
       const codeLines = codeBlock ? codeBlock.text.split("\n").length : 0;
       fit(codeLines * 0.72 + estLines(result.main.filter((b) => b !== codeBlock), 60), 15);
       break;

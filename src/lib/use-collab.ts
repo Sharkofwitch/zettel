@@ -19,8 +19,14 @@ export type CollabState = {
   me: { name: string; color: string };
 };
 
-const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899", "#14b8a6", "#f97316"];
-const NAMES = ["Otter", "Falcon", "Lynx", "Heron", "Marten", "Wren", "Vixen", "Bison", "Crane", "Tern"];
+const COLORS = [
+  "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899", "#14b8a6",
+  "#f97316",
+];
+const NAMES = [
+  "Otter", "Falcon", "Lynx", "Heron", "Marten", "Wren", "Vixen", "Bison", "Crane",
+  "Tern",
+];
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const roomId = () => `zt-${crypto.getRandomValues(new Uint32Array(2)).join("-").replaceAll("-", "")}`;
 
@@ -49,7 +55,9 @@ export function useCollab(text: string, setText: (v: string) => void) {
     me: meRef.current,
   });
 
-  useEffect(() => { textRef.current = text; }, [text]);
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
 
   const publishText = useCallback((value: string) => {
     const channel = channelRef.current;
@@ -71,7 +79,9 @@ export function useCollab(text: string, setText: (v: string) => void) {
 
   const refreshRemotes = useCallback(() => {
     const now = Date.now();
-    const remotes = Object.values(cursorsRef.current).filter((p) => now - (lastSeenRef.current[p.clientId] ?? 0) < 35_000);
+    const remotes = Object.values(cursorsRef.current).filter(
+      (p) => now - (lastSeenRef.current[p.clientId] ?? 0) < 35_000,
+    );
     setState((s) => ({
       ...s,
       peers: Math.max(1, remotes.length + 1),
@@ -88,7 +98,11 @@ export function useCollab(text: string, setText: (v: string) => void) {
     channelRef.current?.send({
       type: "broadcast",
       event: "presence",
-      payload: { clientId: clientIdRef.current, user: meRef.current, cursor: lastSelectionRef.current },
+      payload: {
+        clientId: clientIdRef.current,
+        user: meRef.current,
+        cursor: lastSelectionRef.current,
+      },
     });
   }, []);
 
@@ -96,7 +110,10 @@ export function useCollab(text: string, setText: (v: string) => void) {
     if (channelRef.current) return roomRef.current ?? "";
     const room = requestedRoom || roomId();
     const channel = supabase.channel(`zettel:${room}`, {
-      config: { broadcast: { self: false, ack: true }, presence: { key: String(clientIdRef.current) } },
+      config: {
+        broadcast: { self: false, ack: true },
+        presence: { key: String(clientIdRef.current) },
+      },
     });
 
     roomRef.current = room;
@@ -112,7 +129,9 @@ export function useCollab(text: string, setText: (v: string) => void) {
         if (typeof payload.text === "string" && payload.text !== textRef.current) {
           applyingRemote.current = true;
           setText(payload.text);
-          queueMicrotask(() => { applyingRemote.current = false; });
+          queueMicrotask(() => {
+            applyingRemote.current = false;
+          });
         }
         refreshRemotes();
       })
@@ -148,9 +167,17 @@ export function useCollab(text: string, setText: (v: string) => void) {
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          setState((s) => ({ ...s, status: "connected", transport: { broadcast: true, webrtc: false, websocket: true } }));
+          setState((s) => ({
+            ...s,
+            status: "connected",
+            transport: { broadcast: true, webrtc: false, websocket: true },
+          }));
           announcePresence();
-          channel.send({ type: "broadcast", event: "doc:request", payload: { clientId: clientIdRef.current } });
+          channel.send({
+            type: "broadcast",
+            event: "doc:request",
+            payload: { clientId: clientIdRef.current },
+          });
           window.setTimeout(() => {
             if (!requestedRoom || revisionRef.current === 0) publishText(textRef.current);
           }, requestedRoom ? 1400 : 250);
@@ -169,12 +196,23 @@ export function useCollab(text: string, setText: (v: string) => void) {
     roomRef.current = null;
     lastSeenRef.current = {};
     cursorsRef.current = {};
-    setState({ enabled: false, room: null, peers: 0, status: "off", transport: { broadcast: false, webrtc: false, websocket: false }, remotes: [], me: meRef.current });
+    setState({
+      enabled: false,
+      room: null,
+      peers: 0,
+      status: "off",
+      transport: { broadcast: false, webrtc: false, websocket: false },
+      remotes: [],
+      me: meRef.current,
+    });
   }, []);
 
   useEffect(() => {
     if (!state.enabled) return;
-    const heartbeat = window.setInterval(() => { announcePresence(); refreshRemotes(); }, 8000);
+    const heartbeat = window.setInterval(() => {
+      announcePresence();
+      refreshRemotes();
+    }, 8000);
     return () => window.clearInterval(heartbeat);
   }, [state.enabled, announcePresence, refreshRemotes]);
 
@@ -195,5 +233,8 @@ export function useCollab(text: string, setText: (v: string) => void) {
 
   useEffect(() => () => stop(), [stop]);
 
-  return useMemo(() => ({ state, start, stop, updateSelection, setName }), [state, start, stop, updateSelection, setName]);
+  return useMemo(
+    () => ({ state, start, stop, updateSelection, setName }),
+    [state, start, stop, updateSelection, setName],
+  );
 }

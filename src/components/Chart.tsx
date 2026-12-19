@@ -9,10 +9,14 @@ export function Chart({ data }: { data: ChartData }) {
   const rowH = 34;
   const height = data.rows.length * rowH + 8;
   return (
-    <figure className="zet-chart not-prose" role="img" aria-label={
-      `Bar chart${data.title ? `: ${data.title}` : ""}. ` +
-      data.rows.map((r) => `${r.label} ${r.value}`).join(", ")
-    }>
+    <figure
+      className="zet-chart not-prose"
+      role="img"
+      aria-label={
+        `Bar chart${data.title ? `: ${data.title}` : ""}. ` +
+        data.rows.map((r) => `${r.label} ${r.value}`).join(", ")
+      }
+    >
       {data.title && <figcaption className="zet-chart-title">{data.title}</figcaption>}
       <svg viewBox={`0 0 720 ${height}`} className="w-full" aria-hidden="true">
         {data.rows.map((row, i) => {

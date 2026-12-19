@@ -3,9 +3,7 @@ import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
 import { SlideLayout } from "./SlideLayout";
 import { findImages } from "@/lib/image-syntax";
 import { preloadImageSrc, preloadZettelImage } from "@/lib/image-store";
-import {
-  splitSlides, exportPptx, SLIDE_THEMES, type SlideTheme,
-} from "@/lib/slides";
+import { splitSlides, exportPptx, SLIDE_THEMES, type SlideTheme } from "@/lib/slides";
 import {
   classifySlide,
   displayBody,
@@ -43,13 +41,22 @@ type Props = {
   subtitles?: boolean;
 };
 
-
 type Tool = "cursor" | "laser" | "pen";
 
 export function PresentationMode({
-  source, title, filename, features, onClose,
-  autoLayout = true, onAddImages, onRequestImageUrl, onSetLayout,
-  slideTheme = "paper", onSetSlideTheme, titlesDeck, onToggleTitlesDeck,
+  source,
+  title,
+  filename,
+  features,
+  onClose,
+  autoLayout = true,
+  onAddImages,
+  onRequestImageUrl,
+  onSetLayout,
+  slideTheme = "paper",
+  onSetSlideTheme,
+  titlesDeck,
+  onToggleTitlesDeck,
   subtitles: subtitlesProp = false,
 }: Props) {
   const [subtitles, setSubtitles] = useState(subtitlesProp);
@@ -114,7 +121,10 @@ export function PresentationMode({
   const startedAt = useRef<number | null>(null);
   const banked = useRef(0);
   useEffect(() => {
-    if (!running) { startedAt.current = null; return; }
+    if (!running) {
+      startedAt.current = null;
+      return;
+    }
     if (startedAt.current === null) startedAt.current = Date.now();
     const tick = () => {
       if (startedAt.current !== null) {
@@ -189,7 +199,9 @@ export function PresentationMode({
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
-      stroke.points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      stroke.points.forEach((pt, i) =>
+        i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
+      );
       ctx.stroke();
     }
   }, [index]);
@@ -199,7 +211,9 @@ export function PresentationMode({
   const undoInk = useCallback(() => {
     setInk((prev) => ({ ...prev, [index]: (prev[index] ?? []).slice(0, -1) }));
   }, [index]);
-  useEffect(() => { redrawInk(); }, [ink, redrawInk, tool]);
+  useEffect(() => {
+    redrawInk();
+  }, [ink, redrawInk, tool]);
 
   // ── resize canvas to stage ───────────────────────────────
   useEffect(() => {
@@ -262,7 +276,10 @@ export function PresentationMode({
     }));
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
-  const onPointerUp = () => { drawing.current = false; last.current = null; };
+  const onPointerUp = () => {
+    drawing.current = false;
+    last.current = null;
+  };
   const onPointerLeave = () => {
     if (laserRef.current) laserRef.current.style.opacity = "0";
     drawing.current = false;
@@ -280,20 +297,46 @@ export function PresentationMode({
         // whatever element currently has focus.
         e.preventDefault();
         e.stopPropagation();
-        if (more) { setMore(false); return; }
-        if (notesOpen) { setNotesOpen(false); return; }
-        if (overview) { setOverview(false); return; }
-        if (helpOpen) { setHelpOpen(false); return; }
+        if (more) {
+          setMore(false);
+          return;
+        }
+        if (notesOpen) {
+          setNotesOpen(false);
+          return;
+        }
+        if (overview) {
+          setOverview(false);
+          return;
+        }
+        if (helpOpen) {
+          setHelpOpen(false);
+          return;
+        }
         if (document.fullscreenElement) return; // let browser handle
         onClose();
         return;
       }
       if (overview) {
         const k0 = e.key.toLowerCase();
-        if (k0 === "g" || k0 === "o") { setOverview(false); return; }
-        if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
-        if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => Math.max(0, i - 1)); return; }
-        if (e.key === "Enter") { setOverview(false); return; }
+        if (k0 === "g" || k0 === "o") {
+          setOverview(false);
+          return;
+        }
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+          e.preventDefault();
+          setIndex((i) => Math.min(slides.length - 1, i + 1));
+          return;
+        }
+        if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+          e.preventDefault();
+          setIndex((i) => Math.max(0, i - 1));
+          return;
+        }
+        if (e.key === "Enter") {
+          setOverview(false);
+          return;
+        }
         return;
       }
       // An overlong slide scrolls first: arrows and Page keys move
@@ -316,10 +359,26 @@ export function PresentationMode({
         denseEl.scrollTop = Math.min(Math.max(0, max), Math.max(0, before + dir * step));
         return true;
       };
-      if (e.key === "ArrowDown") { e.preventDefault(); if (!scrollDense(1, false)) setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
-      if (e.key === "ArrowUp") { e.preventDefault(); if (!scrollDense(-1, false)) setIndex((i) => Math.max(0, i - 1)); return; }
-      if (e.key === "PageDown") { e.preventDefault(); if (!scrollDense(1, true)) setIndex((i) => Math.min(slides.length - 1, i + 1)); return; }
-      if (e.key === "PageUp") { e.preventDefault(); if (!scrollDense(-1, true)) setIndex((i) => Math.max(0, i - 1)); return; }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!scrollDense(1, false)) setIndex((i) => Math.min(slides.length - 1, i + 1));
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!scrollDense(-1, false)) setIndex((i) => Math.max(0, i - 1));
+        return;
+      }
+      if (e.key === "PageDown") {
+        e.preventDefault();
+        if (!scrollDense(1, true)) setIndex((i) => Math.min(slides.length - 1, i + 1));
+        return;
+      }
+      if (e.key === "PageUp") {
+        e.preventDefault();
+        if (!scrollDense(-1, true)) setIndex((i) => Math.max(0, i - 1));
+        return;
+      }
       if (e.key === "ArrowRight" || (e.key === " " && !(target instanceof HTMLButtonElement))) {
         if (e.key === " ") e.preventDefault();
         setIndex((i) => Math.min(slides.length - 1, i + 1));
@@ -337,7 +396,8 @@ export function PresentationMode({
       if (k === "t") toggleTimer();
       if (k === "?") setHelpOpen((v) => !v);
       const digit = Number(e.key);
-      if (!Number.isNaN(digit) && digit >= 1 && digit <= 9) setIndex(Math.min(slides.length - 1, digit - 1));
+      if (!Number.isNaN(digit) && digit >= 1 && digit <= 9)
+        setIndex(Math.min(slides.length - 1, digit - 1));
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -400,7 +460,9 @@ export function PresentationMode({
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
+    return () => {
+      document.body.style.overflow = prev;
+    };
   }, []);
 
   const atStart = index <= 0;
@@ -452,7 +514,10 @@ export function PresentationMode({
             <span className="min-w-0">{notice.message}</span>
             {notice.undo && (
               <button
-                onClick={() => { notice.undo?.(); setNotice(null); }}
+                onClick={() => {
+                  notice.undo?.();
+                  setNotice(null);
+                }}
                 className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background"
               >
                 Undo
@@ -480,7 +545,14 @@ export function PresentationMode({
             className="present-frame relative"
             style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
           >
-            <ScaledSlide body={active.body} classified={active.classified} features={features} animate dir={slideDir} slideKey={index} />
+            <ScaledSlide
+              body={active.body}
+              classified={active.classified}
+              features={features}
+              animate
+              dir={slideDir}
+              slideKey={index}
+            />
             {subtitles && notes && (
               <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
                 <p className="max-w-3xl rounded-2xl bg-black/55 px-4 py-2 text-center text-[15px] leading-6 text-[#f7f2e9]">
@@ -507,13 +579,21 @@ export function PresentationMode({
               <div className="mx-auto max-w-5xl">
                 <div className="mb-5 flex items-center justify-between">
                   <div className="font-serif text-2xl font-semibold">All slides</div>
-                  <button onClick={() => setOverview(false)} className="sheet rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground">Back · G</button>
+                  <button
+                    onClick={() => setOverview(false)}
+                    className="sheet rounded-full px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Back · G
+                  </button>
                 </div>
                 <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
                   {slides.map((slide, i) => (
                     <button
                       key={`${slide.title}-${i}`}
-                      onClick={() => { setIndex(i); setOverview(false); }}
+                      onClick={() => {
+                        setIndex(i);
+                        setOverview(false);
+                      }}
                       className="group block w-full p-0 text-left"
                     >
                       {/* The thumbnail itself is exactly 16:9 and the
@@ -526,15 +606,28 @@ export function PresentationMode({
                         style={{ aspectRatio: "16 / 9" }}
                         className={`sheet relative w-full overflow-hidden rounded-2xl ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
                       >
-                        <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
-                          <ScaledSlide body={slide.body} classified={slide.classified} features={features} thumb />
+                        <div
+                          className="pointer-events-none absolute inset-0 bg-surface"
+                          aria-hidden="true"
+                        >
+                          <ScaledSlide
+                            body={slide.body}
+                            classified={slide.classified}
+                            features={features}
+                            thumb
+                          />
                         </div>
                       </div>
                       <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                        <span className="shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")} / {slides.length}</span>
-                        <span className="truncate normal-case tracking-normal text-foreground/75">{slide.title}</span>
+                        <span className="shrink-0 tabular-nums">
+                          {String(i + 1).padStart(2, "0")} / {slides.length}
+                        </span>
+                        <span className="truncate normal-case tracking-normal text-foreground/75">
+                          {slide.title}
+                        </span>
                         <span className="ml-auto shrink-0 normal-case tracking-normal">
-                          {slide.classified.layout}{slide.classified.long ? " · long" : ""}
+                          {slide.classified.layout}
+                          {slide.classified.long ? " · long" : ""}
                         </span>
                       </div>
                     </button>
@@ -550,7 +643,10 @@ export function PresentationMode({
           <div className="sheet border-t border-border px-4 py-3 text-[13px]">
             <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
               <span>Speaker notes</span>
-              <span>Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to a slide</span>
+              <span>
+                Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to
+                a slide
+              </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
               <div className="max-h-32 overflow-y-auto whitespace-pre-wrap text-foreground/90">
@@ -562,7 +658,12 @@ export function PresentationMode({
                 </div>
                 {next && (
                   <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-surface">
-                    <ScaledSlide body={next.body} classified={next.classified} features={features} thumb />
+                    <ScaledSlide
+                      body={next.body}
+                      classified={next.classified}
+                      features={features}
+                      thumb
+                    />
                   </div>
                 )}
               </div>
@@ -571,60 +672,127 @@ export function PresentationMode({
         )}
 
         {/* ─── one bottom bar: Prev · counter · Next · ••• · Close ─── */}
-        <footer aria-hidden={chromeHidden && !more && !overview} className={`relative z-30 shrink-0 bg-surface px-3 pb-3 pt-2 zet-trans ${overview ? "hidden" : chromeHidden && !more ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+        <footer
+          aria-hidden={chromeHidden && !more && !overview}
+          className={`relative z-30 shrink-0 bg-surface px-3 pb-3 pt-2 zet-trans ${
+            overview
+              ? "hidden"
+              : chromeHidden && !more
+                ? "pointer-events-none opacity-0"
+                : "opacity-100"
+          }`}
+        >
           {/* Transparent click-catcher only: the dimming/blur scrim
               sat in the footer's stacking context above the whole
               stage and blanked the slide behind the tools menu. */}
-          {more && <div className="fixed inset-0 z-0" onMouseDown={() => setMore(false)} aria-hidden="true" />}
+          {more && (
+            <div
+              className="fixed inset-0 z-0"
+              onMouseDown={() => setMore(false)}
+              aria-hidden="true"
+            />
+          )}
           <div className="relative z-10 mx-auto w-full max-w-[560px]">
-          <div className="sheet relative flex h-12 w-full items-center gap-1 overflow-hidden rounded-full border border-border px-1.5">
-            {/* Progress lives inside the pill — one element, one gold
-                line along its lower edge, not a second bar floating
-                under the slide. */}
-            {/* Centred under the counter, so it reads as progress —
-                spanning the pill made it look like an underline
-                under Prev on the first slide. */}
-            <div className="pointer-events-none absolute bottom-[5px] left-1/2 h-[2px] w-24 max-w-[30%] -translate-x-1/2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-              <div className="h-full w-full origin-left rounded-full bg-primary zet-trans" style={{ transform: `scaleX(${(index + 1) / slides.length})` }} />
+            <div className="sheet relative flex h-12 w-full items-center gap-1 overflow-hidden rounded-full border border-border px-1.5">
+              {/* Progress lives inside the pill — one element, one gold
+                  line along its lower edge, not a second bar floating
+                  under the slide. */}
+              {/* Centred under the counter, so it reads as progress —
+                  spanning the pill made it look like an underline
+                  under Prev on the first slide. */}
+              <div
+                className="pointer-events-none absolute bottom-[5px] left-1/2 h-[2px] w-24 max-w-[30%] -translate-x-1/2 overflow-hidden rounded-full bg-muted"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full w-full origin-left rounded-full bg-primary zet-trans"
+                  style={{ transform: `scaleX(${(index + 1) / slides.length})` }}
+                />
+              </div>
+              <button
+                disabled={atStart}
+                onClick={() => setIndex((i) => Math.max(0, i - 1))}
+                className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                ‹ Prev
+              </button>
+              <span className="min-w-0 flex-1 truncate text-center text-[12px] tabular-nums text-muted-foreground">
+                {index + 1} / {slides.length}
+                <span className="hidden sm:inline">
+                  {" "}
+                  · {title} ·{" "}
+                  <span
+                    className={
+                      targetMin > 0 && elapsed > targetMin * 60
+                        ? "font-semibold text-destructive"
+                        : ""
+                    }
+                  >
+                    {timeStr}
+                    {targetMin > 0 ? ` / ${targetMin}:00` : ""}
+                  </span>
+                  {running ? "" : " · paused"}
+                </span>
+              </span>
+              <button
+                disabled={atEnd}
+                onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}
+                className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                Next ›
+              </button>
+              <span className="h-5 w-px shrink-0 bg-border" />
+              <button
+                onClick={() => setMore((v) => !v)}
+                aria-label="More presenter tools"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground zet-trans hover:bg-muted hover:text-foreground ${more ? "bg-muted text-foreground" : ""}`}
+              >
+                <DotsIcon />
+              </button>
+              <button
+                onClick={onClose}
+                className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted"
+              >
+                Close
+              </button>
             </div>
-            <button
-              disabled={atStart}
-              onClick={() => setIndex((i) => Math.max(0, i - 1))}
-              className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
-            >
-              ‹ Prev
-            </button>
-            <span className="min-w-0 flex-1 truncate text-center text-[12px] tabular-nums text-muted-foreground">
-              {index + 1} / {slides.length}
-              <span className="hidden sm:inline"> · {title} · <span className={targetMin > 0 && elapsed > targetMin * 60 ? "font-semibold text-destructive" : ""}>{timeStr}{targetMin > 0 ? ` / ${targetMin}:00` : ""}</span>{running ? "" : " · paused"}</span>
-            </span>
-            <button
-              disabled={atEnd}
-              onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}
-              className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
-            >
-              Next ›
-            </button>
-            <span className="h-5 w-px shrink-0 bg-border" />
-            <button
-              onClick={() => setMore((v) => !v)}
-              aria-label="More presenter tools"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground zet-trans hover:bg-muted hover:text-foreground ${more ? "bg-muted text-foreground" : ""}`}
-            >
-              <DotsIcon />
-            </button>
-            <button onClick={onClose} className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-foreground/85 zet-trans hover:bg-muted">
-              Close
-            </button>
-          </div>
 
             {more && (
-              <div data-pop className="sheet zet-pop absolute bottom-full right-0 z-20 mb-2 max-h-[76dvh] w-[260px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop">
-                <MoreItem onClick={() => { setOverview(true); setMore(false); }} hint="G">Slide overview</MoreItem>
-                <MoreItem onClick={() => { setNotesOpen((n) => !n); setMore(false); }} hint={notesOpen ? "on · N" : "N"}>Speaker notes</MoreItem>
+              <div
+                data-pop
+                className="sheet zet-pop absolute bottom-full right-0 z-20 mb-2 max-h-[76dvh] w-[260px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop"
+              >
+                <MoreItem
+                  onClick={() => {
+                    setOverview(true);
+                    setMore(false);
+                  }}
+                  hint="G"
+                >
+                  Slide overview
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    setNotesOpen((n) => !n);
+                    setMore(false);
+                  }}
+                  hint={notesOpen ? "on · N" : "N"}
+                >
+                  Speaker notes
+                </MoreItem>
                 <div className="my-1 h-px bg-border" />
-                <MoreItem onClick={() => setTool((t) => (t === "laser" ? "cursor" : "laser"))} hint={tool === "laser" ? "on · L" : "L"}>Laser pointer</MoreItem>
-                <MoreItem onClick={() => setTool((t) => (t === "pen" ? "cursor" : "pen"))} hint={tool === "pen" ? "on · P" : "P"}>Draw</MoreItem>
+                <MoreItem
+                  onClick={() => setTool((t) => (t === "laser" ? "cursor" : "laser"))}
+                  hint={tool === "laser" ? "on · L" : "L"}
+                >
+                  Laser pointer
+                </MoreItem>
+                <MoreItem
+                  onClick={() => setTool((t) => (t === "pen" ? "cursor" : "pen"))}
+                  hint={tool === "pen" ? "on · P" : "P"}
+                >
+                  Draw
+                </MoreItem>
                 {tool === "pen" && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5">
                     {["#b08d4f", "#a63d2f", "#4f6b4a", "#2b2620", "#f0e8d8"].map((c) => (
@@ -636,29 +804,55 @@ export function PresentationMode({
                         className={`h-5 w-5 rounded-full ring-1 ring-black/10 ${penColor === c ? "outline outline-2 outline-foreground/60" : ""}`}
                       />
                     ))}
-                    <button onClick={undoInk} className="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent">Undo stroke</button>
-                    <button onClick={clearInk} className="rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent">Clear</button>
+                    <button
+                      onClick={undoInk}
+                      className="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent"
+                    >
+                      Undo stroke
+                    </button>
+                    <button
+                      onClick={clearInk}
+                      className="rounded-full bg-muted px-2.5 py-1 text-[11px] hover:bg-accent"
+                    >
+                      Clear
+                    </button>
                   </div>
                 )}
                 <div className="my-1 h-px bg-border" />
-                <MoreItem onClick={toggleTimer} hint={timeStr}>{running ? "Pause timer" : "Resume timer"}</MoreItem>
+                <MoreItem onClick={toggleTimer} hint={timeStr}>
+                  {running ? "Pause timer" : "Resume timer"}
+                </MoreItem>
                 <MoreItem onClick={resetTimer}>Reset timer</MoreItem>
                 <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-muted-foreground">
                   <span>Target</span>
                   {[0, 5, 10, 20].map((m) => (
-                    <button key={m} onClick={() => setTargetMin(m)} className={`rounded-full px-2 py-0.5 ${targetMin === m ? "bg-foreground text-background" : "bg-muted"}`}>
+                    <button
+                      key={m}
+                      onClick={() => setTargetMin(m)}
+                      className={`rounded-full px-2 py-0.5 ${targetMin === m ? "bg-foreground text-background" : "bg-muted"}`}
+                    >
                       {m === 0 ? "off" : `${m}m`}
                     </button>
                   ))}
                 </div>
                 <div className="my-1 h-px bg-border" />
                 {onAddImages && (
-                  <MoreItem onClick={() => { pickImageHere(); setMore(false); }}>
+                  <MoreItem
+                    onClick={() => {
+                      pickImageHere();
+                      setMore(false);
+                    }}
+                  >
                     Add image to this slide…
                   </MoreItem>
                 )}
                 {onRequestImageUrl && (
-                  <MoreItem onClick={() => { onRequestImageUrl(index); setMore(false); }}>
+                  <MoreItem
+                    onClick={() => {
+                      onRequestImageUrl(index);
+                      setMore(false);
+                    }}
+                  >
                     Image from URL to this slide…
                   </MoreItem>
                 )}
@@ -742,10 +936,41 @@ export function PresentationMode({
                   Notes as subtitles
                 </MoreItem>
                 <div className="my-1 h-px bg-border" />
-                <MoreItem onClick={() => { exportPptxLocal(); setMore(false); }} hint=".pptx">{exporting === "pptx" ? "Exporting…" : "Export PowerPoint"}</MoreItem>
-                <MoreItem onClick={() => { window.print(); setMore(false); }}>Print</MoreItem>
-                <MoreItem onClick={() => { toggleFullscreen(); setMore(false); }} hint="F">{fullscreen ? "Exit fullscreen" : "Fullscreen"}</MoreItem>
-                <MoreItem onClick={() => { setHelpOpen(true); setMore(false); }} hint="?">Shortcuts</MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    exportPptxLocal();
+                    setMore(false);
+                  }}
+                  hint=".pptx"
+                >
+                  {exporting === "pptx" ? "Exporting…" : "Export PowerPoint"}
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    window.print();
+                    setMore(false);
+                  }}
+                >
+                  Print
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    toggleFullscreen();
+                    setMore(false);
+                  }}
+                  hint="F"
+                >
+                  {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+                </MoreItem>
+                <MoreItem
+                  onClick={() => {
+                    setHelpOpen(true);
+                    setMore(false);
+                  }}
+                  hint="?"
+                >
+                  Shortcuts
+                </MoreItem>
               </div>
             )}
           </div>
@@ -753,8 +978,14 @@ export function PresentationMode({
       </div>
 
       {helpOpen && (
-        <div className="scrim fixed inset-0 z-[80] grid place-items-center px-3" onClick={() => setHelpOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="sheet w-[min(28rem,92vw)] rounded-3xl p-5 shadow-pop">
+        <div
+          className="scrim fixed inset-0 z-[80] grid place-items-center px-3"
+          onClick={() => setHelpOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sheet w-[min(28rem,92vw)] rounded-3xl p-5 shadow-pop"
+          >
             <div className="mb-3 text-sm font-semibold">Presenter shortcuts</div>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px]">
               {([
@@ -777,7 +1008,12 @@ export function PresentationMode({
                 </div>
               ))}
             </div>
-            <button onClick={() => setHelpOpen(false)} className="mt-4 rounded-full bg-foreground px-4 py-1.5 text-xs font-medium text-background">Close</button>
+            <button
+              onClick={() => setHelpOpen(false)}
+              className="mt-4 rounded-full bg-foreground px-4 py-1.5 text-xs font-medium text-background"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
@@ -864,8 +1100,15 @@ export function ScaledSlide({
     ro.observe(box);
     ro.observe(inner);
     let cancelled = false;
-    document.fonts?.ready.then(() => { if (!cancelled) fit(); }).catch(() => {});
-    return () => { cancelled = true; ro.disconnect(); };
+    document.fonts?.ready
+      .then(() => {
+        if (!cancelled) fit();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
   }, [body, thumb, dense, layoutSlide]);
 
   // Honest handling of an overlong slide: past roughly 1.55x the
@@ -882,7 +1125,11 @@ export function ScaledSlide({
   }, [body, dense]);
   if (dense) {
     return (
-      <div ref={boxRef} className="absolute inset-0 flex flex-col overflow-hidden bg-surface" style={{ opacity: 1 }}>
+      <div
+        ref={boxRef}
+        className="absolute inset-0 flex flex-col overflow-hidden bg-surface"
+        style={{ opacity: 1 }}
+      >
         {/* Hint in flow, never an overlay: it cannot cover a line
             mid-scroll, and the scroll box below it is the only
             scroller. No reveal/entrance animation, no scaled or
@@ -931,7 +1178,9 @@ export function ScaledSlide({
           className={
             layoutSlide
               ? `present-frame ${animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""}`
-              : `present-slide ${thumb ? "present-slide-thumb" : ""} ${animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""}`
+              : `present-slide ${thumb ? "present-slide-thumb" : ""} ${
+                  animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""
+                }`
           }
           style={layoutSlide ? { width: 1120, height: 630 } : undefined}
         >
@@ -946,7 +1195,15 @@ export function ScaledSlide({
   );
 }
 
-function MoreItem({ children, onClick, hint }: { children: React.ReactNode; onClick: () => void; hint?: string }) {
+function MoreItem({
+  children,
+  onClick,
+  hint,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  hint?: string;
+}) {
   return (
     <button
       onClick={onClick}
@@ -960,8 +1217,18 @@ function MoreItem({ children, onClick, hint }: { children: React.ReactNode; onCl
 
 function DotsIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <circle cx="5" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="19" cy="12" r="1.4" />
     </svg>
   );
 }

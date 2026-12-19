@@ -12,11 +12,7 @@ type Props = {
 type Pos = { top: number; left: number; lineHeight: number };
 
 // Mirror-div technique to measure caret coordinates inside a textarea.
-function measure(
-  ta: HTMLTextAreaElement,
-  mirror: HTMLDivElement,
-  index: number,
-): Pos {
+function measure(ta: HTMLTextAreaElement, mirror: HTMLDivElement, index: number): Pos {
   const cs = window.getComputedStyle(ta);
   const props = [
     "boxSizing", "width", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",

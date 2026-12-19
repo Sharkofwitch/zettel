@@ -98,7 +98,9 @@ export function renderMermaid(code: string, dark = isDark()): Promise<string> {
     return svg;
   });
   queue = task.catch(() => {});
-  const tracked = task.finally(() => { inflight.delete(key); });
+  const tracked = task.finally(() => {
+    inflight.delete(key);
+  });
   inflight.set(key, tracked);
   return tracked;
 }
@@ -134,19 +136,38 @@ export const Mermaid = memo(function Mermaid({ code }: { code: string }) {
   useEffect(() => {
     let cancelled = false;
     const cached = svgCache.get(cacheKey(code, dark));
-    if (cached) { setSvg(cached); setErr(null); return; }
+    if (cached) {
+      setSvg(cached);
+      setErr(null);
+      return;
+    }
     renderMermaid(code, dark)
-      .then((out) => { if (!cancelled) { setSvg(out); setErr(null); } })
-      .catch((e: any) => { if (!cancelled) setErr(e?.message ?? String(e)); });
-    return () => { cancelled = true; };
+      .then((out) => {
+        if (!cancelled) {
+          setSvg(out);
+          setErr(null);
+        }
+      })
+      .catch((e: any) => {
+        if (!cancelled) setErr(e?.message ?? String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [code, dark]);
 
   if (err) {
     return (
       <div className="not-prose my-5 overflow-hidden rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
-        <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-destructive/80">Mermaid error</div>
-        <pre className="overflow-x-auto whitespace-pre-wrap text-[12px] text-destructive">{err}</pre>
-        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] text-muted-foreground">{code}</pre>
+        <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-destructive/80">
+          Mermaid error
+        </div>
+        <pre className="overflow-x-auto whitespace-pre-wrap text-[12px] text-destructive">
+          {err}
+        </pre>
+        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] text-muted-foreground">
+          {code}
+        </pre>
       </div>
     );
   }
@@ -164,7 +185,10 @@ export const Mermaid = memo(function Mermaid({ code }: { code: string }) {
         className="mx-auto w-full [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
         style={
           vb
-            ? { maxWidth: Math.min(vb.w, 26 * 16 * (vb.w / vb.h)), aspectRatio: `${vb.w} / ${vb.h}` }
+            ? {
+                maxWidth: Math.min(vb.w, 26 * 16 * (vb.w / vb.h)),
+                aspectRatio: `${vb.w} / ${vb.h}`,
+              }
             : { minHeight: 180 }
         }
         dangerouslySetInnerHTML={{ __html: svg }}

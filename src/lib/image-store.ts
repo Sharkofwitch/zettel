@@ -62,13 +62,9 @@ async function sha1Hex(buf: ArrayBuffer): Promise<string> {
 // Branded so negating the guard keeps `string` instead of
 // narrowing to `never` (a plain `u is string` predicate does
 // exactly that once the value is already known to be a string).
-export type ZettelImageUrl = string & {
-  readonly __zettelImageUrl: unique symbol;
-};
+export type ZettelImageUrl = string & { readonly __zettelImageUrl: unique symbol };
 
-export function isZettelImageUrl(
-  u: string | undefined | null,
-): u is ZettelImageUrl {
+export function isZettelImageUrl(u: string | undefined | null): u is ZettelImageUrl {
   return !!u && u.startsWith(SCHEME);
 }
 export function zettelHashFromUrl(u: string): string {
@@ -103,7 +99,10 @@ export function preloadImageSrc(src: string | undefined | null): void {
 }
 export function preloadZettelImage(zettelUrl: string): void {
   const cached = peekBlobUrl(zettelUrl);
-  if (cached) { preloadImageSrc(cached); return; }
+  if (cached) {
+    preloadImageSrc(cached);
+    return;
+  }
   void resolveToBlobUrl(zettelUrl).then((u) => preloadImageSrc(u));
 }
 
@@ -149,7 +148,10 @@ export async function storeImage(
 ): Promise<{ url: string; hash: string; size: number; meta: ImageMeta }> {
   const buf = await file.arrayBuffer();
   const hash = await sha1Hex(buf);
-  const existing = await tx<Blob | undefined>("readonly", (s) => s.get(hash) as IDBRequest<Blob | undefined>);
+  const existing = await tx<Blob | undefined>(
+    "readonly",
+    (s) => s.get(hash) as IDBRequest<Blob | undefined>,
+  );
   if (!existing) {
     // A quota failure here must surface to the caller — silently
     // falling back to a data URL in the text would blow up autosave
@@ -187,7 +189,10 @@ export async function getImageMeta(hash: string): Promise<ImageMeta | null> {
       (s) => s.get(hash) as IDBRequest<ImageMeta | undefined>,
       META,
     );
-    if (m) { metaCache.set(hash, m); return m; }
+    if (m) {
+      metaCache.set(hash, m);
+      return m;
+    }
     // Lazy backfill for images stored before metadata existed.
     const blob = await getImageBlob(hash);
     if (!blob) return null;
@@ -234,9 +239,7 @@ export async function resizeImageBlob(blob: Blob, maxEdge = 2560): Promise<Blob 
     const mime = ["image/jpeg", "image/png", "image/webp"].includes(blob.type)
       ? blob.type
       : "image/png";
-    return await new Promise<Blob | null>((res) =>
-      canvas.toBlob((b) => res(b), mime, 0.88),
-    );
+    return await new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), mime, 0.88));
   } catch {
     return null;
   } finally {
@@ -248,14 +251,20 @@ export async function deleteImage(hash: string): Promise<void> {
   await tx("readwrite", (s) => s.delete(hash));
   await tx("readwrite", (s) => s.delete(hash), META).catch(() => {});
   const u = blobUrlCache.get(hash);
-  if (u) { URL.revokeObjectURL(u); decodedSrcs.delete(u); }
+  if (u) {
+    URL.revokeObjectURL(u);
+    decodedSrcs.delete(u);
+  }
   blobUrlCache.delete(hash);
   metaCache.delete(hash);
 }
 
 export async function getImageBlob(hash: string): Promise<Blob | null> {
   try {
-    const b = await tx<Blob | undefined>("readonly", (s) => s.get(hash) as IDBRequest<Blob | undefined>);
+    const b = await tx<Blob | undefined>(
+      "readonly",
+      (s) => s.get(hash) as IDBRequest<Blob | undefined>,
+    );
     return b ?? null;
   } catch {
     return null;
@@ -336,7 +345,10 @@ export async function listImages(): Promise<ImageMeta[]> {
     const cur = s.openCursor();
     cur.onsuccess = () => {
       const c = cur.result;
-      if (!c) { resolve(out); return; }
+      if (!c) {
+        resolve(out);
+        return;
+      }
       const v = c.value as Blob;
       out.push({ hash: String(c.key), size: v.size, type: v.type || "" });
       c.continue();

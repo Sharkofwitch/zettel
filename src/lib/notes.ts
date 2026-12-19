@@ -61,11 +61,16 @@ export function uniqueNoteName(name: string, text: string, existing: Iterable<st
   const taken = new Set([...existing].map((n) => n.toLowerCase()));
   let base = (name || "untitled.md").replace(/[\\/:*?"<>|]/g, "-").trim() || "untitled.md";
   if (!/\.md$/i.test(base)) base += ".md";
-  const generic = /^(untitled|shared|pasted|imported|blank|meeting|daily|spec|math|readme)(\.md)?$/i.test(base);
+  const generic =
+    /^(untitled|shared|pasted|imported|blank|meeting|daily|spec|math|readme)(\.md)?$/i.test(base);
   if (generic) {
     const h1 = text.match(/^#\s+(.+)$/m)?.[1]?.replace(/[*_`[\]]/g, "").trim();
     if (h1 && !/^untitled$/i.test(h1)) {
-      const slug = h1.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s+/g, "-").slice(0, 60);
+      const slug = h1
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s-]/gu, "")
+        .replace(/\s+/g, "-")
+        .slice(0, 60);
       if (slug) base = `${slug}.md`;
     }
   }
@@ -112,10 +117,20 @@ export function outlineOf(text: string): Heading[] {
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
     if (!inFence) {
       const m = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
-      if (m) out.push({ level: m[1].length, title: m[2].replace(/[*_`]/g, "").trim(), at: offset, line: i + 1 });
+      if (m) out.push({
+        level: m[1].length,
+        title: m[2].replace(/[*_`]/g, "").trim(),
+        at: offset,
+        line: i + 1,
+      });
       // Setext headings (text underlined with === or ---). A --- after
       // a blank line is a slide break, not a heading.
-      else if (/^=+\s*$/.test(line) && i > 0 && lines[i - 1].trim() && !/^\s*(#|>|[-*+]|\d+\.)/.test(lines[i - 1])) {
+      else if (
+        /^=+\s*$/.test(line) &&
+        i > 0 &&
+        lines[i - 1].trim() &&
+        !/^\s*(#|>|[-*+]|\d+\.)/.test(lines[i - 1])
+      ) {
         const prevAt = offset - lines[i - 1].length - 1;
         out.push({ level: 1, title: lines[i - 1].trim(), at: prevAt, line: i });
       }

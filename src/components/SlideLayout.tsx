@@ -121,8 +121,16 @@ export function SlideLayout({
         <div className="slide-layout slide-two-column" style={style}>
           <Title slide={slide} features={features} className="slide-zone-title" />
           <div className="slide-columns">
-            <Blocks blocks={slide.columns?.[0] ?? []} features={features} className="slide-column" />
-            <Blocks blocks={slide.columns?.[1] ?? []} features={features} className="slide-column" />
+            <Blocks
+              blocks={slide.columns?.[0] ?? []}
+              features={features}
+              className="slide-column"
+            />
+            <Blocks
+              blocks={slide.columns?.[1] ?? []}
+              features={features}
+              className="slide-column"
+            />
           </div>
         </div>
       );

@@ -64,11 +64,7 @@ export function ImageUrlDialog({
     }
   };
 
-  const option = (
-    value: "embed" | "link",
-    title: string,
-    desc: string,
-  ) => (
+  const option = (value: "embed" | "link", title: string, desc: string) => (
     <button
       type="button"
       onClick={() => setMode(value)}
@@ -105,8 +101,13 @@ export function ImageUrlDialog({
         <input
           autoFocus
           value={url}
-          onChange={(e) => { setUrl(e.target.value); setError(null); }}
-          onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setError(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void submit();
+          }}
           placeholder="https://…/picture.jpg"
           aria-label="Image URL"
           aria-invalid={invalidMessage !== null}
@@ -130,7 +131,11 @@ export function ImageUrlDialog({
               src={url.trim()}
               alt=""
               className="max-h-44 w-full object-contain"
-              onError={() => setError(`${url.trim().split(/[?#]/)[0].split("/").pop() || "That URL"} did not load as an image — ${url.trim()}`)}
+              onError={() =>
+                setError(
+                  `${url.trim().split(/[?#]/)[0].split("/").pop() || "That URL"} did not load as an image — ${url.trim()}`,
+                )
+              }
               onLoad={() => setError(null)}
             />
           </div>
