@@ -303,7 +303,7 @@ export async function exportPptx(
   const PptxGenJS = (mod as any).default ?? mod;
   const pptx = new PptxGenJS();
   pptx.title = filename.replace(/\.md$/i, "");
-  pptx.author = "zet-tel";
+  pptx.author = "zettel";
   pptx.layout = "LAYOUT_WIDE"; // 13.33 × 7.5 in
 
   const slides = splitSlides(source, autoLayout);

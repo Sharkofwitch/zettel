@@ -8,14 +8,14 @@ import { ProductPage } from "@/components/ProductPage";
 export const Route = createFileRoute("/product")({
   head: () => ({
     meta: [
-      { title: "zet-tel — one text. Write, present, publish." },
+      { title: "zettel — one text. Write, present, publish." },
       {
         name: "description",
         content:
           "Calm notes with a serious writing surface: markdown with LaTeX, diagrams and code, a linked library, slides from the same text. Free in your browser, no account — your words stay on your device.",
       },
       { name: "robots", content: "index, follow" },
-      { property: "og:title", content: "zet-tel — one text. Write, present, publish." },
+      { property: "og:title", content: "zettel — one text. Write, present, publish." },
       {
         property: "og:description",
         content:
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/product")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "zet-tel — one text. Write, present, publish." },
+      { name: "twitter:title", content: "zettel — one text. Write, present, publish." },
       {
         name: "twitter:description",
         content:
