@@ -1371,7 +1371,7 @@ function Index() {
   ): Promise<{ ok: boolean; reason?: string }> => {
     let src = url;
     let ratio: string | undefined;
-    let name = url.split(/[?#]/)[0].split("/").pop() ?? "image";
+    const name = url.split(/[?#]/)[0].split("/").pop() ?? "image";
     if (embed) {
       try {
         const res = await fetch(url);

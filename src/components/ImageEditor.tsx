@@ -90,7 +90,7 @@ export function ImageEditor({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    let revoked = "";
+    const revoked = "";
     fileToImg(file).then(setImg).catch(() => onCancel());
     return () => {
       if (revoked) URL.revokeObjectURL(revoked);

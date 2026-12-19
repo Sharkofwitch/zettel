@@ -114,7 +114,7 @@ export async function prerenderMermaid(source: string): Promise<void> {
 }
 
 function viewBoxOf(svg: string): { w: number; h: number } | null {
-  const m = svg.match(/viewBox="([\d.\-]+) ([\d.\-]+) ([\d.\-]+) ([\d.\-]+)"/);
+  const m = svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/);
   if (!m) return null;
   const w = parseFloat(m[3]);
   const h = parseFloat(m[4]);

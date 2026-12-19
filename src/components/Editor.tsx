@@ -591,7 +591,7 @@ export function Editor(p: EditorProps) {
         style={{ ...sharedStyle, width: innerWidth, overflowWrap: "break-word" }}
       >
         {p.value.slice(0, caret)}
-        <span data-caret>​</span>
+        <span data-caret>{"\u200b"}</span>
         {p.value.slice(caret)}
       </div>
       <textarea

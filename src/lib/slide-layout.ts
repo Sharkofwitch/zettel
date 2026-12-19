@@ -722,5 +722,6 @@ export function displayBody(body: string): string {
     .split("\n")
     .filter((l) => l.trim() !== "\u0001column\u0001")
     .join("\n")
-    .replace(/\u0001column\u0001/g, "");
+    .split("\u0001column\u0001")
+    .join("");
 }

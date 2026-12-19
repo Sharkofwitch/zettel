@@ -118,7 +118,7 @@ function linkifySource(source: string): string {
             .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, target, label) =>
               `[${label || target}](#wiki:${encodeURIComponent(String(target).trim())})`,
             )
-            .replace(/(?<![\w#\[(/])#([A-Za-z][\w/-]*)/g, (_m, tag) => {
+            .replace(/(?<![\w#[(/])#([A-Za-z][\w/-]*)/g, (_m, tag) => {
               const key = String(tag).toLowerCase();
               if (seenTags.has(key)) return "";
               seenTags.add(key);
@@ -502,7 +502,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   }, [features.math, features.slugs, features.autolink]);
 
   const prepared = useMemo(
-    () => linkifySource(padEmptyTasks(stripComments(source.replace(/column/g, "")))),
+    () => linkifySource(padEmptyTasks(stripComments(source.split("\u0001column\u0001").join("")))),
     [source],
   );
 

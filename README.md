@@ -119,8 +119,8 @@ bun run typecheck && bun run lint && bun run test && bun run build
 
 Lint is a ratchet: legacy findings (`no-explicit-any`,
 `no-empty-function` and friends) and Prettier formatting findings
-are warnings, capped by `--max-warnings 733` in the lint script
-(619 formatting + 114 legacy). That number may only shrink —
+are warnings, capped by `--max-warnings 722` in the lint script
+(608 formatting + 114 legacy). That number may only shrink —
 lower it whenever warnings are fixed; new warnings fail CI.
 Correctness rules (e.g. `react-hooks/rules-of-hooks`) stay hard
 errors. The formatting warnings are pre-existing: run
