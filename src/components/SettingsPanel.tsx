@@ -435,6 +435,7 @@ function About() {
         <Stat label="Code runtime" value="Pyodide · Mermaid" />
         <Stat label="Storage" value="Local · IndexedDB" />
         <Stat label="Rooms" value="Relayed, last writer wins" />
+        <Stat label="Build" value="2026-12-19 · r3-fix2" />
       </div>
     </Group>
   );

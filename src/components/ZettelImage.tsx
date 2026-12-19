@@ -157,6 +157,59 @@ export const ZettelImage = memo(function ZettelImage(
     );
   }
 
+  if (reserving && resolved) {
+    // Unknown dimensions: reserve the box with a wrapper, not
+    // with the <img> itself. A replaced element with no
+    // intrinsic size collapses to 0×0 in some engines despite
+    // aspect-ratio + width (the figure CSS height:auto wins),
+    // and the text below then jumps by the full image height
+    // when it arrives. The wrapper holds 3/2 at column width;
+    // the image loads invisibly inside and takes over with its
+    // exact ratio on load.
+    const { onClick, className, title } = rest as any;
+    return (
+      <span
+        className={className}
+        title={title}
+        onClick={onClick}
+        data-line={(rest as any)["data-line"]}
+        style={{
+          ...mergedStyle,
+          position: "relative",
+          display: "block",
+          overflow: "hidden",
+        }}
+      >
+        <img
+          src={resolved}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            opacity: 0,
+          }}
+          onLoad={(e) => {
+            const el = e.currentTarget;
+            setLoaded(true);
+            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+              const exact = `${el.naturalWidth} / ${el.naturalHeight}`;
+              if (typeof src === "string") learnedAspect.set(src, exact);
+              setAspect(exact);
+            }
+            (rest as any).onLoad?.(e);
+          }}
+          onError={() => setLoadError(true)}
+        />
+      </span>
+    );
+  }
+
   if (!resolved) {
     // Cold image, first paint only. Keep the zettel:// reference
     // in the markup: static export rendering has no effects, and

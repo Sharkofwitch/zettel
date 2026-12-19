@@ -390,11 +390,19 @@ function Index() {
   // lose that race. Retry briefly, but only while focus is still
   // nowhere — never steal it back from a deliberate click.
   const focusEditor = useCallback(() => {
-    const attempt = () => {
+    // Force, do not negotiate: closing an overlay is the user's
+    // explicit "back to writing", and the element still holding
+    // focus at that moment is exactly the invoker (the More
+    // button, a panel input) — an earlier guard that refused to
+    // steal from a connected element therefore refused in
+    // precisely the cases that mattered, and typing was lost.
+    const attempt = (force: boolean) => {
       const ta = editorRef.current;
       if (!ta || document.activeElement === ta) return;
-      const ae = document.activeElement;
-      if (ae && ae !== document.body && ae.isConnected) return;
+      if (!force) {
+        const ae = document.activeElement;
+        if (ae && ae !== document.body && ae.isConnected) return;
+      }
       ta.focus({ preventScroll: true });
       const [s, e] = caretRef.current;
       const max = ta.value.length;
@@ -402,9 +410,12 @@ function Index() {
         ta.setSelectionRange(Math.min(s, max), Math.min(e, max));
       } catch {}
     };
-    requestAnimationFrame(attempt);
-    window.setTimeout(attempt, 60);
-    window.setTimeout(attempt, 180);
+    attempt(true);
+    requestAnimationFrame(() => attempt(true));
+    window.setTimeout(() => attempt(true), 60);
+    // Late retry only fills a vacuum; by then a deliberate click
+    // elsewhere must win.
+    window.setTimeout(() => attempt(false), 180);
   }, []);
   const chromeTimer = useRef<number | null>(null);
   const lastSnapText = useRef("");
@@ -751,6 +762,10 @@ function Index() {
   useEffect(() => {
     if (!hydrated) return;
     const root = document.documentElement;
+    // Deploy marker: lets validation confirm the live build
+    // instead of guessing from behaviour (Settings → About
+    // shows the same stamp).
+    root.dataset.zetBuild = "2026-12-19-r3-fix2";
     const apply = () => {
       const want = theme === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
       root.classList.toggle("dark", want);
@@ -2289,8 +2304,30 @@ ${EXPORT_HEAD}
 
   // A clicked image's toolbar belongs to the view it was opened
   // in: switching mode closes it instead of leaving it floating
-  // over the next view (Read → Split kept it over the editor).
-  useEffect(() => { setSelectedImage(null); }, [mode, activeId]);
+  // over the next view. Clearing the click selection alone was
+  // not enough — back in Split the caret still sat on the image
+  // line, so the caret-derived toolbar resurrected itself. The
+  // caret image is therefore suppressed after a mode switch
+  // until the caret actually moves.
+  const [suppressedCaretImage, setSuppressedCaretImage] = useState<string | null>(null);
+  useEffect(() => {
+    setSelectedImage(null);
+    const c = findImages(text).find(
+      (x) => selection[0] >= x.start && selection[0] <= x.end,
+    );
+    setSuppressedCaretImage(c ? `${activeId}:${c.start}` : null);
+    // text/selection are read for the switch moment only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, activeId]);
+  useEffect(() => {
+    if (!suppressedCaretImage) return;
+    const c = findImages(text).find(
+      (x) => selection[0] >= x.start && selection[0] <= x.end,
+    );
+    if (!c || `${activeId}:${c.start}` !== suppressedCaretImage) {
+      setSuppressedCaretImage(null);
+    }
+  }, [selection, text, activeId, suppressedCaretImage]);
 
   const overlayOpen = menu !== null || settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen;
   // The insert menu lives inside the dock, so it must not count as
@@ -2925,7 +2962,10 @@ ${EXPORT_HEAD}
         const caretImage =
           !selectedImage && (mode === "write" || mode === "split" || (mode === "live" && liveEditing))
             ? findImages(text).find(
-                (c) => selection[0] >= c.start && selection[0] <= c.end,
+                (c) =>
+                  selection[0] >= c.start &&
+                  selection[0] <= c.end &&
+                  `${activeId}:${c.start}` !== suppressedCaretImage,
               )
             : undefined;
         const activeImage = selectedImage ?? caretImage;
@@ -3036,7 +3076,7 @@ ${EXPORT_HEAD}
           notes={notes}
           activeId={activeId}
           onClose={() => { setQuickOpen(false); focusEditor(); }}
-          onOpenNote={(id) => { openNote(id); setQuickOpen(false); }}
+          onOpenNote={(id) => { openNote(id); setQuickOpen(false); focusEditor(); }}
           onCommand={(cmd) => {
             setQuickOpen(false);
             if (cmd === "new") createNote("untitled.md", "# Untitled\n\n");
