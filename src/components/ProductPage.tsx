@@ -497,7 +497,7 @@ export function ProductPage() {
           aria-label="Product page"
           className="sheet pointer-events-auto mx-auto flex h-12 max-w-5xl items-center gap-4 rounded-full border border-border py-1.5 pl-5 pr-5"
         >
-          <span className="font-serif text-[17px] font-semibold tracking-tight">zet-tel</span>
+          <span className="font-serif text-[17px] font-semibold tracking-tight">zettel</span>
           <span className="ml-auto hidden items-center gap-5 text-[13px] text-muted-foreground sm:flex">
             <a href="#write" className="zet-trans hover:text-foreground">Write</a>
             <a href="#library" className="zet-trans hover:text-foreground">Library</a>
@@ -525,7 +525,7 @@ export function ProductPage() {
           {/* The hero words never fade: the plate carries the
               motion, the claim stays fully readable. */}
           <div className="mx-auto max-w-7xl text-center">
-            <Eyebrow num="01">zet-tel</Eyebrow>
+            <Eyebrow num="01">zettel</Eyebrow>
             <h1 className="pp-display pp-display-hero mt-4">
               Start with what you want to say.
               <br />
@@ -959,7 +959,7 @@ export function ProductPage() {
         </p>
         <footer className="mx-auto mt-24 flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6 text-[13px] text-muted-foreground">
           <span className="font-serif text-[15px] font-semibold text-foreground">
-            zet-tel{" "}
+            zettel{" "}
             <span className="ml-2 font-sans text-[12px] font-normal text-muted-foreground">
               build 2026-12-19 · r4-product3
             </span>

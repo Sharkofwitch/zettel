@@ -75,18 +75,18 @@ import { LAYOUT_NAMES, type SlideLayoutName } from "@/lib/slide-layout";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "zet-tel — write, present, publish" },
+      { title: "zettel — write, present, publish" },
       {
         name: "description",
         content:
-          "zet-tel. Notes for writing and presenting: markdown with LaTeX, diagrams and slides, free in your browser. Your words stay on your device.",
+          "zettel. Notes for writing and presenting: markdown with LaTeX, diagrams and slides, free in your browser. Your words stay on your device.",
       },
     ],
   }),
   component: Index,
 });
 
-const SAMPLE = `# zet-tel
+const SAMPLE = `# zettel
 
 *Zettel* — German for *a single page*. Write like a document, present like slides: a line of three dashes starts a new slide, then press **Present**.
 
@@ -1139,7 +1139,7 @@ function Index() {
             }
             flash("Bundle imported as a new note");
           } else {
-            flash("Not a zet-tel bundle");
+            flash("Not a zettel bundle");
           }
         } catch {
           flash("Invalid JSON bundle");
@@ -1966,7 +1966,7 @@ ${EXPORT_HEAD}
     });
     const cover = opts.cover
       ? `<section class="cover">
-  <div class="top">zet-tel</div>
+  <div class="top">zettel</div>
   <div class="title">${escapeHtml(title)}</div>
   <div class="meta"><span>${dateStr}</span><span>${stats.words.toLocaleString()} words · ${stats.minutes} min read</span></div>
 </section>`
@@ -2980,9 +2980,9 @@ ${EXPORT_HEAD}
                 void navigate({ to: "/product" });
               }}
               className="hidden shrink-0 font-serif text-[17px] font-semibold tracking-tight zet-trans hover:text-primary min-[430px]:block"
-              title="zet-tel product page"
+              title="zettel product page"
             >
-              zet-tel
+              zettel
             </button>
             <input
               value={filename}

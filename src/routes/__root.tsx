@@ -79,14 +79,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "zet-tel — write, present, publish" },
+      { title: "zettel — write, present, publish" },
       {
         name: "description",
         content:
           "One text for writing and presenting: markdown with LaTeX, diagrams and slides, free in your browser. Your words stay on your device.",
       },
-      { name: "author", content: "zet-tel" },
-      { property: "og:title", content: "zet-tel — write, present, publish" },
+      { name: "author", content: "zettel" },
+      { property: "og:title", content: "zettel — write, present, publish" },
       {
         property: "og:description",
         content:
@@ -94,7 +94,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "zet-tel — write, present, publish" },
+      { name: "twitter:title", content: "zettel — write, present, publish" },
       {
         name: "twitter:description",
         content:

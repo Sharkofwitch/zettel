@@ -1,8 +1,8 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg"><img src="assets/readme/hero-light.svg" width="100%" alt="zet-tel — calm notes in the browser"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg"><img src="assets/readme/hero-light.svg" width="100%" alt="zettel — calm notes in the browser"></picture>
 
 <p align="center"><sub><a href="https://zettel.jsz1.me">LIVE</a> &nbsp;·&nbsp; <a href="https://zettel.jsz1.me/product">PRODUCT PAGE</a> &nbsp;·&nbsp; <a href="#01--features">FEATURES</a> &nbsp;·&nbsp; <a href="#04--getting-started">GETTING STARTED</a> &nbsp;·&nbsp; <a href="LICENSE">MIT LICENSE</a></sub></p>
 
-**zet-tel** is a calm Markdown studio in the browser. Write a note like a
+**zettel** is a calm Markdown studio in the browser. Write a note like a
 document, present the same note as slides (`---` starts a new slide), and
 export it as print/PDF, HTML, a slide deck or plain Markdown — free for
 everyone, no account, no learning curve.
