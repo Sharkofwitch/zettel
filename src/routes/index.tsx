@@ -765,7 +765,7 @@ function Index() {
     // Deploy marker: lets validation confirm the live build
     // instead of guessing from behaviour (Settings → About
     // shows the same stamp).
-    root.dataset.zetBuild = "2026-12-19-r4-product2";
+    root.dataset.zetBuild = "2026-12-19-r4-product3";
     const apply = () => {
       const want = theme === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
       root.classList.toggle("dark", want);

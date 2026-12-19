@@ -221,7 +221,7 @@ function HeroPlate() {
           value={text}
           onChange={onChange}
           textareaRef={editorRef}
-          fontSize={19}
+          fontSize={17}
           serif
           focus={false}
           focusSentence={false}
@@ -247,8 +247,8 @@ function HeroPlate() {
             )}
           </div>
         </div>
-        <div className="hidden h-[11svh] min-h-[72px] shrink-0 items-stretch gap-3 md:flex">
-          {slides.slice(1, 3).map((slide, i) => (
+        <div className="hidden h-[15svh] min-h-[104px] shrink-0 items-stretch gap-4 md:flex">
+          {slides.slice(1, 2).map((slide, i) => (
             <div
               key={i}
               className="pp-slide-sheet relative aspect-video h-full overflow-hidden rounded-xl text-left shadow-soft"
@@ -261,8 +261,9 @@ function HeroPlate() {
               />
             </div>
           ))}
-          <div className="flex flex-1 items-end justify-end pb-1 text-[12px] text-[#bcae97]">
-            {slides.length} slide{slides.length === 1 ? "" : "s"} · same text
+          <div className="flex flex-1 flex-col items-start justify-end gap-1 pb-1 text-[13px] leading-snug text-[#bcae97]">
+            <span className="font-serif text-[17px] italic text-[#e8dcc2]">Next slide, same text.</span>
+            <span>{slides.length} slide{slides.length === 1 ? "" : "s"} · three dashes between them</span>
           </div>
         </div>
       </Stage>
@@ -274,6 +275,20 @@ export function ProductPage() {
   const rootRef = useRef<HTMLElement>(null);
   const [dark, setDark] = useState(false);
   useEffect(() => {
+    // First visit, no saved theme: the inline init script should
+    // already have applied the system theme before paint; re-assert
+    // it here so a missed/blocked init never leaves a half-themed
+    // page (cream slide text on a cream sheet) until a toggle.
+    try {
+      const saved = localStorage.getItem("zet.tel:theme");
+      if (!saved || saved === "auto") {
+        document.documentElement.classList.toggle(
+          "dark",
+          window.matchMedia("(prefers-color-scheme: dark)").matches,
+        );
+      }
+    } catch { /* private mode: keep whatever init applied */ }
+    document.documentElement.dataset.zetBuild = "2026-12-19-r4-product3";
     setDark(document.documentElement.classList.contains("dark"));
   }, []);
   const toggleTheme = () => {
@@ -295,7 +310,7 @@ export function ProductPage() {
         if (!el) return;
         const top = el.getBoundingClientRect().top + window.scrollY;
         const travel = Math.max(0, el.offsetHeight - window.innerHeight);
-        window.scrollTo({ top: top + travel * 0.78, behavior: "smooth" });
+        window.scrollTo({ top: top + travel * 0.62, behavior: "smooth" });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -481,7 +496,7 @@ export function ProductPage() {
 
       {/* ── Hero: two sentences, then the product ───────────────── */}
       <section data-pp-scene className="pp-pin pp-surface-ivory h-[150svh] sm:h-[168svh]" aria-label="Introduction">
-        <div className="pp-sticky flex flex-col px-5 pb-6 pt-24 sm:pt-28">
+        <div className="pp-sticky flex flex-col px-5 pb-5 pt-20 sm:pt-24">
           {/* The hero words never fade: the plate carries the
               motion, the claim stays fully readable. */}
           <div className="mx-auto max-w-7xl text-center">
@@ -491,11 +506,11 @@ export function ProductPage() {
               <br />
               <span className="text-muted-foreground">Leave the slides to the text.</span>
             </h1>
-            <p className="pp-lead mx-auto mt-4 max-w-xl text-balance">
+            <p className="pp-lead mx-auto mt-3 max-w-xl text-balance">
               Write it like a document. Present it like slides.
               Free in your browser — no account.
             </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               <StartWriting />
               <p className="text-[13px] text-muted-foreground">
                 Free · no account · your words stay on this device.
@@ -579,19 +594,19 @@ export function ProductPage() {
 
       {/* ── Library: two sheets, one event ──────────────────────── */}
       <section id="library" data-pp-scene className="pp-pin pp-surface-ivory h-[145svh] sm:h-[160svh]" aria-label="Note library">
-        <div className="pp-sticky flex flex-col justify-center px-5 pb-8 pt-28">
-          <div className="mx-auto w-full max-w-6xl">
+        <div className="pp-sticky flex flex-col px-5 pb-6 pt-20 sm:pt-24">
+          <div className="mx-auto w-full max-w-6xl shrink-0">
             <Eyebrow num="03">Library</Eyebrow>
             <h2 className="pp-h2 mt-4 max-w-2xl">Every note. One library.</h2>
-            <p className="pp-lead mt-5 max-w-xl">
+            <p className="pp-lead mt-3 max-w-xl">
               Notes that link to each other — and find each other again.
             </p>
-            <p className="mt-4 text-[13px] font-medium tracking-wide text-muted-foreground">
+            <p className="mt-3 text-[13px] font-medium tracking-wide text-muted-foreground">
               Full-text search · [[links]] · #tags · ⌘K
             </p>
           </div>
-          <Stage className="mx-auto mt-6 grid w-full max-w-6xl gap-5 sm:mt-10 md:grid-cols-[320px_minmax(0,1fr)]">
-            <div className="pp-sheet pp-lib-sheet relative h-[19svh] overflow-hidden md:h-[44svh]">
+          <Stage className="mx-auto mt-5 grid min-h-0 w-full max-w-6xl flex-1 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-4 sm:mt-7 md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-1">
+            <div className="pp-sheet pp-lib-sheet relative h-full min-h-0 overflow-hidden">
               <div
                 className="pp-anim absolute inset-0"
                 style={{ opacity: `calc(1 - ${win(0.38, 0.5)})` }}
@@ -619,7 +634,7 @@ export function ProductPage() {
                 />
               </div>
             </div>
-            <div className="pp-sheet pp-lib-sheet relative h-[27svh] overflow-hidden px-7 py-7 md:h-[44svh] sm:px-10 [&_.prose-zet]:text-[18px]">
+            <div className="pp-sheet pp-lib-sheet relative h-full min-h-0 overflow-hidden px-7 py-6 sm:px-10 [&_.prose-zet]:text-[18px]">
               <div
                 className="pp-anim absolute inset-x-7 top-7 sm:inset-x-10"
                 style={{ opacity: `calc(1 - ${win(0.4, 0.52)})` }}
@@ -648,7 +663,7 @@ export function ProductPage() {
             </div>
           </Stage>
           <div
-            className="pp-anim pointer-events-none mx-auto mt-5 flex shrink-0 w-full max-w-6xl justify-center sm:justify-end"
+            className="pp-anim pointer-events-none mx-auto mt-4 flex shrink-0 w-full max-w-6xl justify-center sm:justify-end"
             style={{
               opacity: win(0.5, 0.62),
               transform: `translateY(calc((1 - ${win(0.5, 0.62)}) * 18px))`,
@@ -870,7 +885,9 @@ export function ProductPage() {
           Free · no account · light like paper, dark like evening
         </p>
         <footer className="mx-auto mt-24 flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6 text-[13px] text-muted-foreground">
-          <span className="font-serif text-[15px] font-semibold text-foreground">zet-tel</span>
+          <span className="font-serif text-[15px] font-semibold text-foreground">
+            zet-tel <span className="ml-2 font-sans text-[12px] font-normal text-muted-foreground">build 2026-12-19 · r4-product3</span>
+          </span>
           <span className="flex gap-5">
             <a href="/" onClick={markWelcomed} className="zet-trans hover:text-foreground">
               Open the editor

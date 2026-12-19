@@ -251,6 +251,12 @@
 }
 .prose-zet .katex { line-height: 1.25; }
 .prose-zet svg, .prose-zet video { max-width: 100%; height: auto; }
+/* KaTeX draws the radical (and other glyphs) as an absolutely
+   positioned SVG sized by its own stylesheet (width:100%,
+   height:inherit). The generic rule above collapsed it to
+   height:auto — the root sign vanished, leaving a gap before pi.
+   KaTeX's own sizing wins inside math, always. */
+.prose-zet .katex svg { max-width: none; height: inherit; }
 .prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4 {
   font-family: var(--font-serif);
   font-weight: 600;
@@ -797,6 +803,17 @@
   background: #fffcf5;
   color: #2b2620;
 }
+/* Explicit ink-on-paper inside a slide sheet, independent of
+   custom-property alias resolution order on first paint: a dark
+   first visit must never render cream slide text on the cream
+   sheet while the theme settles. */
+.pp-slide-sheet .slide-layout,
+.pp-slide-sheet .present-slide { background: #fffcf5; color: #2b2620; }
+.pp-slide-sheet .prose-zet,
+.pp-slide-sheet .prose-zet h1,
+.pp-slide-sheet .prose-zet h2,
+.pp-slide-sheet .prose-zet h3 { color: #2b2620; }
+.pp-slide-sheet .prose-zet blockquote { color: rgba(43, 38, 32, 0.82); }
 /* Fit a 16:9 slide box inside whatever stage height remains:
    width follows the smaller of stage width and stage height,
    so the whole slide is always visible, never squeezed. */
