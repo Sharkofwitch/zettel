@@ -90,11 +90,66 @@ export function serializeImage(img: {
   return `![${escapeAlt(img.alt)}](${img.src}${caption})${block}`;
 }
 
-// One image construct. The destination may be <…>-wrapped or bare
-// (data URLs contain commas and semicolons but no spaces or parens
-// once encoded; a bare destination stops at whitespace or ")").
-const IMAGE_RE =
-  /!\[([^\]]*)\]\(\s*(?:<([^>\s]+)>|([^\s)]+))(?:\s+"([^"]*)")?\s*\)(\{[^}\n]*\})?/g;
+// One image construct. The destination may be <…>-wrapped or bare.
+// Bare destinations may contain balanced parentheses — data URLs
+// with url(…) inside an SVG and ordinary URLs like
+// …/File_(1).jpg both do — so the scan balances parens instead of
+// stopping at the first ")", which used to make such an image
+// invisible to layout classification while it still rendered.
+function scanImageAt(text: string, start: number): ImageRef | null {
+  if (!text.startsWith("![", start)) return null;
+  const altEnd = text.indexOf("](", start + 2);
+  if (altEnd < 0) return null;
+  const alt = text.slice(start + 2, altEnd);
+  if (alt.includes("[") || alt.includes("\n")) return null;
+  let i = altEnd + 2;
+  while (text[i] === " " || text[i] === "\t") i++;
+  let src = "";
+  if (text[i] === "<") {
+    const close = text.indexOf(">", i + 1);
+    if (close < 0) return null;
+    src = text.slice(i + 1, close);
+    i = close + 1;
+  } else {
+    const from = i;
+    let depth = 0;
+    while (i < text.length) {
+      const ch = text[i];
+      if (ch === "(") depth++;
+      else if (ch === ")") {
+        if (depth === 0) break;
+        depth--;
+      } else if ((ch === " " || ch === "\t" || ch === "\n") && depth === 0) break;
+      i++;
+    }
+    src = text.slice(from, i);
+    if (!src) return null;
+  }
+  while (text[i] === " " || text[i] === "\t") i++;
+  let caption: string | undefined;
+  if (text[i] === '"' || text[i] === "'") {
+    const quote = text[i];
+    const close = text.indexOf(quote, i + 1);
+    if (close < 0) return null;
+    caption = text.slice(i + 1, close) || undefined;
+    i = close + 1;
+    while (text[i] === " " || text[i] === "\t") i++;
+  }
+  if (text[i] !== ")") return null;
+  i++;
+  let width: string | undefined;
+  let align: ImageAlign | undefined;
+  if (text[i] === "{") {
+    const close = text.indexOf("}", i + 1);
+    if (close > i && !text.slice(i, close).includes("\n")) {
+      const attrs = parseAttrs(text.slice(i + 1, close));
+      width = attrs.width;
+      align = attrs.align;
+      i = close + 1;
+    }
+  }
+  return { alt, src, caption, width, align, start, end: i, line: 1 };
+}
 
 /** Every image in a text, with offsets. Images inside fenced code
  *  blocks are code, not images, and are skipped. */
@@ -106,20 +161,15 @@ export function findImages(text: string): ImageRef[] {
   lines.forEach((line, i) => {
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
     if (!inFence) {
-      IMAGE_RE.lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = IMAGE_RE.exec(line))) {
-        const attrs = parseAttrs(m[5]?.slice(1, -1));
-        out.push({
-          alt: m[1],
-          src: m[2] ?? m[3] ?? "",
-          caption: m[4] || undefined,
-          width: attrs.width,
-          align: attrs.align,
-          start: offset + m.index,
-          end: offset + m.index + m[0].length,
-          line: i + 1,
-        });
+      let at = line.indexOf("![");
+      while (at >= 0) {
+        const img = scanImageAt(line, at);
+        if (img) {
+          out.push({ ...img, start: offset + img.start, end: offset + img.end, line: i + 1 });
+          at = line.indexOf("![", img.end);
+        } else {
+          at = line.indexOf("![", at + 2);
+        }
       }
     }
     offset += line.length + 1;
@@ -130,20 +180,9 @@ export function findImages(text: string): ImageRef[] {
 /** Parse a single line that is exactly one image (plus whitespace). */
 export function parseImageLine(line: string): ImageRef | null {
   const trimmed = line.trim();
-  IMAGE_RE.lastIndex = 0;
-  const m = IMAGE_RE.exec(trimmed);
-  if (!m || m.index !== 0 || m[0].length !== trimmed.length) return null;
-  const attrs = parseAttrs(m[5]?.slice(1, -1));
-  return {
-    alt: m[1],
-    src: m[2] ?? m[3] ?? "",
-    caption: m[4] || undefined,
-    width: attrs.width,
-    align: attrs.align,
-    start: 0,
-    end: trimmed.length,
-    line: 1,
-  };
+  const img = scanImageAt(trimmed, 0);
+  if (!img || img.end !== trimmed.length) return null;
+  return img;
 }
 
 const GENERIC_ALT =

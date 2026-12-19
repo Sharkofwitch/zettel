@@ -327,7 +327,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  background: var(--color-surface);
+  background: var(--surface);
   overflow: hidden;
 }
 .present-slide .prose-zet a { text-decoration: none; }
@@ -740,8 +740,8 @@
   height: 630px;
   padding: 64px 76px;
   overflow: hidden;
-  background: var(--color-surface);
-  color: var(--color-foreground);
+  background: var(--surface);
+  color: var(--foreground);
   font-size: calc(27px * var(--slide-scale, 1));
 }
 .slide-layout .prose-zet {
@@ -909,6 +909,14 @@
    surface variables inside the stage frame only. */
 .slide-theme-paper { }
 .slide-theme-evening {
+  --color-background: #171410;
+  --color-foreground: #f0e8d8;
+  --color-surface: #171410;
+  --color-surface-elevated: #201b15;
+  --color-muted: #2b241b;
+  --color-muted-foreground: #bcae97;
+  --color-border: rgba(201, 164, 92, 0.25);
+  --color-accent: #372d20;
   --surface: #171410;
   --surface-elevated: #201b15;
   --background: #171410;
@@ -920,6 +928,13 @@
   --border: rgba(201, 164, 92, 0.25);
 }
 .slide-theme-gold {
+  --color-background: #f3e7cf;
+  --color-foreground: #33291a;
+  --color-surface: #f3e7cf;
+  --color-surface-elevated: #f7edd8;
+  --color-muted: #e8d9ba;
+  --color-muted-foreground: #6f5c3d;
+  --color-accent: #e8d9ba;
   --surface: #f3e7cf;
   --surface-elevated: #f7edd8;
   --background: #f3e7cf;
@@ -930,6 +945,13 @@
   --code-ink: #33291a;
 }
 .slide-theme-sage {
+  --color-background: #eef0e6;
+  --color-foreground: #2c3324;
+  --color-surface: #eef0e6;
+  --color-surface-elevated: #f4f6ec;
+  --color-muted: #dde2cf;
+  --color-muted-foreground: #5d6850;
+  --color-accent: #dde2cf;
   --surface: #eef0e6;
   --surface-elevated: #f4f6ec;
   --background: #eef0e6;

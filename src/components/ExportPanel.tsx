@@ -27,7 +27,7 @@ type Props = {
   downloadTxt: () => void;
   copyMarkdown: () => Promise<void> | void;
   copyRich: () => Promise<void> | void;
-  shareLink: () => Promise<string | void>;
+  shareLink: () => Promise<string | null | void>;
 };
 
 const FORMATS: { id: Format; title: string; desc: string; tag: string }[] = [
@@ -53,6 +53,7 @@ export function ExportPanel(p: Props) {
   const [mdStripNotes, setMdStripNotes] = useState(false);
   const [slidesNotes, setSlidesNotes] = useState(true);
   const [preview, setPreview] = useState<string>("");
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   // Render once on open. Depending on the whole props object
   // re-rendered the preview on every parent render, so the plate
@@ -80,17 +81,25 @@ export function ExportPanel(p: Props) {
   const run = async (id: Format) => {
     setBusy(id);
     try {
-      if (id === "pdf") await p.downloadPdf({ cover: pdfCover });
+      if (id === "pdf") { await p.downloadPdf({ cover: pdfCover }); p.onClose(); }
       else if (id === "pptx") await p.downloadPptx();
       else if (id === "html") await p.downloadHtml({ selfContained: htmlSelfContained, theme: htmlTheme });
       else if (id === "md") p.downloadMd({ otherTools: mdOtherTools, stripNotes: mdStripNotes });
       else if (id === "slides-html") p.downloadSlidesHtml?.();
-      else if (id === "slides-pdf") p.printSlides?.(slidesNotes);
+      else if (id === "slides-pdf") { p.printSlides?.(slidesNotes); p.onClose(); }
       else if (id === "bundle") p.downloadBundle();
       else if (id === "txt") p.downloadTxt();
       else if (id === "copy-md") await p.copyMarkdown();
       else if (id === "copy-rich") await p.copyRich();
-      else if (id === "link") await p.shareLink();
+      else if (id === "link") {
+        setLinkError(null);
+        const url = await p.shareLink();
+        // The link dialog lives under this panel in the tree; close
+        // the panel so the dialog is what the writer sees. Too-large
+        // notes get the reason here instead of a hidden toast.
+        if (url) p.onClose();
+        else setLinkError("This note is too large for a share link — export a bundle or HTML instead.");
+      }
     } finally {
       setBusy(null);
     }
@@ -166,6 +175,9 @@ export function ExportPanel(p: Props) {
             </div>
 
             <h2 className="mb-2 mt-7 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Clipboard & link</h2>
+            {linkError && (
+              <div className="mb-3 rounded-2xl bg-destructive/10 px-4 py-3 text-[12px] leading-5 text-destructive">{linkError}</div>
+            )}
             <div className="sheet overflow-hidden rounded-3xl">
               {FORMATS.slice(8).map((f, i) => (
                 <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id} />

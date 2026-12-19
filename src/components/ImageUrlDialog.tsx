@@ -108,7 +108,7 @@ export function ImageUrlDialog({
               src={url.trim()}
               alt=""
               className="max-h-44 w-full object-contain"
-              onError={() => setError("That URL did not load as an image in the preview.")}
+              onError={() => setError(`${url.trim().split(/[?#]/)[0].split("/").pop() || "That URL"} did not load as an image — ${url.trim()}`)}
               onLoad={() => setError(null)}
             />
           </div>

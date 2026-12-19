@@ -126,13 +126,13 @@ Nothing to drag into place, no text boxes to push around.
 - Size and alignment live in the markdown line
 - Editing is an offer, not a toll booth
 
-![Gold and green gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23b08d4f'/%3E%3Cstop%20offset='1'%20stop-color='%234f6b4a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url(%23g)'/%3E%3C/svg%3E "Placeholder — drop your own image here")
+![Gold and green gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23b08d4f'/%3E%3Cstop%20offset='1'%20stop-color='%234f6b4a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url%28%23g%29'/%3E%3C/svg%3E "Placeholder — drop your own image here")
 
 <!-- notes: Expected: split-right, because the image follows the text. -->
 
 ---
 
-![Green and gold gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%234f6b4a'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url(%23g)'/%3E%3C/svg%3E)
+![Green and gold gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%234f6b4a'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url%28%23g%29'/%3E%3C/svg%3E)
 
 ## Left, because the image comes first
 
@@ -146,7 +146,7 @@ stands on the left — no directive, no setting.
 # The stage belongs to the image
 One sentence is enough as an overlay.
 
-![Wide gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1600'%20height='900'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%232b2620'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='1600'%20height='900'%20fill='url(%23g)'/%3E%3C/svg%3E)
+![Wide gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1600'%20height='900'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%232b2620'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='1600'%20height='900'%20fill='url%28%23g%29'/%3E%3C/svg%3E)
 
 <!-- notes: Expected: image-full with the overlay bottom left. -->
 
@@ -1060,18 +1060,17 @@ function Index() {
     if (embed) {
       try {
         const res = await fetch(url);
-        if (!res.ok) return { ok: false, reason: `Download failed (${res.status}). Linking still works.` };
+        if (!res.ok) return { ok: false, reason: `Download of ${name} failed (${res.status}) — ${url}. Linking still works.` };
         const blob = await res.blob();
         if (!blob.type.startsWith("image/")) {
-          return { ok: false, reason: "That URL did not return an image. Linking still works." };
+          return { ok: false, reason: `${name} did not return an image — ${url}. Linking still works.` };
         }
         const stored = await storeImage(blob);
         src = stored.url;
       } catch {
         return {
           ok: false,
-          reason:
-            "That image could not be downloaded — its server likely blocks other sites from fetching it. You can link it instead.",
+          reason: `${name} could not be downloaded — its server likely blocks other sites from fetching it (${url}). You can link it instead.`,
         };
       }
     }
@@ -1154,7 +1153,14 @@ function Index() {
       findImages(now).find((c) => c.start === ref.start) ??
       ref;
     if (now.slice(target.start, target.end).startsWith("![")) {
-      setText(now.slice(0, target.start) + md + now.slice(target.end));
+      const ta = editorRef.current;
+      if (ta && ta.value === now) {
+        // Through the textarea, so caption/alt/size is one native
+        // undo step instead of bypassing the undo stack via setText.
+        applyEdit(ta, target.start, target.end, md, target.start + md.length, target.start + md.length);
+      } else {
+        setText(now.slice(0, target.start) + md + now.slice(target.end));
+      }
       setSelectedImage({ ...merged, start: target.start, end: target.start + md.length, line: target.line });
     }
   };
@@ -1536,8 +1542,16 @@ ${EXPORT_HEAD}
     doc.write(html);
     doc.close();
     const win = iframe.contentWindow!;
-    const cleanup = () => window.setTimeout(() => iframe.remove(), 500);
+    const cleanup = () => {
+      window.setTimeout(() => {
+        iframe.remove();
+        // Focus was inside the print frame; without handing it
+        // back, Escape and clicks seemed dead after printing.
+        window.focus();
+      }, 300);
+    };
     win.addEventListener("afterprint", cleanup);
+    window.addEventListener("focus", cleanup, { once: true });
     window.setTimeout(cleanup, 120_000);
     try { await (doc as any).fonts?.ready; } catch {}
     window.setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 350);
@@ -1625,8 +1639,16 @@ ${EXPORT_HEAD}
     const win = iframe.contentWindow!;
     // The frame stays until printing is done — removing it after a
     // second could cancel the print in some browsers.
-    const cleanup = () => window.setTimeout(() => iframe.remove(), 500);
+    const cleanup = () => {
+      window.setTimeout(() => {
+        iframe.remove();
+        // Focus was inside the print frame; without handing it
+        // back, Escape and clicks seemed dead after printing.
+        window.focus();
+      }, 300);
+    };
     win.addEventListener("afterprint", cleanup);
+    window.addEventListener("focus", cleanup, { once: true });
     window.setTimeout(cleanup, 120_000);
     try { await (doc as any).fonts?.ready; } catch {}
     window.setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 350);
@@ -1670,7 +1692,7 @@ ${EXPORT_HEAD}
       if (!url || plain.length < url.length) url = plain;
       if (url.length > 7500) {
         flash("Note too large for a share link — export a bundle instead");
-        return url;
+        return null;
       }
       // Show the URL, not just the clipboard: visible, selectable,
       // copyable again. Clipboard is best-effort on top.
@@ -1682,7 +1704,7 @@ ${EXPORT_HEAD}
       return url;
     } catch {
       flash("Could not create link");
-      return "";
+      return null;
     }
   };
 
@@ -2151,7 +2173,10 @@ ${EXPORT_HEAD}
   }, [settingsOpen, exportOpen, searchOpen, docPanelOpen, learn, quickOpen]);
 
   const overlayOpen = menu !== null || settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen;
-  const showDock = !overlayOpen && showToolbar && (mode === "write" || mode === "split" || (mode === "live" && liveEditing));
+  // The insert menu lives inside the dock, so it must not count as
+  // an overlay that hides the dock — opening it unmounted the dock
+  // and the menu with it, leaving only the dimming scrim.
+  const showDock = !(settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen || (menu !== null && menu !== "insert")) && showToolbar && (mode === "write" || mode === "split" || (mode === "live" && liveEditing));
   const goalPct = goalWords > 0 ? Math.min(100, Math.round((stats.words / goalWords) * 100)) : null;
 
   const editorPane = (
@@ -2734,7 +2759,7 @@ ${EXPORT_HEAD}
       )}
 
       {toast && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-3">
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3">
           <div className="sheet max-w-xl rounded-full px-4 py-1.5 text-center text-[12px] text-foreground shadow-pop">{toast}</div>
         </div>
       )}
@@ -2749,7 +2774,7 @@ ${EXPORT_HEAD}
       )}
 
       {actionToast && (
-        <div className="fixed inset-x-0 bottom-20 z-[60] flex justify-center px-3">
+        <div className="fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3">
           <div className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop">
             <span className="min-w-0">{actionToast.message}</span>
             {actionToast.actionLabel && actionToast.onAction && (

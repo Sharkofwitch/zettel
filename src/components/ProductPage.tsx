@@ -186,6 +186,15 @@ function HeroPlate() {
     storeDraft(value);
   };
   useEffect(() => {
+    // A typed hero draft survives reload in this tab: it was
+    // stored on every keystroke but never restored.
+    try {
+      const draft = sessionStorage.getItem("zet.tel:product-draft");
+      if (draft && draft !== HERO_TEXT) {
+        textRef.current = draft;
+        setText(draft);
+      }
+    } catch { /* private mode: the plate starts from the script */ }
     const flush = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest?.('a[href="/?intent=new"]');
       if (a) storeDraft(textRef.current);
@@ -252,6 +261,18 @@ function HeroPlate() {
 
 export function ProductPage() {
   const rootRef = useRef<HTMLElement>(null);
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    setDark(document.documentElement.classList.contains("dark"));
+  }, []);
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      localStorage.setItem("zet.tel:theme", next ? "dark" : "light");
+    } catch { /* the toggle still applies for this visit */ }
+  };
 
   useEffect(() => {
     const root = rootRef.current;
@@ -406,6 +427,16 @@ export function ProductPage() {
             <a href="#library" className="transition hover:text-foreground">Library</a>
             <a href="#present" className="transition hover:text-foreground">Present</a>
           </span>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-pressed={dark}
+            aria-label={dark ? "Switch to light" : "Switch to dark"}
+            title={dark ? "Light" : "Dark"}
+            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground sm:ml-0"
+          >
+            {dark ? "☀" : "☾"}
+          </button>
         </nav>
       </div>
 

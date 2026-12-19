@@ -24,6 +24,7 @@ export type SlideLayoutName =
   | "quote"
   | "code"
   | "table"
+  | "chart"
   | "list"
   | "stack";
 

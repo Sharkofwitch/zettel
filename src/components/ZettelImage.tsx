@@ -18,12 +18,13 @@ export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
     typeof src === "string" && !isZettelImageUrl(src) ? src : undefined,
   );
   const [missing, setMissing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [aspect, setAspect] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
     if (typeof src !== "string") return;
-    if (!isZettelImageUrl(src)) { setResolved(src); setMissing(false); return; }
+    if (!isZettelImageUrl(src)) { setResolved(src); setMissing(false); setLoadError(false); return; }
     setResolved(undefined);
     setMissing(false);
     resolveToBlobUrl(src).then((u) => {
@@ -44,7 +45,10 @@ export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
     ...style,
   };
 
-  if (missing) {
+  if (missing || loadError) {
+    const name = typeof src === "string" && !isZettelImageUrl(src)
+      ? src.split(/[?#]/)[0].split("/").pop() || src
+      : undefined;
     return (
       <span
         className="zet-img-missing"
@@ -53,7 +57,9 @@ export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
         aria-label={alt || "image"}
         {...(rest as any)}
       >
-        Image missing{alt ? `: ${alt}` : ""} — it lives on another device.
+        {loadError
+          ? `Image could not load${alt ? `: ${alt}` : ""}${name ? ` (${name})` : ""} — check the address or the server.`
+          : `Image missing${alt ? `: ${alt}` : ""} — it lives on another device.`}
       </span>
     );
   }
@@ -75,5 +81,15 @@ export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
     );
   }
   // eslint-disable-next-line jsx-a11y/alt-text
-  return <img src={resolved} alt={alt} loading="lazy" style={mergedStyle} {...rest} />;
+  return (
+    // eslint-disable-next-line jsx-a11y/alt-text
+    <img
+      src={resolved}
+      alt={alt}
+      loading="lazy"
+      style={mergedStyle}
+      {...rest}
+      onError={() => setLoadError(true)}
+    />
+  );
 }

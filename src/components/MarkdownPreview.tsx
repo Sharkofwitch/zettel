@@ -9,7 +9,6 @@ import rehypeAutolinkHeadings from "rehype-autolink-headings";
 
 import { CodeBlock } from "./CodeBlock";
 import { ZettelImage } from "./ZettelImage";
-import { isZettelImageUrl } from "@/lib/image-store";
 import { parseAttrs, widthCss, type ImageAlign } from "@/lib/image-syntax";
 
 export type ImageSelection = {
@@ -71,7 +70,14 @@ function stripComments(source: string): string {
     .map((part, i) =>
       i % 2 === 1
         ? part
-        : part.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " ")),
+        : part
+            .split(/(`[^`\n]*`)/g)
+            .map((seg, j) =>
+              j % 2 === 1
+                ? seg
+                : seg.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " ")),
+            )
+            .join(""),
     )
     .join("");
 }
@@ -455,11 +461,9 @@ export function MarkdownPreview({
               "data-line": lineOf(node),
               ...clickable,
             };
-            if (typeof props.src === "string" && isZettelImageUrl(props.src)) {
-              return <ZettelImage {...imgProps} />;
-            }
-            // eslint-disable-next-line jsx-a11y/alt-text
-            return <img loading="lazy" {...imgProps} />;
+            // Every image through ZettelImage, so a broken linked
+            // image is a named placeholder, not a broken icon.
+            return <ZettelImage {...imgProps} />;
           }) as any,
         }}
       >
