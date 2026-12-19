@@ -187,6 +187,13 @@ function Index() {
   // and the final position was never reported. Each programmatic
   // scroll now mutes only the pane it moves.
   const syncGuard = useRef({ editor: 0, preview: 0 });
+  // Latest line each pane reported, plus a retry timer: a user
+  // scroll that lands inside the 180ms programmatic guard used
+  // to be dropped entirely, so a small final scroll never synced
+  // and the panes stayed paragraphs apart. The retry replays the
+  // latest reported line once the guard expires.
+  const lastPaneLine = useRef({ editor: 1, preview: 1 });
+  const syncRetry = useRef<{ editor: number; preview: number }>({ editor: 0, preview: 0 });
   // After an outline jump the heading is the active one, even
   // though the viewport top still shows the previous section
   // (the jump centres the heading). The pin holds until the
@@ -1072,6 +1079,67 @@ ${EXPORT_HEAD}
     Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"))
       .filter((el) => !el.parentElement?.closest("[data-line]"));
 
+  // Visible-height weight per source line. Blank lines, hidden
+  // comments (speaker notes) and slide breaks render as nothing,
+  // headings render tall. Interpolating sync linearly over raw
+  // source lines counted invisible lines as height: in a document
+  // of short lines, headings and hidden notes the preview ran
+  // paragraphs ahead of the editor and vice versa. Weights make
+  // the fraction follow what is actually on screen.
+  const lineWeights = useCallback((): number[] => {
+    const out: number[] = [];
+    let inComment = false;
+    let inFence = false;
+    for (const raw of text.split("\n")) {
+      const line = raw.trim();
+      if (/^(```|~~~)/.test(line)) { inFence = !inFence; out.push(0.6); continue; }
+      if (inFence) { out.push(1); continue; }
+      if (inComment) {
+        if (line.includes("-->")) inComment = false;
+        out.push(0); continue;
+      }
+      if (line.startsWith("<!--")) {
+        if (!line.includes("-->")) inComment = true;
+        out.push(0); continue;
+      }
+      if (!line) { out.push(0); continue; }
+      if (/^---+$/.test(line)) { out.push(0.4); continue; }
+      if (/^#{1,6}\s/.test(line)) { out.push(1.9); continue; }
+      out.push(1);
+    }
+    return out;
+  }, [text]);
+
+  // Fraction through lines [start, end) at fractional `line`,
+  // weighted by visible height; and its inverse.
+  const weightedFrac = useCallback((start: number, end: number, line: number): number => {
+    const w = lineWeights();
+    let total = 0;
+    let done = 0;
+    for (let i = start; i < end; i++) {
+      const weight = w[i - 1] ?? 1;
+      total += weight;
+      if (line >= i + 1) done += weight;
+      else if (line > i) done += weight * (line - i);
+    }
+    return total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
+  }, [lineWeights]);
+
+  const weightedLine = useCallback((start: number, end: number, frac: number): number => {
+    const w = lineWeights();
+    let total = 0;
+    for (let i = start; i < end; i++) total += w[i - 1] ?? 1;
+    if (total <= 0) return start;
+    let target = Math.min(1, Math.max(0, frac)) * total;
+    for (let i = start; i < end; i++) {
+      const weight = w[i - 1] ?? 1;
+      if (weight <= 0) continue;
+      if (target <= weight) return i + target / weight;
+      target -= weight;
+    }
+    return end;
+  }, [lineWeights]);
+
   // Scroll the preview so fractional source `line` sits at the
   // top: the block starting at or before it, plus the fraction
   // through that block towards the next block's line. Block-top
@@ -1095,9 +1163,7 @@ ${EXPORT_HEAD}
       syncGuard.current.preview = Date.now();
       const startLine = Number(target.dataset.line) || 1;
       const endLine = next ? Number(next.dataset.line) || startLine + 1 : startLine + 1;
-      const frac = endLine > startLine
-        ? Math.min(1, Math.max(0, (line - startLine) / (endLine - startLine)))
-        : 0;
+      const frac = weightedFrac(startLine, endLine, line);
       // Interpolate over the distance to the next block's top,
       // not the block's own height: margins and blank lines are
       // part of the line span, and ignoring them drifted the
@@ -1114,7 +1180,7 @@ ${EXPORT_HEAD}
       preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
       paneScroll.current.preview = preview.scrollTop;
     }
-  }, []);
+  }, [weightedFrac]);
 
   // Scroll the editor so fractional source `line` sits at the
   // top, measured on the backdrop's real (wrapped) line boxes —
@@ -1133,12 +1199,19 @@ ${EXPORT_HEAD}
       // below the pane top in both panes. Placing it at the very
       // top here while the preview anchored at 24px disagreed by
       // a line on every sync.
-      ta.scrollTop = Math.max(0, el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24);
+      // Line's scroll-coordinate top is padTop + relative offset;
+      // resting it 24px below the pane top means
+      // scrollTop = padTop + relative - 24. With the normal
+      // padTop of 24 that is exactly the relative offset — the
+      // old unconditional -24 put the line 48px down, a line low.
+      const padTop = parseFloat(getComputedStyle(ta).paddingTop) || 24;
+      ta.scrollTop = Math.max(0, padTop + el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24);
     } else {
       syncGuard.current.editor = Date.now();
       ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75);
     }
     paneScroll.current.editor = ta.scrollTop;
+    paneScroll.current.line = line;
   }, [fontSize]);
 
   // Restore reading position after a mode switch unmounts and
@@ -1218,10 +1291,13 @@ ${EXPORT_HEAD}
     if (on) {
       // Remember where focus was entered from: Escape used to
       // leave focus but stay in Write, silently dropping Split.
-      preFocusMode.current = mode;
+      // Only the first entry counts: re-asserting focus while
+      // already focused (menu, settings, quick open) must not
+      // overwrite Split with the Write it switched to.
+      if (!focus) preFocusMode.current = mode;
       if (mode === "read" || mode === "split") setMode("write");
-    } else if (preFocusMode.current && preFocusMode.current !== mode) {
-      setMode(preFocusMode.current);
+    } else if (preFocusMode.current) {
+      if (preFocusMode.current !== mode) setMode(preFocusMode.current);
       preFocusMode.current = null;
     }
     if (on) {
@@ -1326,16 +1402,29 @@ ${EXPORT_HEAD}
           if (collab.state.enabled) collab.updateSelection(s, e);
         }}
         onTopLine={(line) => {
+          lastPaneLine.current.editor = line;
           // Programmatic scrolls (preview sync, mode restore)
           // must not claim the position or sync straight back —
           // including overwriting the source line with this pane's
           // derived line, which accumulated drift mid-document.
-          if (Date.now() - syncGuard.current.editor > 180) {
-            setTopLine(line);
-            paneScroll.current.line = line;
+          // But a user scroll inside the guard window is replayed
+          // after it expires instead of being dropped: dropping
+          // it left the final position unsynced.
+          const apply = (l: number) => {
+            setTopLine(l);
+            paneScroll.current.line = l;
             paneScroll.current.source = "editor";
             if (Date.now() - outlinePinAt.current > 900) setOutlinePin(null);
-            if (mode === "split" && splitSync) jumpToLine(line);
+            if (mode === "split" && splitSync) jumpToLine(l);
+          };
+          if (Date.now() - syncGuard.current.editor > 180) {
+            apply(line);
+          } else if (mode === "split" && splitSync) {
+            window.clearTimeout(syncRetry.current.editor);
+            syncRetry.current.editor = window.setTimeout(() => {
+              const l = lastPaneLine.current.editor;
+              if (Math.abs(l - paneScroll.current.line) > 0.35) apply(l);
+            }, 200);
           }
         }}
         onScrollTop={(top) => { paneScroll.current.editor = top; }}
@@ -1380,20 +1469,31 @@ ${EXPORT_HEAD}
             const frac = span > 0
               ? Math.min(1, Math.max(0, (pTop + 24 - rect.top) / span))
               : 0;
-            line = startLine + frac * Math.max(0, nextLine - startLine);
+            line = weightedLine(startLine, nextLine, frac);
           } else break;
         }
+        lastPaneLine.current.preview = line;
         if (Math.abs(line - paneScroll.current.line) > 0.01) {
           // Programmatic jumps are guarded so the two panes
           // never ping-pong, never steal the position source and
           // never overwrite the source line with a derived one.
-          if (Date.now() - syncGuard.current.preview > 180) {
-            paneScroll.current.line = line;
-            setTopLine(line);
+          // A user scroll inside the guard window is replayed
+          // after expiry, not dropped.
+          const apply = (l: number) => {
+            paneScroll.current.line = l;
+            setTopLine(l);
             paneScroll.current.source = "preview";
             if (Date.now() - outlinePinAt.current > 900) setOutlinePin(null);
-            // Split sync is two-way, measured on real line boxes.
-            if (mode === "split" && splitSync) scrollEditorToLine(line);
+            if (mode === "split" && splitSync) scrollEditorToLine(l);
+          };
+          if (Date.now() - syncGuard.current.preview > 180) {
+            apply(line);
+          } else if (mode === "split" && splitSync) {
+            window.clearTimeout(syncRetry.current.preview);
+            syncRetry.current.preview = window.setTimeout(() => {
+              const l = lastPaneLine.current.preview;
+              if (Math.abs(l - paneScroll.current.line) > 0.35) apply(l);
+            }, 200);
           }
         }
       }}
@@ -1863,7 +1963,7 @@ ${EXPORT_HEAD}
       )}
 
       {presentation && (
-        <PresentationMode source={text} filename={/^(untitled|shared|pasted|imported|blank)(-\d+)?\.md$/i.test(filename) ? noteTitle(active ?? { name: filename, text }) : filename} features={features} onClose={() => setPresentation(false)} />
+        <PresentationMode source={text} title={noteTitle({ name: filename, text })} filename={`${baseName()}.md`} features={features} onClose={() => setPresentation(false)} />
       )}
 
       {learn && (

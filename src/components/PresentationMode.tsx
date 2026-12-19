@@ -4,6 +4,9 @@ import { splitSlides, exportPptx } from "@/lib/slides";
 
 type Props = {
   source: string;
+  /** Note title for the presenter bar — never the working file
+   *  name (untitled-4 tells the presenter nothing). */
+  title: string;
   filename: string;
   features: MdFeatures;
   onClose: () => void;
@@ -12,7 +15,7 @@ type Props = {
 
 type Tool = "cursor" | "laser" | "pen";
 
-export function PresentationMode({ source, filename, features, onClose }: Props) {
+export function PresentationMode({ source, title, filename, features, onClose }: Props) {
   const slides = useMemo(() => splitSlides(source), [source]);
   const [index, setIndex] = useState(0);
   const [tool, setTool] = useState<Tool>("cursor");
@@ -37,10 +40,34 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
   const active = slides[Math.min(index, slides.length - 1)];
 
   // ── timer ────────────────────────────────────────────────
+  // Timestamp-based, running from the moment the deck opens:
+  // elapsed derives from the start stamp, so a throttled or
+  // coalesced interval can never leave it sitting at 00:00.
+  const startedAt = useRef<number | null>(null);
+  const banked = useRef(0);
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => setElapsed((e) => e + 1), 1000);
+    if (!running) { startedAt.current = null; return; }
+    if (startedAt.current === null) startedAt.current = Date.now();
+    const tick = () => {
+      if (startedAt.current !== null) {
+        setElapsed(banked.current + Math.floor((Date.now() - startedAt.current) / 1000));
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
+  }, [running]);
+  const toggleTimer = useCallback(() => {
+    if (running && startedAt.current !== null) {
+      banked.current += Math.floor((Date.now() - startedAt.current) / 1000);
+      setElapsed(banked.current);
+    }
+    setRunning((r) => !r);
+  }, [running]);
+  const resetTimer = useCallback(() => {
+    banked.current = 0;
+    startedAt.current = running ? Date.now() : null;
+    setElapsed(0);
   }, [running]);
 
   // ── auto-hide chrome after inactivity ────────────────────
@@ -233,14 +260,14 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
       if (k === "c") clearInk();
       if (k === "n") setNotesOpen((n) => !n);
       if (k === "g" || k === "o") setOverview((v) => !v);
-      if (k === "t") setRunning((r) => !r);
+      if (k === "t") toggleTimer();
       if (k === "?") setHelpOpen((v) => !v);
       const digit = Number(e.key);
       if (!Number.isNaN(digit) && digit >= 1 && digit <= 9) setIndex(Math.min(slides.length - 1, digit - 1));
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen]);
+  }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen, toggleTimer]);
 
   // ── PPTX export: the one shared implementation ──────────
   const exportPptxLocal = useCallback(async () => {
@@ -390,7 +417,7 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
             </button>
             <span className="min-w-0 flex-1 truncate text-center text-[11.5px] tabular-nums text-muted-foreground">
               {index + 1} / {slides.length}
-              <span className="hidden sm:inline"> · {filename.replace(/\.md$/i, "")} · <span className={targetMin > 0 && elapsed > targetMin * 60 ? "font-semibold text-destructive" : ""}>{timeStr}{targetMin > 0 ? ` / ${targetMin}:00` : ""}</span>{running ? "" : " · paused"}</span>
+              <span className="hidden sm:inline"> · {title} · <span className={targetMin > 0 && elapsed > targetMin * 60 ? "font-semibold text-destructive" : ""}>{timeStr}{targetMin > 0 ? ` / ${targetMin}:00` : ""}</span>{running ? "" : " · paused"}</span>
             </span>
             <button
               disabled={atEnd}
@@ -435,8 +462,8 @@ export function PresentationMode({ source, filename, features, onClose }: Props)
                   </div>
                 )}
                 <div className="my-1 h-px bg-border" />
-                <MoreItem onClick={() => setRunning((r) => !r)} hint={timeStr}>{running ? "Pause timer" : "Resume timer"}</MoreItem>
-                <MoreItem onClick={() => setElapsed(0)}>Reset timer</MoreItem>
+                <MoreItem onClick={toggleTimer} hint={timeStr}>{running ? "Pause timer" : "Resume timer"}</MoreItem>
+                <MoreItem onClick={resetTimer}>Reset timer</MoreItem>
                 <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-muted-foreground">
                   <span>Target</span>
                   {[0, 5, 10, 20].map((m) => (

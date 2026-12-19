@@ -247,6 +247,10 @@ export function Editor(p: EditorProps) {
   // mirror — Ctrl+Home/End moved the caret off-screen and the
   // view never followed.
   const wantCentre = useRef(false);
+  // Keyboard caret movement centres instantly: the 190ms ease
+  // restarted on every ArrowDown, so fast movement lagged behind
+  // the caret and only settled after the keys stopped.
+  const wantCentreInstant = useRef(false);
   const wantVisible = useRef(false);
 
   const lines = useMemo(() => buildLines(p.value, p.styleCheck), [p.value, p.styleCheck]);
@@ -356,7 +360,12 @@ export function Editor(p: EditorProps) {
         // pane and scrollEditorToLine. Reporting the line at the
         // very top while the preview anchored at 24px disagreed
         // by a line on every split sync.
-        const anchor = ta.scrollTop + PAD_TOP;
+        // Anchor line rests 24px below the pane top. Its scroll
+        // coordinate is padTop + relative offset; with padTop 24
+        // the relative anchor is exactly scrollTop. Adding PAD_TOP
+        // reported the top line about a line too far.
+        const padTopPx = parseFloat(getComputedStyle(ta).paddingTop) || PAD_TOP;
+        const anchor = ta.scrollTop + 24 - padTopPx;
         let line = 1;
         for (let i = 0; i < els.length; i++) {
           const el = els[i] as HTMLElement;
@@ -412,9 +421,11 @@ export function Editor(p: EditorProps) {
     if (!ta || !marker) return;
     if (ta.selectionStart !== ta.selectionEnd && !wantCentre.current) return;
     if (wantCentre.current && p.typewriter) {
+      const instant = wantCentreInstant.current;
       wantCentre.current = false;
+      wantCentreInstant.current = false;
       wantVisible.current = false;
-      centreCaret(true);
+      centreCaret(!instant);
       return;
     }
     wantCentre.current = false;
@@ -455,7 +466,7 @@ export function Editor(p: EditorProps) {
     if (
       ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(e.key)
     ) {
-      if (p.typewriter) wantCentre.current = true;
+      if (p.typewriter) { wantCentre.current = true; wantCentreInstant.current = true; }
       else if (p.focus) wantVisible.current = true;
     }
 
