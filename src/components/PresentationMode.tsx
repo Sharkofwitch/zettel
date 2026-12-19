@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
-import { splitSlides, exportPptx } from "@/lib/slides";
+import { SlideLayout } from "./SlideLayout";
+import {
+  splitSlides, exportPptx, SLIDE_THEMES, type SlideTheme,
+} from "@/lib/slides";
+import {
+  classifySlide,
+  displayBody,
+  LAYOUT_NAMES,
+  type ClassifiedSlide,
+  type SlideLayoutName,
+} from "@/lib/slide-layout";
 
 type Props = {
   source: string;
@@ -10,13 +20,41 @@ type Props = {
   filename: string;
   features: MdFeatures;
   onClose: () => void;
+  /** Auto-layout on/off (settings). Off = the centred stack. */
+  autoLayout?: boolean;
+  /** Add image files to a slide; resolves a message + undo. */
+  onAddImages?: (
+    files: File[],
+    slideIndex: number,
+  ) => Promise<{ message: string; undo?: () => void } | null>;
+  /** Open the image-from-URL dialog for a slide. */
+  onRequestImageUrl?: (slideIndex: number) => void;
+  /** Write a layout directive into a slide. */
+  onSetLayout?: (slideIndex: number, layout: SlideLayoutName | "auto") => void;
+  /** Slide theme, one tap in the More menu. */
+  slideTheme?: SlideTheme;
+  onSetSlideTheme?: (theme: SlideTheme) => void;
+  /** Titles deck: headings are slides, paragraphs are notes. */
+  titlesDeck?: boolean;
+  onToggleTitlesDeck?: () => void;
+  /** Show speaker notes as subtitles on the stage. */
+  subtitles?: boolean;
 };
 
 
 type Tool = "cursor" | "laser" | "pen";
 
-export function PresentationMode({ source, title, filename, features, onClose }: Props) {
-  const slides = useMemo(() => splitSlides(source), [source]);
+export function PresentationMode({
+  source, title, filename, features, onClose,
+  autoLayout = true, onAddImages, onRequestImageUrl, onSetLayout,
+  slideTheme = "paper", onSetSlideTheme, titlesDeck, onToggleTitlesDeck,
+  subtitles: subtitlesProp = false,
+}: Props) {
+  const [subtitles, setSubtitles] = useState(subtitlesProp);
+  const slides = useMemo(() => splitSlides(source, autoLayout), [source, autoLayout]);
+  const [dragOver, setDragOver] = useState(false);
+  const [notice, setNotice] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [layoutMenu, setLayoutMenu] = useState(false);
   const [index, setIndex] = useState(0);
   const [tool, setTool] = useState<Tool>("cursor");
   const [penColor, setPenColor] = useState("#b08d4f");
@@ -204,6 +242,8 @@ export function PresentationMode({ source, title, filename, features, onClose }:
   // ── keyboard ─────────────────────────────────────────────
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (e.key === "Escape") {
         // Capture phase + stopPropagation: Escape always leaves the
         // innermost layer (menu, overview, help), never the deck,
@@ -273,11 +313,46 @@ export function PresentationMode({ source, title, filename, features, onClose }:
   const exportPptxLocal = useCallback(async () => {
     setExporting("pptx");
     try {
-      await exportPptx(source, filename);
+      const { warnings } = await exportPptx(source, filename, autoLayout, slideTheme);
+      setNotice({
+        message: warnings.length
+          ? `PowerPoint exported. ${warnings.join(" ")}`
+          : "PowerPoint exported — notes are in the notes field.",
+      });
+    } catch (e: any) {
+      setNotice({ message: `PPTX failed: ${e?.message ?? e}` });
     } finally {
       setExporting(null);
     }
-  }, [filename, source]);
+  }, [filename, source, autoLayout, slideTheme]);
+
+  // Adding an image is the one write Present makes: an explicit
+  // drop, paste or menu choice, applied to the current slide,
+  // announced with an undo. No caret, no mode surprise.
+  const addImagesHere = useCallback(
+    async (files: File[]) => {
+      if (!onAddImages || !files.length) return;
+      const result = await onAddImages(files, index);
+      if (result) setNotice(result);
+    },
+    [onAddImages, index],
+  );
+  const pickImageHere = useCallback(() => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.multiple = true;
+    inp.onchange = () => {
+      const files = Array.from(inp.files ?? []);
+      if (files.length) void addImagesHere(files);
+    };
+    inp.click();
+  }, [addImagesHere]);
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), notice.undo ? 7000 : 5200);
+    return () => window.clearTimeout(t);
+  }, [notice]);
 
   const timeStr = useMemo(() => {
     const m = Math.floor(elapsed / 60), s = elapsed % 60;
@@ -298,7 +373,67 @@ export function PresentationMode({ source, title, filename, features, onClose }:
   const atEnd = index >= slides.length - 1;
 
   return (
-    <section ref={rootRef} className="fixed inset-0 z-[70] overflow-hidden bg-surface text-foreground">
+    <section
+      ref={rootRef}
+      className={`slide-theme-${slideTheme} fixed inset-0 z-[70] overflow-hidden bg-surface text-foreground`}
+      onDragOver={(e) => {
+        if (onAddImages && Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          setDragOver(true);
+        }
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const files = Array.from(e.dataTransfer.files ?? []);
+        if (files.length) void addImagesHere(files);
+      }}
+      onPaste={(e) => {
+        const files = Array.from(e.clipboardData?.items ?? [])
+          .filter((it) => it.type.startsWith("image/"))
+          .map((it) => it.getAsFile())
+          .filter((f): f is File => !!f);
+        if (files.length) {
+          e.preventDefault();
+          void addImagesHere(files);
+        }
+      }}
+    >
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-background/60">
+          <div className="sheet rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center">
+            <div className="text-base font-medium tracking-tight">
+              Add image to slide {index + 1}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              It lands at the end of this slide; the layout adjusts.
+            </div>
+          </div>
+        </div>
+      )}
+      {notice && (
+        <div className="absolute inset-x-0 bottom-20 z-50 flex justify-center px-3">
+          <div className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop">
+            <span className="min-w-0">{notice.message}</span>
+            {notice.undo && (
+              <button
+                onClick={() => { notice.undo?.(); setNotice(null); }}
+                className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background"
+              >
+                Undo
+              </button>
+            )}
+            <button
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss"
+              className="shrink-0 rounded-full px-2 py-1 text-muted-foreground hover:text-foreground"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flex h-full flex-col">
         {/* ─── stage: the slide fills the viewport ─── */}
         <div className="relative min-h-0 flex-1">
@@ -311,7 +446,14 @@ export function PresentationMode({ source, title, filename, features, onClose }:
             className="present-frame relative"
             style={{ cursor: tool === "laser" ? "none" : tool === "pen" ? "crosshair" : "default" }}
           >
-            <ScaledSlide key={index} body={active.body} features={features} animate />
+            <ScaledSlide key={index} body={active.body} classified={active.classified} features={features} animate />
+            {subtitles && notes && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+                <p className="max-w-3xl rounded-2xl bg-black/55 px-4 py-2 text-center text-[15px] leading-6 text-[#f7f2e9]">
+                  {notes.length > 280 ? `${notes.slice(0, 280)}…` : notes}
+                </p>
+              </div>
+            )}
             <canvas ref={canvasRef} className="pointer-events-none absolute inset-0" />
             <div
               ref={laserRef}
@@ -351,12 +493,15 @@ export function PresentationMode({ source, title, filename, features, onClose }:
                         className={`sheet zet-rise relative w-full overflow-hidden rounded-2xl transition group-hover:-translate-y-0.5 ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
                       >
                         <div className="pointer-events-none absolute inset-0 bg-surface" aria-hidden="true">
-                          <ScaledSlide body={slide.body} features={features} thumb />
+                          <ScaledSlide body={slide.body} classified={slide.classified} features={features} thumb />
                         </div>
                       </div>
                       <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         <span className="shrink-0 tabular-nums">{String(i + 1).padStart(2, "0")} / {slides.length}</span>
                         <span className="truncate normal-case tracking-normal text-foreground/75">{slide.title}</span>
+                        <span className="ml-auto shrink-0 normal-case tracking-normal">
+                          {slide.classified.layout}{slide.classified.long ? " · long" : ""}
+                        </span>
                       </div>
                     </button>
                   ))}
@@ -383,7 +528,7 @@ export function PresentationMode({ source, title, filename, features, onClose }:
                 </div>
                 {next && (
                   <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-surface">
-                    <ScaledSlide body={next.body} features={features} thumb />
+                    <ScaledSlide body={next.body} classified={next.classified} features={features} thumb />
                   </div>
                 )}
               </div>
@@ -473,6 +618,96 @@ export function PresentationMode({ source, title, filename, features, onClose }:
                   ))}
                 </div>
                 <div className="my-1 h-px bg-border" />
+                {onAddImages && (
+                  <MoreItem onClick={() => { pickImageHere(); setMore(false); }}>
+                    Add image to this slide…
+                  </MoreItem>
+                )}
+                {onRequestImageUrl && (
+                  <MoreItem onClick={() => { onRequestImageUrl(index); setMore(false); }}>
+                    Image from URL to this slide…
+                  </MoreItem>
+                )}
+                {onSetLayout && (
+                  <>
+                    <MoreItem
+                      onClick={() => setLayoutMenu((v) => !v)}
+                      hint={active.classified.directive ?? `auto · ${active.classified.layout}`}
+                    >
+                      Slide layout…
+                    </MoreItem>
+                    {layoutMenu && (
+                      <div className="mx-1 mb-1 grid grid-cols-2 gap-0.5 rounded-2xl bg-muted/50 p-1">
+                        {(["auto", ...LAYOUT_NAMES] as const).map((name) => (
+                          <button
+                            key={name}
+                            onClick={() => {
+                              onSetLayout(index, name);
+                              setLayoutMenu(false);
+                              setMore(false);
+                              setNotice({
+                                message:
+                                  name === "auto"
+                                    ? "Layout: automatic for this slide."
+                                    : `Layout directive written: ${name}. It travels with the text.`,
+                              });
+                            }}
+                            className={`rounded-xl px-2 py-1 text-left text-[11.5px] transition hover:bg-accent ${
+                              (active.classified.directive ?? "auto") === name
+                                ? "bg-background font-medium shadow-soft"
+                                : "text-foreground/80"
+                            }`}
+                          >
+                            {name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="px-2.5 py-1.5">
+                  <div className="mb-1.5 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                    Slide theme
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {SLIDE_THEMES.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => onSetSlideTheme?.(t.id)}
+                        aria-pressed={slideTheme === t.id}
+                        className={`rounded-full px-2.5 py-1 text-[11.5px] transition ${
+                          slideTheme === t.id
+                            ? "bg-foreground font-medium text-background"
+                            : "bg-muted text-foreground/80 hover:bg-accent"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {onToggleTitlesDeck && (
+                  <MoreItem
+                    onClick={() => {
+                      onToggleTitlesDeck();
+                      setNotice({
+                        message: titlesDeck
+                          ? "Titles deck off — slides follow --- again."
+                          : "Titles deck on: headings are slides, paragraphs are your speaker notes.",
+                      });
+                    }}
+                    hint={titlesDeck ? "on" : "off"}
+                  >
+                    Titles as slides, paragraphs as notes
+                  </MoreItem>
+                )}
+                <MoreItem
+                  onClick={() => setSubtitles((v) => !v)}
+                  hint={subtitles ? "on" : "off"}
+                >
+                  Notes as subtitles
+                </MoreItem>
+                <div className="my-1 h-px bg-border" />
                 <MoreItem onClick={() => { exportPptxLocal(); setMore(false); }} hint=".pptx">{exporting === "pptx" ? "Exporting…" : "Export PowerPoint"}</MoreItem>
                 <MoreItem onClick={() => { window.print(); setMore(false); }}>Print</MoreItem>
                 <MoreItem onClick={() => { toggleFullscreen(); setMore(false); }} hint="F">{fullscreen ? "Exit fullscreen" : "Fullscreen"}</MoreItem>
@@ -518,8 +753,24 @@ export function PresentationMode({ source, title, filename, features, onClose }:
 
 /* One design size (1120×630), scaled to fit its box — the whole
    slide is always visible, centred, never clipped by chrome.
-   Used for the stage, overview thumbnails and the product page. */
-export function ScaledSlide({ body, features, animate, thumb }: { body: string; features: MdFeatures; animate?: boolean; thumb?: boolean }) {
+   Used for the stage, overview thumbnails and the product page.
+   Auto-layout slides render their zones at exactly 1120×630;
+   `stack` keeps the measured centred flow, dense scroll included. */
+export function ScaledSlide({
+  body,
+  features,
+  animate,
+  thumb,
+  classified,
+}: {
+  body: string;
+  features: MdFeatures;
+  animate?: boolean;
+  thumb?: boolean;
+  classified?: ClassifiedSlide;
+}) {
+  const slide = classified ?? classifySlide(body);
+  const layoutSlide = slide.layout !== "stack";
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
@@ -531,8 +782,8 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
   // off, remounted the scroller and snapped a long slide blank
   // to its top on wheel/keyboard/scrollbar input.
   const [measured, setMeasured] = useState<{ body: string; h: number } | null>(null);
-  const contentH = measured?.body === body ? measured.h : 630;
-  const dense = !thumb && contentH > 630 * 1.55;
+  const contentH = layoutSlide ? 630 : measured?.body === body ? measured.h : 630;
+  const dense = !thumb && (layoutSlide ? slide.long : contentH > 630 * 1.55);
 
   useEffect(() => {
     // Once dense, stop measuring entirely: the dense branch has
@@ -546,6 +797,11 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
       const bw = box.clientWidth;
       const bh = box.clientHeight;
       if (!bw || !bh) return;
+      if (layoutSlide) {
+        // Zones are exactly the design size; fit the whole stage.
+        setScale(Math.min(bw / 1120, bh / 630));
+        return;
+      }
       // One rule for stage and thumbnails: scale the whole
       // 1120-wide slide to fit the box. A sparse slide is exactly
       // 630 tall and fills a 16:9 card edge to edge; a dense slide
@@ -572,14 +828,15 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
     let cancelled = false;
     document.fonts?.ready.then(() => { if (!cancelled) fit(); }).catch(() => {});
     return () => { cancelled = true; ro.disconnect(); };
-  }, [body, thumb, dense]);
+  }, [body, thumb, dense, layoutSlide]);
 
   // Honest handling of an overlong slide: past roughly 1.55x the
-  // design height, fitting everything would shrink the type below
-  // reading size. On the stage (not in thumbnails) such a slide
-  // renders at a fixed readable size and scrolls, with a hint to
-  // split it. Never microtext. `dense` is latched per body above,
-  // so the scroller below mounts once and keeps its position.
+  // design height (or when the classifier estimates overflow),
+  // fitting everything would shrink the type below reading size.
+  // On the stage (not in thumbnails) such a slide renders at a
+  // fixed readable size and scrolls, with a hint to split it.
+  // Never microtext, never clipped lines. `dense` is latched per
+  // body above, so the scroller mounts once and keeps position.
   const denseRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Every dense slide starts at its first line, visibly.
@@ -606,7 +863,7 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
           style={{ touchAction: "pan-y", opacity: 1, transform: "none", animation: "none" }}
         >
           <div className="present-dense-inner mx-auto" style={{ width: "100%", maxWidth: 880 }}>
-            <MarkdownPreview source={body} features={features} />
+            <MarkdownPreview source={displayBody(slide.body)} features={features} />
           </div>
         </div>
       </div>
@@ -630,8 +887,20 @@ export function ScaledSlide({ body, features, animate, thumb }: { body: string; 
           transformOrigin: "center",
         }}
       >
-        <div ref={innerRef} className={`present-slide ${thumb ? "present-slide-thumb" : ""} ${animate ? "zet-slide-in" : ""}`}>
-          <MarkdownPreview source={body} features={features} />
+        <div
+          ref={innerRef}
+          className={
+            layoutSlide
+              ? `present-frame ${animate ? "zet-slide-in" : ""}`
+              : `present-slide ${thumb ? "present-slide-thumb" : ""} ${animate ? "zet-slide-in" : ""}`
+          }
+          style={layoutSlide ? { width: 1120, height: 630 } : undefined}
+        >
+          {layoutSlide ? (
+            <SlideLayout slide={slide} features={features} />
+          ) : (
+            <MarkdownPreview source={displayBody(slide.body)} features={features} />
+          )}
         </div>
       </div>
     </div>

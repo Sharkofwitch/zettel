@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-type Format = "md" | "html" | "pdf" | "pptx" | "bundle" | "txt" | "copy-md" | "copy-rich" | "link";
+type Format =
+  | "md" | "html" | "pdf" | "pptx" | "bundle" | "txt"
+  | "copy-md" | "copy-rich" | "link" | "slides-html" | "slides-pdf";
 
 type Props = {
   onClose: () => void;
@@ -9,7 +11,15 @@ type Props = {
   minutes: number;
   charCount: number;
   previewHtml: () => Promise<string>; // already inlined images
-  downloadMd: () => void;
+  downloadMd: (opts: { otherTools?: boolean; stripNotes?: boolean }) => void;
+  downloadSlidesHtml?: () => void;
+  printSlides?: (includeNotes: boolean) => void;
+  imageReport?: {
+    embedded: number;
+    linked: number;
+    missing: string[];
+    hasNotes: boolean;
+  } | null;
   downloadHtml: (opts: { selfContained: boolean; theme: "light" | "dark" }) => Promise<void> | void;
   downloadPdf: (opts: { cover: boolean }) => Promise<void> | void;
   downloadPptx: () => Promise<void> | void;
@@ -22,12 +32,14 @@ type Props = {
 
 const FORMATS: { id: Format; title: string; desc: string; tag: string }[] = [
   { id: "pdf", title: "Print / PDF", desc: "Opens the print dialog with a typeset A4 layout — choose “Save as PDF” there. Images and diagrams are embedded.", tag: "Print-ready" },
-  { id: "pptx", title: "PowerPoint", desc: "Editable .pptx — --- starts a slide; notes, tables and images come along.", tag: "Slides" },
+  { id: "pptx", title: "PowerPoint", desc: "Editable .pptx in the slide theme — layout follows your words; speaker notes land in the notes field, tables, charts and images come along. Code travels without syntax colours; diagrams and display math become named placeholders.", tag: "Slides" },
+  { id: "slides-html", title: "Slides as HTML", desc: "One page per slide in the same layout and theme as Present. Speaker notes stay out.", tag: "Slides" },
+  { id: "slides-pdf", title: "Slides as PDF", desc: "Print dialog, landscape — save as PDF there. Optionally with a speaker-notes page after each slide, the same notes as the .pptx.", tag: "Slides" },
   { id: "html", title: "HTML", desc: "One web page with images and diagrams embedded. Math styling loads from a CDN.", tag: "Web" },
-  { id: "md", title: "Markdown", desc: "Plain .md for git and other tools. Embedded images travel as data URLs.", tag: "Portable" },
-  { id: "bundle", title: "Zettel bundle", desc: ".zet.json — all notes, images, settings and history in one file.", tag: "Workspace" },
+  { id: "md", title: "Markdown", desc: "Plain .md for git and other tools. Embedded images travel as data URLs; speaker notes travel too unless you strip them.", tag: "Portable" },
+  { id: "bundle", title: "Zettel bundle", desc: ".zet.json — all notes, images, settings and history in one file, speaker notes included.", tag: "Workspace" },
   { id: "txt", title: "Plain text", desc: "Just the words, no syntax.", tag: "Minimal" },
-  { id: "copy-md", title: "Copy markdown", desc: "Send the raw text to your clipboard.", tag: "Clipboard" },
+  { id: "copy-md", title: "Copy markdown", desc: "Raw text to your clipboard. Embedded images are references that only work here — you will be offered an embedded copy.", tag: "Clipboard" },
   { id: "copy-rich", title: "Copy as rich text", desc: "Paste into email or a document with formatting.", tag: "Clipboard" },
   { id: "link", title: "Share link", desc: "Shows the URL that carries this note’s full source text, speaker notes included (images stay behind), ready to copy. Opening it never overwrites the reader’s notes.", tag: "Link" },
 ];
@@ -37,6 +49,9 @@ export function ExportPanel(p: Props) {
   const [htmlSelfContained, setHtmlSelfContained] = useState(true);
   const [htmlTheme, setHtmlTheme] = useState<"light" | "dark">("light");
   const [busy, setBusy] = useState<Format | null>(null);
+  const [mdOtherTools, setMdOtherTools] = useState(false);
+  const [mdStripNotes, setMdStripNotes] = useState(false);
+  const [slidesNotes, setSlidesNotes] = useState(true);
   const [preview, setPreview] = useState<string>("");
 
   // Render once on open. Depending on the whole props object
@@ -68,7 +83,9 @@ export function ExportPanel(p: Props) {
       if (id === "pdf") await p.downloadPdf({ cover: pdfCover });
       else if (id === "pptx") await p.downloadPptx();
       else if (id === "html") await p.downloadHtml({ selfContained: htmlSelfContained, theme: htmlTheme });
-      else if (id === "md") p.downloadMd();
+      else if (id === "md") p.downloadMd({ otherTools: mdOtherTools, stripNotes: mdStripNotes });
+      else if (id === "slides-html") p.downloadSlidesHtml?.();
+      else if (id === "slides-pdf") p.printSlides?.(slidesNotes);
       else if (id === "bundle") p.downloadBundle();
       else if (id === "txt") p.downloadTxt();
       else if (id === "copy-md") await p.copyMarkdown();
@@ -103,11 +120,35 @@ export function ExportPanel(p: Props) {
               <Chip>~{stats.minutes} read</Chip>
             </div>
 
+            {p.imageReport &&
+              (p.imageReport.embedded > 0 ||
+                p.imageReport.linked > 0 ||
+                p.imageReport.missing.length > 0 ||
+                p.imageReport.hasNotes) && (
+                <div className="mb-6 rounded-2xl bg-muted/50 px-4 py-3 text-[12px] leading-5 text-muted-foreground">
+                  {p.imageReport.embedded > 0 &&
+                    `${p.imageReport.embedded} embedded image${p.imageReport.embedded === 1 ? "" : "s"} travel in file exports, not in share links or rooms. `}
+                  {p.imageReport.linked > 0 &&
+                    `${p.imageReport.linked} linked image${p.imageReport.linked === 1 ? "" : "s"} load${p.imageReport.linked === 1 ? "s" : ""} from ${p.imageReport.linked === 1 ? "its" : "their"} server; exports fetch ${p.imageReport.linked === 1 ? "it" : "them"} when allowed. `}
+                  {p.imageReport.missing.length > 0 &&
+                    `Missing on this device (placeholder in exports): ${p.imageReport.missing.join(", ")}. `}
+                  {p.imageReport.hasNotes &&
+                    "Speaker notes travel in markdown, bundle, share links and the .pptx notes field — never on a slide."}
+                </div>
+              )}
+
             <h2 className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Document</h2>
             <div className="sheet overflow-hidden rounded-3xl">
-              {FORMATS.slice(0, 6).map((f, i) => (
+              {FORMATS.slice(0, 8).map((f, i) => (
                 <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id}>
-                  {f.id === "pdf" ? <Option label="Cover page" value={pdfCover} onChange={setPdfCover} /> : f.id === "html" ? (
+                  {f.id === "pdf" ? <Option label="Cover page" value={pdfCover} onChange={setPdfCover} /> : f.id === "md" ? (
+                    <>
+                      <Option label="For other tools (no size attributes)" value={mdOtherTools} onChange={setMdOtherTools} />
+                      <Option label="Remove speaker notes" value={mdStripNotes} onChange={setMdStripNotes} />
+                    </>
+                  ) : f.id === "slides-pdf" ? (
+                    <Option label="Speaker-notes pages" value={slidesNotes} onChange={setSlidesNotes} />
+                  ) : f.id === "html" ? (
                     <>
                       <Option label="Embed images" value={htmlSelfContained} onChange={setHtmlSelfContained} />
                       <div className="inline-flex items-center gap-2.5 text-[11px]">
@@ -126,7 +167,7 @@ export function ExportPanel(p: Props) {
 
             <h2 className="mb-2 mt-7 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Clipboard & link</h2>
             <div className="sheet overflow-hidden rounded-3xl">
-              {FORMATS.slice(6).map((f, i) => (
+              {FORMATS.slice(8).map((f, i) => (
                 <Row key={f.id} f={f} first={i === 0} onRun={() => run(f.id)} busy={busy === f.id} />
               ))}
             </div>
@@ -159,6 +200,8 @@ const ACTION: Record<Format, string> = {
   "copy-md": "Copy",
   "copy-rich": "Copy",
   link: "Show link",
+  "slides-html": "Download HTML",
+  "slides-pdf": "Print…",
 };
 
 function Row({

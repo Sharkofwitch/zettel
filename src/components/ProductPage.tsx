@@ -1,44 +1,42 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Editor } from "./Editor";
 import { LibraryPanel } from "./LibraryPanel";
 import { MarkdownPreview, DEFAULT_FEATURES } from "./MarkdownPreview";
 import { ScaledSlide } from "./PresentationMode";
+import { splitSlides } from "@/lib/slides";
 import type { Note } from "@/lib/notes";
 
 // The product page, at its own route (/product) so it can be shared
-// and indexed. The hero is the product: every plate below is a real
-// app component rendering real markdown — the editor with its
-// backdrop highlighting, the library panel, the preview pipeline
-// (maths, diagrams, code), and the presenter's scaled slide — not a
-// drawing of one. The hero editor is live: type in it, and "Start
-// writing" carries those words into a new note.
+// and indexed. The story is writing first: start with what you want
+// to say, leave the slides to the text. Every plate is a real app
+// component rendering real markdown — the hero editor is live, and
+// the slides beside it are derived from the same words, in sync.
 //
-// Motion is pinned scenes over native document scroll (see .pp-* in
-// styles.css): one rAF-throttled listener writes --p per scene and
-// CSS turns it into transform/opacity. Scrolling never re-renders
-// React, nothing hijacks the scroll, staged plates are inert so
-// wheel and touch always reach the page, and reduced-motion readers
-// get the same story standing still.
+// Motion is pinned chapters over native document scroll. One rAF
+// loop smooths each scene's progress (lerp) and writes it as --p;
+// every movement is a keyframe window over that smoothed value —
+// arrive, rest, one event, leave. Nothing hijacks the scroll,
+// staged plates are inert, the hero words never fade, and
+// reduced-motion readers get the same story standing still.
 
 const HERO_TEXT = `# On quiet tools
 
-A page should hold a thought the way a plate holds a photograph — nothing in front of it, everything in service of it.
-
-Math sits in the same line: $E = mc^2$. So does code: \`x = 42\`.
+A page should hold a thought the way a plate holds a photograph.
 
 ---
-## Less interface.
-More page.`;
 
-const FOCUS_TEXT = `# Writing in quiet
+## Then the slides
 
-The morning draft begins before the house wakes. Sentences arrive slowly, and the page does not hurry them.
+- Write the document
+- The slides follow
+- Three dashes, that is the transition`;
 
-The paragraph you are in stays lit. Everything around it steps back — not deleted, not hidden, just quieter — so the eye rests where the hand is.
-
-And the line you write on holds the middle of the screen, the way a typewriter carriage once did. The page moves; you stay.
-
-That is the whole trick. Less interface, more page.`;
+const FOCUS_PARAS = [
+  "The morning draft begins before the house wakes. Sentences arrive slowly, and the page does not hurry them.",
+  "The paragraph you are in stays lit. Everything around it steps back — not deleted, not hidden, just quieter — so the eye rests where the hand is.",
+  "And the line you write on holds the middle of the screen, the way a typewriter carriage once did. The page moves; you stay.",
+  "That is the whole trick. A quiet page, and the words on it.",
+];
 
 const LIBRARY_NOTES: Note[] = [
   {
@@ -69,7 +67,7 @@ $$
 \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
 $$
 
-Inline, too: $E = mc^2$, $\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$, and a footnote[^1] that collects itself at the end of the page.
+Inline, too: $E = mc^2$ — and a footnote[^1] that collects itself.
 
 [^1]: Like this one.`;
 
@@ -78,48 +76,51 @@ const DIAGRAM_CARD = `## Diagrams from text
 \`\`\`mermaid
 flowchart LR
   A[Write] --> B{Render}
-  B -->|markdown| C[Page]
-  B -->|latex| D[Math]
-  B -->|dashes + Present| E[Slides]
+  B -->|page| C[Read]
+  B -->|dashes| D[Slides]
 \`\`\`
 
 A few lines in, a flowchart out — in the note, on the slide, in the export.`;
 
-const CODE_CARD = `## Code, highlighted
+const CODE_CARD = `## Code, and numbers as bars
 
-\`\`\`ts
-type Zettel<T> = { id: string; body: T };
-
-const note: Zettel<string> = {
-  id: "a1",
-  body: "hello",
-};
+\`\`\`chart
+Writing, 12
+Formatting, 3
+Presenting, 7
 \`\`\`
 
-Python blocks can run in the browser, output inline.`;
+Code highlights, Python runs, tables become charts.`;
 
-const TABLE_CARD = `## Tables, tasks, ==the point==
+const GRADIENT =
+  "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23b08d4f'/%3E%3Cstop%20offset='1'%20stop-color='%234f6b4a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url(%23g)'/%3E%3C/svg%3E";
 
-| Stage | Tool |
-|---|---|
-| Write | this page |
-| Present | the same page |
+const SLIDE_MAIN = `## An image finds its place
 
-- [x] Draft the talk
-- [ ] Press Present
+- Drop it on the slide
+- The layout makes room
+- Your words stay where they were
 
-> Less interface. More page.`;
+![Gold and green gradient](${GRADIENT} "Dropped in, laid out")`;
 
-const SLIDE_MAIN = `## Less interface.
-## More page.
+const SLIDE_SECOND = `# Then the slides.
 
-One text, written like a document — presented like slides.`;
+Written once. Presented from the same page.`;
 
 const SLIDE_THUMBS = [
   `# One text.\n\nWritten once.`,
   `## Math, set beautifully\n\n$$\\int e^{-x^2}\\,dx = \\sqrt{\\pi}$$`,
   `## Then the slides.\n\nThree dashes. That is the transition.`,
 ];
+
+/** Smoothstep window over the smoothed scene progress --p, as a
+ *  CSS expression: 0 before a, 1 after b, eased between. Scenes
+ *  are choreographed as windows with rest phases between them,
+ *  never as linear drift over the whole runway. */
+function win(a: number, b: number): string {
+  const t = `clamp(0, calc((var(--p) - ${a}) / ${b - a}), 1)`;
+  return `calc(${t} * ${t} * (3 - 2 * ${t}))`;
+}
 
 function markWelcomed() {
   try {
@@ -134,7 +135,7 @@ function StartWriting({ large = false }: { large?: boolean }) {
     <a
       href="/?intent=new"
       className={`inline-flex items-center justify-center rounded-full bg-foreground font-medium text-background shadow-pop transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${
-        large ? "px-9 py-4 text-base" : "px-7 py-3 text-sm"
+        large ? "px-10 py-4 text-base" : "px-8 py-3.5 text-[15px]"
       }`}
     >
       Start writing
@@ -160,23 +161,20 @@ function Stage({ children, className = "" }: { children: ReactNode; className?: 
 }
 
 function Eyebrow({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-primary">{children}</p>
-  );
+  return <p className="pp-eyebrow">{children}</p>;
 }
 
-/** The hero plate: the real editor beside the real preview, live.
- *  Its own component so typing re-renders this plate only, never the
- *  scenes below. Words typed here are carried into the new note. */
+/** The hero plate: the markdown script on the left, the slides it
+ *  becomes on the right — derived live from the same words, so
+ *  typing on the left re-lays-out the right. Its own component, so
+ *  typing re-renders this plate only. */
 function HeroPlate() {
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(HERO_TEXT);
   const textRef = useRef(HERO_TEXT);
+  const slides = useMemo(() => splitSlides(text), [text]);
   const storeDraft = (value: string) => {
     try {
-      // Consumed once by "Start writing" in the editor route.
-      // Session-scoped: it never becomes a stored note until the
-      // reader asks for one. Stored verbatim — line breaks included.
       sessionStorage.setItem("zet.tel:product-draft", value);
     } catch {
       /* the plate still works; the note just starts blank */
@@ -187,8 +185,6 @@ function HeroPlate() {
     setText(value);
     storeDraft(value);
   };
-  // Flush once more when any "Start writing" is clicked, so words
-  // appended at the very end travel exactly as typed.
   useEffect(() => {
     const flush = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest?.('a[href="/?intent=new"]');
@@ -197,59 +193,65 @@ function HeroPlate() {
     document.addEventListener("click", flush, true);
     return () => document.removeEventListener("click", flush, true);
   }, []);
+  const arrive = win(0.02, 0.3);
   return (
-      <div
-        className="pp-anim sheet mx-auto mt-8 w-full max-w-5xl flex-1 overflow-hidden rounded-t-[28px] border border-b-0 border-border shadow-pop sm:mt-10"
-        style={{
-          transform:
-            "translateY(calc((1 - var(--p)) * 10svh)) scale(calc(0.94 + var(--p) * 0.06))",
-          transformOrigin: "50% 100%",
-        }}
-      >
-        <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 sm:px-5" aria-hidden="true">
-          <span className="font-serif text-[15px] font-semibold">zet-tel</span>
-          <span className="hidden text-[11.5px] text-muted-foreground sm:inline">on-quiet-tools.md</span>
-          <span className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[10.5px] sm:flex">
-            {["Write", "Split", "Read", "Live"].map((m) => (
-              <span
-                key={m}
-                className={`rounded-full px-2.5 py-0.5 ${m === "Split" ? "bg-background shadow-soft" : "text-muted-foreground"}`}
-              >
-                {m}
-              </span>
-            ))}
-          </span>
-          <span className="ml-auto text-[11.5px] font-medium text-foreground/85 sm:ml-0">Present</span>
-        </div>
-        <div className="grid h-[calc(100%-49px)] md:grid-cols-2">
-          <div className="min-h-0 px-5 py-2 sm:px-7">
-            <Editor
-              value={text}
-              onChange={onChange}
-              textareaRef={editorRef}
-              fontSize={15}
-              serif
-              focus={false}
-              focusSentence={false}
-              typewriter={false}
-              styleCheck={false}
-              embedded
-              placeholder="Begin your zettel…"
-            />
-          </div>
-          <Stage className="hidden min-h-0 overflow-hidden border-l border-border/60 px-7 py-5 md:block">
-            <div className="[&_.prose-zet]:text-[15.5px]">
-              <MarkdownPreview source={text} />
-            </div>
-          </Stage>
-        </div>
+    <div
+      className="pp-anim pp-sheet pp-hero-plate mx-auto mt-6 grid w-full max-w-6xl flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden sm:mt-8 md:grid-cols-2 md:grid-rows-1"
+      style={{
+        transform: `translateY(calc((1 - ${arrive}) * 7svh)) scale(calc(0.965 + ${arrive} * 0.035))`,
+        transformOrigin: "50% 100%",
+      }}
+    >
+      <div className="min-h-0 px-6 py-3 sm:px-9">
+        <Editor
+          value={text}
+          onChange={onChange}
+          textareaRef={editorRef}
+          fontSize={18}
+          serif
+          focus={false}
+          focusSentence={false}
+          typewriter={false}
+          styleCheck={false}
+          embedded
+          placeholder="Begin your zettel…"
+        />
       </div>
+      <Stage className="pp-stage-dark relative flex min-h-0 flex-col justify-start gap-4 overflow-hidden px-8 py-5 sm:px-8 sm:py-6 md:justify-center">
+        <div className="relative mx-auto aspect-video w-full max-w-[320px] overflow-hidden rounded-[18px] bg-surface text-left shadow-pop md:max-w-none">
+          {slides[0] && (
+            <ScaledSlide
+              body={slides[0].body}
+              classified={slides[0].classified}
+              features={DEFAULT_FEATURES}
+            />
+          )}
+        </div>
+        <div className="hidden gap-3 md:flex">
+          {slides.slice(1, 3).map((slide, i) => (
+            <div
+              key={i}
+              className="relative aspect-video flex-1 overflow-hidden rounded-xl bg-surface text-left shadow-soft"
+            >
+              <ScaledSlide
+                body={slide.body}
+                classified={slide.classified}
+                features={DEFAULT_FEATURES}
+                thumb
+              />
+            </div>
+          ))}
+          <div className="flex flex-1 items-end justify-end pb-1 text-[12px] text-[#bcae97]">
+            {slides.length} slide{slides.length === 1 ? "" : "s"} · same text
+          </div>
+        </div>
+      </Stage>
+    </div>
   );
 }
 
 export function ProductPage() {
   const rootRef = useRef<HTMLElement>(null);
-  const focusEditorRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -275,94 +277,131 @@ export function ProductPage() {
       };
     }
 
-    const scenes = [...root.querySelectorAll<HTMLElement>("[data-pp-scene]")];
+    const scenes = [...root.querySelectorAll<HTMLElement>("[data-pp-scene]")].map(
+      (el) => ({ el, target: 0, current: 0 }),
+    );
     const track = root.querySelector<HTMLElement>("[data-pp-track]");
-    let raf = 0;
+
+    // will-change has a lifecycle: on as a scene approaches, off
+    // once it has passed — never permanent on every plate.
+    const liveIo = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) =>
+          e.target.classList.toggle("pp-live", e.isIntersecting),
+        ),
+      { rootMargin: "120% 0px 60% 0px" },
+    );
+    scenes.forEach(({ el }) => liveIo.observe(el));
 
     const measure = () => {
       if (track) {
-        // The stage around the track carries the side padding, so
-        // measure it: at p=1 the last card rests one padding from
-        // the right edge.
         const stage = track.parentElement;
-        const travel = Math.max(0, (stage?.scrollWidth ?? track.scrollWidth) - window.innerWidth);
-        track.closest<HTMLElement>("[data-pp-scene]")?.style.setProperty("--travel", `${travel}px`);
+        const travel = Math.max(
+          0,
+          (stage?.scrollWidth ?? track.scrollWidth) - window.innerWidth,
+        );
+        track
+          .closest<HTMLElement>("[data-pp-scene]")
+          ?.style.setProperty("--travel", `${travel}px`);
       }
     };
-    const update = () => {
-      raf = 0;
+
+    let raf = 0;
+    let running = false;
+    const computeTargets = () => {
       const vh = window.innerHeight;
       for (const scene of scenes) {
-        const rect = scene.getBoundingClientRect();
-        if (rect.bottom < 0 || rect.top > vh) {
-          scene.style.setProperty("--p", rect.bottom < 0 ? "1" : "0");
-          continue;
+        const rect = scene.el.getBoundingClientRect();
+        if (rect.bottom < 0) scene.target = 1;
+        else if (rect.top >= 0) scene.target = 0;
+        else {
+          const total = Math.max(1, rect.height - vh);
+          scene.target = Math.min(1, Math.max(0, -rect.top / total));
         }
-        const total = Math.max(1, rect.height - vh);
-        // At or above the scene top the progress is exactly 0 —
-        // the hero is fully opaque there, never a leftover fade.
-        const p = rect.top >= 0 ? 0 : Math.min(1, Math.max(0, -rect.top / total));
-        scene.style.setProperty("--p", p.toFixed(4));
       }
     };
-    // Synchronous, not rAF-coalesced: a fast return to the top
-    // could leave --p at a mid-scene value when the coalesced
-    // frame was dropped, and the hero stayed washed out.
-    const onScroll = () => update();
+    const loop = () => {
+      computeTargets();
+      let moving = false;
+      for (const scene of scenes) {
+        const delta = scene.target - scene.current;
+        if (Math.abs(delta) > 0.0004) {
+          // The raw scroll value never lands in a style: only the
+          // smoothed value does, so scenes arrive and rest instead
+          // of tracking the thumb nervously.
+          scene.current += delta * 0.12;
+          moving = true;
+        } else {
+          scene.current = scene.target;
+        }
+        scene.el.style.setProperty("--p", scene.current.toFixed(4));
+      }
+      if (moving) {
+        raf = requestAnimationFrame(loop);
+      } else {
+        running = false;
+        raf = 0;
+      }
+    };
+    const kick = () => {
+      if (!running) {
+        running = true;
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    // Settle snaps to the truth: after reload, scroll restoration
+    // or a fast return to the top, no scene may sit at a stale
+    // mid-value — the hero above all is never left washed out.
+    const settle = () => {
+      measure();
+      computeTargets();
+      for (const scene of scenes) {
+        scene.current = scene.target;
+        scene.el.style.setProperty("--p", scene.current.toFixed(4));
+      }
+      kick();
+    };
     const onResize = () => {
       measure();
-      onScroll();
+      kick();
     };
-    // --p must never stick at a mid-scene value: the hero stayed
-    // washed out after scrolling back up and after reload (scroll
-    // restoration lands mid-scene, and a lone rAF update can be
-    // coalesced away). Recompute on scrollend, pageshow, load,
-    // visibility return and visual-viewport changes too, and run
-    // the first update after layout settles.
-    const settle = () => { measure(); update(); };
     measure();
-    update();
+    settle();
     requestAnimationFrame(() => requestAnimationFrame(settle));
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("scrollend", settle);
     window.addEventListener("pageshow", settle);
     window.addEventListener("load", settle);
     window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", settle);
     window.visualViewport?.addEventListener("resize", onResize);
-    window.visualViewport?.addEventListener("scroll", onScroll);
+    window.visualViewport?.addEventListener("scroll", kick);
     return () => {
       io.disconnect();
+      liveIo.disconnect();
       window.clearTimeout(revealFallback);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", kick);
       window.removeEventListener("scrollend", settle);
       window.removeEventListener("pageshow", settle);
       window.removeEventListener("load", settle);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", settle);
       window.visualViewport?.removeEventListener("resize", onResize);
-      window.visualViewport?.removeEventListener("scroll", onScroll);
+      window.visualViewport?.removeEventListener("scroll", kick);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
 
-
   return (
     <main ref={rootRef} className="bg-background text-foreground">
-      {/* Floating glass nav — the one dominant action, always in reach */}
+      {/* Floating glass nav — quiet, no competing call to action */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3">
         <nav
           aria-label="Product page"
-          className="sheet pointer-events-auto mx-auto flex h-12 max-w-5xl items-center gap-2 rounded-full border border-border py-1.5 pl-5 pr-1.5 sm:gap-4"
+          className="sheet pointer-events-auto mx-auto flex h-12 max-w-5xl items-center gap-4 rounded-full border border-border py-1.5 pl-5 pr-5"
         >
           <span className="font-serif text-[17px] font-semibold tracking-tight">zet-tel</span>
-          <span className="hidden text-[10px] uppercase tracking-[0.18em] text-muted-foreground md:inline">
-            a single page
-          </span>
-          {/* Section links only: one dominant call to action on the
-              page (the hero's, repeated at the finale), never a
-              second filled button competing from the nav. */}
-          <span className="ml-auto hidden items-center gap-4 text-[12.5px] text-muted-foreground sm:flex">
+          <span className="ml-auto hidden items-center gap-5 text-[13px] text-muted-foreground sm:flex">
             <a href="#write" className="transition hover:text-foreground">Write</a>
             <a href="#library" className="transition hover:text-foreground">Library</a>
             <a href="#present" className="transition hover:text-foreground">Present</a>
@@ -370,317 +409,359 @@ export function ProductPage() {
         </nav>
       </div>
 
-      {/* ── Hero: one text, the real editor ─────────────────────── */}
-      <section data-pp-scene className="pp-pin h-[168svh]" aria-label="Introduction">
+      {/* ── Hero: two sentences, then the product ───────────────── */}
+      <section data-pp-scene className="pp-pin pp-surface-ivory h-[150svh] sm:h-[168svh]" aria-label="Introduction">
         <div className="pp-sticky flex flex-col px-5 pt-24 sm:pt-28">
-          {/* Hero text never fades: scroll-linked opacity left it
-              pale after scrolling to the end and back, and after
-              reload at the top. The plate below carries the
-              motion; the words stay fully readable. */}
-          <div className="mx-auto max-w-5xl text-center">
-            <Eyebrow>Write · Present · Publish</Eyebrow>
-            <h1 className="mt-4 font-serif text-[3.6rem] font-semibold leading-[0.98] tracking-tight sm:text-[7rem]">
-              One text.
+          {/* The hero words never fade: the plate carries the
+              motion, the claim stays fully readable. */}
+          <div className="mx-auto max-w-6xl text-center">
+            <Eyebrow>zet-tel</Eyebrow>
+            <h1 className="pp-display pp-display-hero mt-4">
+              Start with what you want to say.
+              <br />
+              <span className="text-muted-foreground">Leave the slides to the text.</span>
             </h1>
-            <p className="mx-auto mt-5 max-w-md text-balance text-[15px] leading-6 text-muted-foreground">
-              Calm notes with a serious writing surface. A document, then the
-              slides — free in your browser, no account.
+            <p className="pp-lead mx-auto mt-5 max-w-xl text-balance">
+              Write it like a document. Present it like slides.
+              Free in your browser — no account.
             </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-6">
               <StartWriting />
-              <a
-                href="/?intent=present"
-                className="rounded-full px-4 py-3 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-              >
-                See it present
-              </a>
             </div>
-            <p className="mt-4 text-[11.5px] text-muted-foreground">
-              The plate below is the real editor. Type in it.
+            <p className="mt-3 text-[12.5px] text-muted-foreground">
+              Free · no account · your words stay on this device
             </p>
           </div>
-
+          <p className="mx-auto mt-6 hidden w-full max-w-6xl text-[12.5px] text-muted-foreground sm:block">
+            Below is the real editor, and the slides it makes. Type in it.
+          </p>
           <HeroPlate />
         </div>
       </section>
 
-      {/* ── Focus + typewriter ──────────────────────────────────── */}
-      <section id="write" data-pp-scene className="pp-pin h-[178svh]" aria-label="Focus and typewriter">
+      {/* ── Focus: the page becomes a sheet ─────────────────────── */}
+      <section id="write" data-pp-scene className="pp-pin pp-surface-sheet h-[150svh] sm:h-[175svh]" aria-label="Focus and typewriter">
         <div className="pp-sticky flex items-center px-5 pb-14 pt-24">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
-              <Eyebrow>Focus · Typewriter</Eyebrow>
-              <h2 className="mt-4 font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
-                Write in quiet.
-              </h2>
-              <div className="relative mt-6 h-28 max-w-md text-[15px] leading-6 text-muted-foreground sm:h-24">
+              <Eyebrow>Focus</Eyebrow>
+              <h2 className="pp-h2 mt-4">Write in quiet.</h2>
+              <div className="relative mt-6 max-w-md">
                 <p
-                  className="pp-anim pp-caption"
-                  style={{ opacity: "calc(1 - clamp(0, calc((var(--p) - 0.42) * 5), 1))" }}
+                  className="pp-anim pp-lead pp-caption"
+                  style={{ opacity: `calc(1 - ${win(0.44, 0.54)})` }}
                 >
-                  Focus dims every paragraph except the one holding your caret —
-                  or every sentence except the current one. The chrome steps away.
+                  Everything dims except the paragraph you are in.
                 </p>
                 <p
-                  className="pp-anim pp-caption"
+                  className="pp-anim pp-lead pp-caption"
                   style={{
-                    opacity: "clamp(0, calc((var(--p) - 0.52) * 5), 1)",
-                    transform: "translateY(calc((1 - clamp(0, calc((var(--p) - 0.52) * 5), 1)) * 14px))",
+                    opacity: win(0.54, 0.64),
+                    transform: `translateY(calc((1 - ${win(0.54, 0.64)}) * 14px))`,
                   }}
                 >
-                  Typewriter keeps the line you write on in the middle of the
-                  screen. The page moves; you stay. Both combine, in Write and Live.
+                  The line you write on holds the middle. The page moves; you stay.
+                </p>
+                {/* Reserve the caption height without fixing it:
+                    the longer caption, invisible, sets the box. */}
+                <p className="pp-lead invisible" aria-hidden="true">
+                  The line you write on holds the middle. The page moves; you stay.
                 </p>
               </div>
+              <p className="pp-spec mt-10 hidden sm:block" aria-hidden="true">1 paragraph, lit.</p>
             </div>
-            <Stage
-              className="pp-anim sheet h-[46svh] overflow-hidden rounded-[28px] border border-border shadow-pop lg:h-[64svh]"
-            >
+            <Stage className="relative h-[36svh] overflow-hidden sm:h-[52svh] lg:h-[66svh]">
               <div
-                className="pp-anim h-full px-6 sm:px-10"
-                style={{ transform: "scale(calc(1.05 - var(--p) * 0.05))", transformOrigin: "50% 50%" }}
+                className="pp-anim mx-auto max-w-[38rem] px-2 pt-[16svh] font-serif text-[20px] leading-[1.75] lg:text-[21px]"
+                style={{
+                  transform: `translateY(calc(${win(0.22, 0.78)} * -34svh))`,
+                }}
               >
-                <Editor
-                  value={FOCUS_TEXT}
-                  onChange={() => {}}
-                  textareaRef={focusEditorRef}
-                  fontSize={17}
-                  serif
-                  focus
-                  focusSentence={false}
-                  typewriter
-                  styleCheck={false}
-                  embedded
-                  readOnly
-                  initialCaret={FOCUS_TEXT.indexOf("The paragraph you are in") + 24}
-                />
+                {FOCUS_PARAS.map((para, i) => {
+                  // The lit paragraph travels: each one lights in
+                  // its window and dims as the next takes over.
+                  const start = 0.16 + i * 0.17;
+                  const lit =
+                    i === 0
+                      ? `calc(1 - ${win(start + 0.14, start + 0.24)})`
+                      : i === FOCUS_PARAS.length - 1
+                        ? win(start, start + 0.1)
+                        : `calc(${win(start, start + 0.1)} * (1 - ${win(start + 0.14, start + 0.24)}))`;
+                  return (
+                    <p
+                      key={i}
+                      className="pp-anim mb-[1.6em]"
+                      style={{ opacity: `calc(0.22 + ${lit} * 0.78)` }}
+                    >
+                      {para}
+                    </p>
+                  );
+                })}
               </div>
             </Stage>
           </div>
         </div>
       </section>
 
-      {/* ── Library + links ─────────────────────────────────────── */}
-      <section id="library" data-pp-scene className="pp-pin h-[168svh]" aria-label="Note library">
+      {/* ── Library: two sheets, one event ──────────────────────── */}
+      <section id="library" data-pp-scene className="pp-pin pp-surface-ivory h-[145svh] sm:h-[160svh]" aria-label="Note library">
         <div className="pp-sticky flex flex-col justify-center px-5 pb-14 pt-24">
-          <div
-            className="pp-anim mx-auto w-full max-w-6xl"
-            style={{ transform: "translateX(calc((0.5 - var(--p)) * 36px))" }}
-          >
-            <Eyebrow>Library · Links · Tags</Eyebrow>
-            <h2 className="mt-4 max-w-2xl font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
-              Every note. One library.
-            </h2>
-            <p className="mt-5 max-w-md text-[15px] leading-6 text-muted-foreground">
-              Many notes, full-text search with replace, an outline that follows
-              you, <span className="text-foreground">[[links]]</span> with backlinks
-              and <span className="text-foreground">#tags</span>. ⌘K jumps anywhere.
+          <div className="mx-auto w-full max-w-6xl">
+            <Eyebrow>Library</Eyebrow>
+            <h2 className="pp-h2 mt-4 max-w-2xl">Every note. One library.</h2>
+            <p className="pp-lead mt-5 max-w-xl">
+              Notes that link to each other — and find each other again.
+            </p>
+            <p className="mt-4 text-[13px] font-medium tracking-wide text-muted-foreground">
+              Full-text search · [[links]] · #tags · ⌘K
             </p>
           </div>
-          <Stage
-            className="pp-anim sheet mx-auto mt-9 grid h-[48svh] w-full max-w-6xl overflow-hidden rounded-[28px] border border-border shadow-pop md:h-[54svh] md:grid-cols-[300px_minmax(0,1fr)]"
-          >
-            <div
-              className="pp-anim min-h-0 border-border/60 md:border-r"
-              style={{ transform: "translateX(calc((var(--p) - 0.5) * -28px))" }}
-            >
-              <LibraryPanel
-                notes={LIBRARY_NOTES}
-                activeId="pp-1"
-                onOpen={() => {}}
-                onNew={() => {}}
-                onDelete={() => {}}
-                onJumpHeading={() => {}}
-              />
+          <Stage className="mx-auto mt-6 grid w-full max-w-6xl gap-5 sm:mt-10 md:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="pp-sheet relative h-[19svh] overflow-hidden md:h-[52svh]">
+              <div
+                className="pp-anim absolute inset-0"
+                style={{ opacity: `calc(1 - ${win(0.38, 0.5)})` }}
+              >
+                <LibraryPanel
+                  notes={LIBRARY_NOTES}
+                  activeId="pp-1"
+                  onOpen={() => {}}
+                  onNew={() => {}}
+                  onDelete={() => {}}
+                  onJumpHeading={() => {}}
+                />
+              </div>
+              <div
+                className="pp-anim absolute inset-0"
+                style={{ opacity: win(0.38, 0.5) }}
+              >
+                <LibraryPanel
+                  notes={LIBRARY_NOTES}
+                  activeId="pp-2"
+                  onOpen={() => {}}
+                  onNew={() => {}}
+                  onDelete={() => {}}
+                  onJumpHeading={() => {}}
+                />
+              </div>
             </div>
-            <div className="min-h-0 overflow-hidden px-6 py-6 max-md:hidden sm:px-10 [&_.prose-zet]:text-[16px]">
-              <div className="pp-anim" style={{ transform: "translateY(calc((0.5 - var(--p)) * 44px))" }}>
-                <MarkdownPreview source={LIBRARY_NOTES[0].text + "\n\n> A page should hold a thought the way a plate holds a photograph — nothing in front of it, everything in service of it."} />
+            <div className="pp-sheet relative h-[27svh] overflow-hidden px-7 py-7 md:h-[52svh] sm:px-10 [&_.prose-zet]:text-[18px]">
+              <div
+                className="pp-anim absolute inset-x-7 top-7 sm:inset-x-10"
+                style={{ opacity: `calc(1 - ${win(0.4, 0.52)})` }}
+              >
+                <MarkdownPreview
+                  source={
+                    LIBRARY_NOTES[0].text +
+                    "\n\n> A page should hold a thought the way a plate holds a photograph."
+                  }
+                />
+              </div>
+              <div
+                className="pp-anim absolute inset-x-7 top-7 sm:inset-x-10"
+                style={{
+                  opacity: win(0.42, 0.54),
+                  transform: `translateY(calc((1 - ${win(0.42, 0.54)}) * 16px))`,
+                }}
+              >
+                <MarkdownPreview
+                  source={
+                    LIBRARY_NOTES[1].text +
+                    "\n\nLinked from [[On quiet tools]] — the backlink finds its way home."
+                  }
+                />
               </div>
             </div>
           </Stage>
         </div>
       </section>
 
-      {/* ── Horizontal: math, diagrams, code, tables ────────────── */}
-      <section data-pp-scene className="pp-pin h-[262svh]" aria-label="Maths, diagrams and code">
+      {/* ── Horizontal: math, diagrams, code ────────────────────── */}
+      <section data-pp-scene className="pp-pin pp-surface-sheet h-[210svh] sm:h-[235svh]" aria-label="Maths, diagrams and code">
         <div className="pp-sticky flex flex-col justify-center pb-14 pt-24">
           <div className="mx-auto w-full max-w-6xl px-5">
             <Eyebrow>In the same text</Eyebrow>
-            <h2 className="mt-4 font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
-              Math. Diagrams. Code.
-            </h2>
+            <h2 className="pp-h2 mt-4">Math. Diagrams. Code.</h2>
             <div
-              className="pp-anim gold-line mt-7"
-              style={{ width: 168, transform: "scaleX(var(--p))", transformOrigin: "0 50%" }}
+              className="pp-anim gold-line mt-8"
+              style={{
+                width: 168,
+                transform: `scaleX(${win(0.05, 0.9)})`,
+                transformOrigin: "0 50%",
+              }}
               aria-hidden="true"
             />
           </div>
-          <div className="pp-hscroll mt-9 overflow-visible">
-            <Stage
-              className="pp-track flex w-max gap-5 px-[6vw]"
-            >
+          <div className="pp-hscroll mt-10 overflow-visible">
+            <Stage className="pp-track flex w-max gap-6 px-[6vw]">
               <div
                 data-pp-track
-                className="pp-anim flex w-max gap-5"
-                style={{ transform: "translateX(calc(var(--p) * var(--travel) * -1))" }}
+                className="pp-anim flex w-max gap-6"
+                style={{
+                  transform: `translateX(calc(${win(0.08, 0.92)} * var(--travel) * -1))`,
+                }}
               >
-                {[
-                  { label: "LaTeX", body: MATH_CARD },
-                  { label: "Diagrams", body: DIAGRAM_CARD },
-                  { label: "Code", body: CODE_CARD },
-                  { label: "Tables · tasks", body: TABLE_CARD },
-                ].map((card) => (
+                {[MATH_CARD, DIAGRAM_CARD, CODE_CARD].map((body, i) => (
                   <article
-                    key={card.label}
-                    className="sheet h-[54svh] w-[min(80vw,540px)] shrink-0 overflow-hidden rounded-[28px] border border-border p-6 shadow-pop sm:p-8"
+                    key={i}
+                    className="pp-sheet h-[56svh] w-[min(84vw,560px)] shrink-0 overflow-hidden p-7 sm:p-9"
                   >
-                    <p className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                      {card.label}
-                    </p>
-                    <div className="mt-3 [&_.prose-zet]:text-[15px] [&_.prose-zet_h2]:mt-1">
-                      <MarkdownPreview source={card.body} />
+                    <div className="[&_.prose-zet]:text-[17px] [&_.prose-zet_h2]:mt-0">
+                      <MarkdownPreview source={body} />
                     </div>
                   </article>
                 ))}
               </div>
             </Stage>
           </div>
-          <p className="mx-auto mt-8 w-full max-w-6xl px-5 text-[13px] text-muted-foreground">
-            Footnotes, highlights, tickable tasks — plain markdown, set like print.
-            Raw HTML in a note is shown as text, never run.
+          <p className="pp-footnote mx-auto mt-9 w-full max-w-6xl px-5">
+            Footnotes and highlights included. Raw HTML is shown as text, never run.
           </p>
         </div>
       </section>
 
-      {/* ── Present ─────────────────────────────────────────────── */}
-      <section id="present" data-pp-scene className="pp-pin h-[188svh]" aria-label="Presenting">
+      {/* ── Present: the dark chapter ───────────────────────────── */}
+      <section id="present" data-pp-scene className="pp-pin pp-surface-ink h-[165svh] sm:h-[185svh]" aria-label="Presenting">
         <div className="pp-sticky flex flex-col items-center justify-center px-5 pb-14 pt-24 text-center">
           <Eyebrow>Present</Eyebrow>
-          <h2 className="mt-4 font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
-            Then the slides.
-          </h2>
-          {/* w-full matters: the captions are absolutely positioned,
-              so without an explicit width this box shrank to its
-              narrowest word and the intro set one word per line. */}
-          <div className="relative mx-auto mt-5 h-14 w-full max-w-xl text-center text-[15px] leading-6 text-muted-foreground">
+          <h2 className="pp-h2 pp-h2-lg mt-4">Then the slides.</h2>
+          <div className="relative mx-auto mt-5 w-full max-w-xl">
             <p
-              className="pp-anim pp-caption"
-              style={{ opacity: "calc(1 - clamp(0, calc((var(--p) - 0.45) * 5), 1))" }}
+              className="pp-anim pp-lead pp-caption"
+              style={{ opacity: `calc(1 - ${win(0.46, 0.56)})` }}
             >
-              A line of three dashes starts a new slide. Nothing to convert,
-              nothing to rebuild.
+              Three dashes start a new slide. Nothing to convert.
             </p>
             <p
-              className="pp-anim pp-caption"
-              style={{ opacity: "clamp(0, calc((var(--p) - 0.55) * 5), 1)" }}
+              className="pp-anim pp-lead pp-caption"
+              style={{ opacity: win(0.56, 0.66) }}
             >
-              Speaker notes, a timer with a target, laser and ink, an overview —
-              and an editable .pptx when you need one.
+              Headings become slides, paragraphs become your notes —
+              if you want it that way.
+            </p>
+            <p className="pp-lead invisible" aria-hidden="true">
+              Headings become slides, paragraphs become your notes —
+              if you want it that way.
             </p>
           </div>
-          <Stage
-            className="pp-anim relative mt-7 aspect-video w-full max-w-4xl overflow-hidden rounded-[28px] border border-border bg-surface text-left shadow-pop"
-          >
+          <Stage className="relative mt-8 aspect-video w-full max-w-4xl">
             <div
-              className="pp-anim absolute inset-0"
+              className="pp-anim absolute inset-0 overflow-hidden rounded-[24px] bg-surface text-left shadow-pop"
               style={{
-                transform:
-                  "translateY(calc((1 - var(--p)) * 5svh)) scale(calc(0.86 + var(--p) * 0.14))",
+                transform: `translateY(calc((1 - ${win(0.04, 0.32)}) * 5svh)) scale(calc(0.84 + ${win(0.04, 0.32)} * 0.16))`,
+                opacity: `calc(1 - ${win(0.52, 0.62)})`,
               }}
             >
               <ScaledSlide body={SLIDE_MAIN} features={DEFAULT_FEATURES} />
             </div>
+            <div
+              className="pp-anim absolute inset-0 overflow-hidden rounded-[24px] bg-surface text-left shadow-pop"
+              style={{
+                opacity: win(0.54, 0.64),
+                transform: `scale(calc(0.97 + ${win(0.54, 0.64)} * 0.03))`,
+              }}
+            >
+              <ScaledSlide body={SLIDE_SECOND} features={DEFAULT_FEATURES} />
+            </div>
           </Stage>
-          <Stage
-            className="pp-anim mt-5 flex w-full max-w-4xl gap-3"
-          >
+          <Stage className="mt-6 hidden w-full max-w-4xl gap-3 sm:flex">
             <div
               className="pp-anim flex w-full gap-3"
               style={{
-                opacity: "clamp(0, calc((var(--p) - 0.58) * 4), 1)",
-                transform: "translateY(calc((1 - clamp(0, calc((var(--p) - 0.58) * 4), 1)) * 22px))",
+                opacity: win(0.62, 0.74),
+                transform: `translateY(calc((1 - ${win(0.62, 0.74)}) * 22px))`,
               }}
             >
               {SLIDE_THUMBS.map((body, i) => (
                 <div
                   key={i}
-                  className="relative aspect-video flex-1 overflow-hidden rounded-2xl border border-border bg-surface text-left shadow-soft"
+                  className="relative aspect-video flex-1 overflow-hidden rounded-2xl bg-surface text-left shadow-soft"
                 >
                   <ScaledSlide body={body} features={DEFAULT_FEATURES} thumb />
                 </div>
               ))}
             </div>
           </Stage>
-        </div>
-      </section>
-
-      {/* ── Export, share, privacy ──────────────────────────────── */}
-      <section className="mx-auto max-w-5xl px-5 py-20 sm:py-24" aria-label="Export, sharing and privacy">
-        <Eyebrow>Export · Share</Eyebrow>
-        <h2 data-reveal className="zet-reveal mt-4 font-serif text-[2.8rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
-          Leave in any format.
-        </h2>
-        <div className="mt-12">
-          {[
-            ["Print / PDF", "A typeset A4 layout through the print dialog — images and diagrams embedded."],
-            [".pptx", "Editable slides from the same text; speaker notes, tables and images come along."],
-            ["HTML", "One web page with images and diagrams embedded. Math styling loads from a CDN."],
-            ["Markdown", "Plain .md for git and other tools, embedded images as data URLs."],
-            ["Bundle", "Every note, image, setting and snapshot in one file — the whole workspace, portable."],
-            ["Share link", "A URL that carries the note's text itself. Images stay behind, and opening a link never overwrites the reader's notes."],
-            ["Room", "Write together through a relayed shared text: anyone with the link can write, and the last writer wins."],
-          ].map(([title, desc], i) => (
-            <div
-              key={title}
-              data-reveal
-              className={`zet-reveal grid gap-1 py-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-8 ${i > 0 ? "border-t border-border/60" : ""}`}
-            >
-              <h3 className="font-serif text-xl font-semibold">{title}</h3>
-              <p className="max-w-xl text-[14.5px] leading-6 text-muted-foreground">{desc}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-20 text-center sm:mt-24">
-          <div data-reveal className="zet-reveal gold-line mx-auto" />
-          <h2 data-reveal className="zet-reveal mx-auto mt-8 max-w-3xl text-balance font-serif text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-            Your words stay on this device.
-          </h2>
-          <p data-reveal className="zet-reveal mx-auto mt-6 max-w-xl text-balance text-[15px] leading-6 text-muted-foreground">
-            No account, no upload: notes live in this browser and autosave as you
-            type. Nothing leaves unless you share a link, export a file, or open
-            a room — and a shared link cannot run script in the reader's browser.
+          <p className="pp-footnote mt-7">
+            Notes, a timer, laser and ink — and an editable .pptx when you need one.
           </p>
         </div>
       </section>
 
-      {/* ── Finale ──────────────────────────────────────────────── */}
-      <section className="px-5 pb-20 pt-2 text-center" aria-label="Start">
-        <h2 data-reveal className="zet-reveal font-serif text-[3rem] font-semibold leading-[1.02] tracking-tight sm:text-7xl">
+      {/* ── Export: the claim, then the evidence ────────────────── */}
+      <section className="pp-surface-ivory px-5 py-24 sm:py-32" aria-label="Export and sharing">
+        <div className="mx-auto max-w-5xl">
+          <Eyebrow>Export</Eyebrow>
+          <h2 data-reveal className="zet-reveal pp-h2 mt-4">Leave in any format.</h2>
+          <p data-reveal className="zet-reveal pp-spec mt-8" aria-hidden="true">
+            1 file, the whole workspace.
+          </p>
+          <div className="mt-14">
+            {[
+              ["Print / PDF", "A typeset A4 page, images and diagrams embedded.", "Through the print dialog — choose “Save as PDF” there."],
+              [".pptx", "Editable slides in your theme; notes in the notes field.", "Code without syntax colours; diagrams and display math as named placeholders."],
+              ["HTML", "One web page, images embedded.", "Math styling loads from a CDN."],
+              ["Markdown", "Plain .md, images inlined.", "Speaker notes travel unless you strip them."],
+              ["Bundle", "Every note, image, setting and snapshot in one file.", "The whole workspace, portable."],
+              ["Share link", "A URL that carries the text — as an article, or as a slideshow.", "Embedded images stay behind; opening never overwrites the reader’s notes."],
+              ["Room", "Write together through a relayed shared text.", "Anyone with the link can write; the last writer wins."],
+            ].map(([title, desc, note], i) => (
+              <div
+                key={title}
+                data-reveal
+                className={`zet-reveal grid gap-1 py-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-10 ${i > 0 ? "border-t border-border/60" : ""}`}
+              >
+                <h3 className="font-serif text-[22px] font-semibold">{title}</h3>
+                <div>
+                  <p className="max-w-xl text-[17px] leading-7">{desc}</p>
+                  <p className="pp-footnote mt-1">{note}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Privacy: typography on ink ──────────────────────────── */}
+      <section className="pp-surface-ink px-5 py-28 text-center sm:py-36" aria-label="Privacy">
+        <p data-reveal className="zet-reveal pp-spec" aria-hidden="true">0 accounts. 0 uploads.</p>
+        <h2 data-reveal className="zet-reveal pp-display mx-auto mt-8 max-w-4xl text-balance">
+          Your words stay on this device.
+        </h2>
+        <p data-reveal className="zet-reveal pp-lead mx-auto mt-7 max-w-xl text-balance">
+          No account, no upload. Notes live in this browser and
+          autosave as you type.
+        </p>
+        <p data-reveal className="zet-reveal pp-footnote mx-auto mt-6 max-w-xl">
+          Nothing leaves unless you share a link, export a file, or open
+          a room — and a shared link cannot run script in the reader’s browser.
+        </p>
+      </section>
+
+      {/* ── Finale: one claim, one door ─────────────────────────── */}
+      <section className="pp-surface-ivory px-5 pb-16 pt-28 text-center sm:pt-36" aria-label="Start">
+        <h2 data-reveal className="zet-reveal pp-display">
           Less interface.
           <br />
           <span className="text-muted-foreground">More page.</span>
         </h2>
-        <div data-reveal className="zet-reveal mt-10 flex flex-wrap items-center justify-center gap-2">
+        <div data-reveal className="zet-reveal mt-12">
           <StartWriting large />
-          <a
-            href="/"
-            onClick={markWelcomed}
-            className="rounded-full px-5 py-4 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-          >
-            Open the editor
-          </a>
         </div>
-        <p className="mt-8 text-[12.5px] text-muted-foreground">
-          Free · no account · light like paper, dark like evening ·{" "}
-          <a href="/?intent=learn" className="font-medium text-primary underline-offset-4 hover:underline">
-            learn markdown in the app
-          </a>
+        <p className="mt-6 text-[12.5px] text-muted-foreground">
+          Free · no account · light like paper, dark like evening
         </p>
-        <p className="mt-14 text-[11px] uppercase tracking-[0.18em] text-muted-foreground/70">
-          zet-tel — a single page
-        </p>
+        <footer className="mx-auto mt-24 flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6 text-[12.5px] text-muted-foreground">
+          <span className="font-serif text-[15px] font-semibold text-foreground">zet-tel</span>
+          <span className="flex gap-5">
+            <a href="/" onClick={markWelcomed} className="transition hover:text-foreground">
+              Open the editor
+            </a>
+            <a href="/?intent=learn" className="transition hover:text-foreground">
+              Learn markdown in the app
+            </a>
+          </span>
+        </footer>
       </section>
     </main>
   );

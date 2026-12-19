@@ -445,7 +445,7 @@
 }
 
 /* Round 2 — quieter chrome, visual product page */
-/* Popover/dock entrance: a soft scale from the glass, Apple-quiet. */
+/* Popover/dock entrance: a soft scale from the glass. */
 @keyframes zet-pop {
   from { opacity: 0; transform: translateY(4px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -577,12 +577,14 @@
 .prose-zet li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
 
 /* ── Product page (/product) ───────────────────────────────────
-   Pinned scenes over native document scroll. A single rAF-throttled
-   listener writes --p (scene progress 0–1) onto each sticky stage;
-   every movement below is transform/opacity from that variable, so
-   scrolling never re-renders React. No scroll hijacking: the page
-   scrolls exactly as far and as fast as the reader scrolls it, and
-   staged plates are inert so wheel/touch can never be trapped. */
+   Pinned chapters over native document scroll, in the szark
+   family: warm ivory, ink, one gold accent, serif claims, liquid
+   glass nav. A rAF loop smooths each scene's progress and writes
+   --p; movement is keyframe windows over that value with rest
+   phases between events. No scroll hijacking, staged plates are
+   inert, and reduced-motion readers get the same story standing
+   still. Surfaces are choreographed — ivory, sheet-white, ink —
+   independent of the visitor's theme. */
 .pp-pin { position: relative; --p: 0; --travel: 0px; }
 .pp-sticky {
   position: sticky;
@@ -590,9 +592,85 @@
   height: 100svh;
   overflow: clip;
 }
-.pp-anim { will-change: transform, opacity; }
-.pp-track { will-change: transform; }
-.pp-caption { position: absolute; inset-inline: 0; }
+.pp-live .pp-anim { will-change: transform, opacity; }
+.pp-caption { position: absolute; inset-inline: 0; top: 0; }
+
+/* Type scale: few sizes, dramatic steps. Serif carries the
+   claims, sans carries the support. */
+.pp-display {
+  font-family: var(--font-serif);
+  font-size: clamp(44px, 8.2vw, 104px);
+  font-weight: 600;
+  line-height: 1.0;
+  letter-spacing: -0.02em;
+}
+.pp-display-hero { font-size: clamp(40px, 5.6vw, 80px); }
+.pp-h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(40px, 5.6vw, 76px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+}
+.pp-h2-lg { font-size: clamp(48px, 7vw, 92px); }
+.pp-lead {
+  font-size: clamp(17px, 2vw, 24px);
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--foreground) 82%, transparent);
+}
+.pp-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted-foreground);
+}
+.pp-spec {
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--gold-text);
+}
+.pp-footnote {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+/* Choreographed surfaces. The ink chapter re-points the theme
+   variables locally, so real components inside it stay legible
+   in either visitor theme. */
+.pp-surface-ivory { background: var(--background); color: var(--foreground); }
+.pp-surface-sheet { background: var(--surface); color: var(--foreground); }
+.pp-surface-ink {
+  --background: #171410;
+  --foreground: #f0e8d8;
+  --surface: #fffcf5;
+  --surface-elevated: #fffdf8;
+  --muted: #2b241b;
+  --muted-foreground: #bcae97;
+  --gold-text: #d6b26e;
+  --border: rgba(201, 164, 92, 0.28);
+  --code-bg: #f5eddc;
+  --code-ink: #2b2620;
+  background: #171410;
+  color: #f0e8d8;
+}
+/* Inside the ink chapter the slide itself is a light sheet; its
+   own text returns to ink-on-paper. */
+.pp-surface-ink .bg-surface { color: #2b2620; }
+
+/* Plates are sheets on a surface, never framed cards: no border,
+   one soft shadow, content cut by the stage edge. */
+.pp-sheet {
+  background: var(--surface-elevated);
+  border-radius: 28px;
+  box-shadow: 0 24px 70px -24px rgba(43, 38, 32, 0.35);
+}
+.pp-hero-plate { border-radius: 28px 28px 0 0; min-height: 0; }
+.pp-stage-dark { background: #201b15; }
+
 @media (prefers-reduced-motion: reduce) {
   /* The same story, standing still: no pinning, no travel, every
      caption readable, the horizontal sequence becomes a native
@@ -605,7 +683,259 @@
     overflow: visible;
     padding-block: 4.5rem;
   }
-  .pp-anim, .pp-track { transform: none !important; opacity: 1 !important; }
+  .pp-anim { transform: none !important; opacity: 1 !important; }
   .pp-caption { position: relative; margin-top: 1rem; }
   .pp-hscroll { overflow-x: auto; overscroll-behavior-x: contain; }
+  .pp-hero-plate { min-height: 62svh; }
+}
+
+/* ── Images: figure, caption, selection, missing ─────────────── */
+.prose-zet figure.zet-figure,
+.prose-zet p.zet-figure {
+  margin: 1.4em auto;
+  max-width: 100%;
+}
+.prose-zet figure.zet-figure img,
+.prose-zet p.zet-figure img {
+  /* The figure carries the width; the image fills it. Inline
+     width styles from the attribute block must not shrink twice. */
+  width: 100% !important;
+  height: auto;
+  display: block;
+  border-radius: 14px;
+}
+.prose-zet figcaption {
+  margin-top: 0.55em;
+  font-family: var(--font-sans);
+  font-size: 0.78em;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.prose-zet img { image-orientation: from-image; }
+.zet-img-selectable { cursor: pointer; }
+.zet-img-selectable:hover { outline: 2px solid color-mix(in oklab, var(--szark-gold) 55%, transparent); outline-offset: 3px; }
+.zet-img-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 7rem;
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+/* ── Slide auto-layout zones (1120×630 design size) ─────────────
+   One classification, four renderers: these zones are the stage
+   and overview geometry; the .pptx export mirrors the same boxes
+   in inches. Type scales by --slide-scale (the classifier's step),
+   never below readable size — overflow scrolls instead. */
+.slide-layout {
+  width: 1120px;
+  height: 630px;
+  padding: 64px 76px;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: calc(27px * var(--slide-scale, 1));
+}
+.slide-layout .prose-zet {
+  font-size: 1em;
+  line-height: 1.45;
+  max-width: none;
+  text-align: left;
+}
+.slide-layout .prose-zet > *:first-child { margin-top: 0; }
+.slide-layout .prose-zet > *:last-child { margin-bottom: 0; }
+.slide-layout .prose-zet h1 { font-size: 2.65em; line-height: 1.02; }
+.slide-layout .prose-zet h2 { font-size: 1.7em; line-height: 1.08; }
+.slide-layout .prose-zet h3 { font-size: 1.25em; line-height: 1.15; }
+.slide-layout .prose-zet pre { font-size: 0.62em; }
+.slide-layout .prose-zet table { font-size: 0.82em; }
+.slide-layout .prose-zet ul,
+.slide-layout .prose-zet ol { width: auto; margin-inline: 0; }
+.slide-zone-title { margin-bottom: 0.9em; }
+.slide-zone-title .prose-zet h1,
+.slide-zone-title .prose-zet h2 { margin: 0; }
+
+.slide-blank { padding: 0; }
+.slide-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.slide-title .prose-zet { text-align: center; }
+.slide-title .prose-zet h1 { font-size: 72px; }
+.slide-subtitle { margin-top: 0.6em; color: var(--muted-foreground); }
+.slide-subtitle .prose-zet { text-align: center; }
+
+.slide-image-full { position: relative; padding: 0; }
+.slide-image-full-img { position: absolute; inset: 0; }
+.slide-image-full-img .prose-zet,
+.slide-image-full-img figure,
+.slide-image-full-img p { height: 100%; margin: 0; max-width: none; }
+.slide-image-full-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  display: block;
+}
+.slide-image-full-img figcaption { display: none; }
+.slide-image-full-scrim {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 46%;
+  background: linear-gradient(to top, rgba(18, 15, 11, 0.72), transparent);
+}
+.slide-image-full-overlay {
+  position: absolute;
+  left: 76px;
+  right: 76px;
+  bottom: 56px;
+  color: #f7f2e9;
+}
+.slide-image-full-overlay .prose-zet { color: #f7f2e9; }
+.slide-image-full-overlay .prose-zet h1,
+.slide-image-full-overlay .prose-zet h2,
+.slide-image-full-overlay .prose-zet h3 { color: #f7f2e9; margin-bottom: 0.25em; }
+
+.slide-split {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  gap: 48px;
+  align-items: center;
+}
+.slide-split-text { min-width: 0; }
+.slide-split-image { margin: 0; min-width: 0; }
+.slide-split-image .prose-zet,
+.slide-split-image figure,
+.slide-split-image p { margin: 0; max-width: none; }
+.slide-split-image img {
+  width: 100%;
+  max-height: 502px;
+  object-fit: contain;
+  border-radius: 18px;
+  display: block;
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+}
+.slide-split-image figcaption {
+  margin-top: 14px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+/* The caption also renders inside the markdown figure; the split
+   zone shows it once, under the image. */
+.slide-split-image .prose-zet figcaption { display: none; }
+
+.slide-two-column { display: flex; flex-direction: column; }
+.slide-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+.slide-column { min-width: 0; }
+
+.slide-quote {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.slide-eyebrow .prose-zet h1,
+.slide-eyebrow .prose-zet h2,
+.slide-eyebrow .prose-zet h3 {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted-foreground);
+  margin: 0 0 28px;
+}
+.slide-quote-body {
+  border-left: 3px solid var(--szark-gold);
+  padding-left: 36px;
+  max-width: 880px;
+}
+.slide-quote-body .prose-zet blockquote {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-size: 1.62em;
+  line-height: 1.32;
+  font-style: normal;
+  color: var(--color-foreground);
+}
+.slide-quote-body .prose-zet p { color: var(--muted-foreground); font-size: 0.78em; }
+
+.slide-code .slide-zone-body .prose-zet pre { font-size: 0.66em; }
+.slide-code .slide-zone-body .prose-zet .katex-display { font-size: 1.5em; }
+.slide-table .slide-zone-body .prose-zet table { width: 100%; }
+.slide-list .slide-zone-body .prose-zet li { margin: 0.42em 0; }
+.slide-title-text .slide-zone-body { max-width: 860px; }
+
+/* Charts: gold bars on paper, ink labels. */
+.zet-chart { margin: 0; }
+.zet-chart-title {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  margin-bottom: 10px;
+  text-align: left;
+}
+.zet-chart-label { font-family: var(--font-serif); font-size: 16px; fill: var(--color-foreground); }
+.zet-chart-value { font-family: var(--font-sans); font-size: 14px; fill: var(--muted-foreground); }
+.zet-chart-bar { fill: var(--szark-gold); }
+.zet-chart-bar-neg { fill: var(--code-number); }
+.slide-chart .zet-chart-label { font-size: 19px; }
+.slide-chart .zet-chart-value { font-size: 16px; }
+.slide-chart .zet-chart-title { font-size: 16px; }
+
+/* Slide themes — one tap, same words. The theme re-points the
+   surface variables inside the stage frame only. */
+.slide-theme-paper { }
+.slide-theme-evening {
+  --surface: #171410;
+  --surface-elevated: #201b15;
+  --background: #171410;
+  --foreground: #f0e8d8;
+  --muted: #2b241b;
+  --muted-foreground: #bcae97;
+  --code-bg: #262019;
+  --code-ink: #f0e8d8;
+  --border: rgba(201, 164, 92, 0.25);
+}
+.slide-theme-gold {
+  --surface: #f3e7cf;
+  --surface-elevated: #f7edd8;
+  --background: #f3e7cf;
+  --foreground: #33291a;
+  --muted: #e8d9ba;
+  --muted-foreground: #6f5c3d;
+  --code-bg: #eee0c2;
+  --code-ink: #33291a;
+}
+.slide-theme-sage {
+  --surface: #eef0e6;
+  --surface-elevated: #f4f6ec;
+  --background: #eef0e6;
+  --foreground: #2c3324;
+  --muted: #dde2cf;
+  --muted-foreground: #5d6850;
+  --code-bg: #e3e8d4;
+  --code-ink: #2c3324;
 }

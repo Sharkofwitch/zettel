@@ -163,15 +163,56 @@ executed — a shared link must not be able to run script in your browser.
 
 ## Images
 
-Three ways to add an image:
+Images insert immediately — no dialog first. Drop, paste, pick several
+at once, or add one from a URL (*Insert → Image from URL…*, embedded on
+this device or linked, your choice with the trade-offs stated). It works
+while writing, in Read and Live, and on a slide in Present.
 
-1. **Paste** — copy any image, hit ⌘V in the editor.
-2. **Drop** — drag a file anywhere on the page.
-3. **Pick** — *More → Insert image…* or the 🖼 toolbar button.
+Click an image (or put the caret in its line) for size, alignment, alt
+text, caption, edit, replace and remove. The layout lives in the text:
 
-Each image opens in an editor where you can crop, rotate, flip and tune
-brightness / contrast before it lands in the document. Images are stored
-locally and referenced by content hash; HTML, print and bundle exports embed them.
+\`![Alt text](… "Caption"){width=60% align=center}\`
+
+Alt text is what a screen reader says; the caption is what everyone
+sees. They are separate on purpose. Widths: \`small\`, \`medium\`,
+\`large\`, \`full\`, a percent, or pixels.
+
+Embedded images are stored on this device and travel in file exports
+(HTML, print, markdown, bundle, .pptx) — not in share links or rooms,
+where readers see a placeholder with the alt text. Linked images load
+from their server every time the note opens. A huge photo stays as it
+is unless you accept the shrink offer.
+
+## Slides that lay themselves out
+
+Write what you want to say; leave the slides to the text. A line of
+three dashes starts a slide, and recognisable shapes get a layout: a
+title slide, text beside an image (image first = image left), a full
+image with a caption line, two columns from two \`###\` groups, a big
+quote, code, a table, a chart, a large list. Anything mixed keeps the
+centred flow it always had. The overview names each layout, and the
+same layout drives the stage, slides HTML/PDF and the .pptx.
+
+- **Override** per slide: \`<!-- layout: split-left -->\` (also
+  \`title\`, \`image-full\`, \`two-column\`, \`quote\`, \`code\`,
+  \`table\`, \`chart\`, \`list\`, \`title-text\`, \`stack\`, \`auto\`),
+  or *Insert → Slide layout…*. \`<!-- column -->\` splits two columns
+  by hand. An impossible or unknown layout falls back to automatic.
+- **Titles deck** (*Insert* or the presenter menu): headings become
+  slides, paragraphs become speaker notes, lists/images/tables stay
+  on the slide. Off by default; existing decks are never reinterpreted.
+- **Themes**: one tap in the presenter menu — Paper, Evening, Gold
+  wash, Sage. Same words, different stage; exports follow.
+- **Charts**: a \`chart\` code fence with \`label, value\` rows, or a
+  two-column table with \`<!-- layout: chart -->\`.
+- **Long slides** scroll at reading size instead of shrinking; the
+  overview marks them *long*.
+- **Speaker notes** (\`<!-- notes: … -->\`) show in the presenter,
+  as subtitles if you switch them on, and in the .pptx notes field.
+  They never appear on a slide. In a code block they are just code.
+
+A share link can be copied **as an article** (read view) or **as a
+slideshow** (present, notes as subtitles).
 
 ## Live collaboration
 
@@ -242,6 +283,36 @@ A one-page reference. Copy what you need.
 \`\`\`md
 [label](https://example.com)
 ![alt](https://example.com/img.png)
+![alt](… "Caption"){width=60% align=center}
+\`\`\`
+
+## Slides
+\`\`\`md
+# Title slide
+A subtitle.
+
+---
+
+## Text beside an image
+
+- one point
+- another
+
+![alt](… "Caption")
+
+<!-- notes: only the presenter sees this -->
+<!-- layout: split-right -->
+\`\`\`
+
+Headings can be the slides and paragraphs the notes:
+*Insert → Titles as slides, paragraphs as notes*.
+
+## Chart
+\`\`\`md
+\`\`\`chart
+Apples, 12
+Pears, 7
+\`\`\`
 \`\`\`
 
 ## Quote & rule

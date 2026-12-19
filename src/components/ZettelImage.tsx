@@ -1,14 +1,24 @@
 import { useEffect, useState } from "react";
-import { isZettelImageUrl, resolveToBlobUrl } from "@/lib/image-store";
+import {
+  getImageMeta,
+  isZettelImageUrl,
+  resolveToBlobUrl,
+  zettelHashFromUrl,
+} from "@/lib/image-store";
 
-// Renders an <img>. If src is a zettel://img/<hash> reference, it resolves
-// to a blob URL from the IndexedDB image store.
+// Renders an <img>. A zettel://img/<hash> reference resolves to a
+// blob URL from the IndexedDB image store. The reserved aspect
+// ratio comes from stored metadata, so text never jumps when the
+// image lands; a missing image is a labelled placeholder carrying
+// its alt text, never a silent grey bar. SVG renders only through
+// <img>, so script inside it can never run.
 export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
-  const { src, alt, ...rest } = props;
+  const { src, alt, style, ...rest } = props;
   const [resolved, setResolved] = useState<string | undefined>(
     typeof src === "string" && !isZettelImageUrl(src) ? src : undefined,
   );
   const [missing, setMissing] = useState(false);
+  const [aspect, setAspect] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -20,13 +30,30 @@ export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
       if (cancelled) return;
       if (u) setResolved(u); else setMissing(true);
     });
+    getImageMeta(zettelHashFromUrl(src)).then((meta) => {
+      if (!cancelled && meta?.width && meta?.height) {
+        setAspect(`${meta.width} / ${meta.height}`);
+      }
+    }).catch(() => {});
     return () => { cancelled = true; };
   }, [src]);
 
+  const mergedStyle: React.CSSProperties = {
+    imageOrientation: "from-image",
+    ...(aspect && !resolved ? { aspectRatio: aspect } : {}),
+    ...style,
+  };
+
   if (missing) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground">
-        image not found · {alt || "image"}
+      <span
+        className="zet-img-missing"
+        style={mergedStyle}
+        role="img"
+        aria-label={alt || "image"}
+        {...(rest as any)}
+      >
+        Image missing{alt ? `: ${alt}` : ""} — it lives on another device.
       </span>
     );
   }
@@ -36,8 +63,17 @@ export function ZettelImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
     // finding exactly this src. A placeholder without it exported
     // as an empty grey bar.
     // eslint-disable-next-line jsx-a11y/alt-text
-    return <img src={typeof src === "string" ? src : undefined} alt={alt} loading="lazy" className="min-h-24 w-full animate-pulse rounded-md bg-muted/40" {...rest} />;
+    return (
+      <img
+        src={typeof src === "string" ? src : undefined}
+        alt={alt}
+        loading="lazy"
+        className="min-h-24 w-full animate-pulse rounded-md bg-muted/40"
+        style={mergedStyle}
+        {...rest}
+      />
+    );
   }
   // eslint-disable-next-line jsx-a11y/alt-text
-  return <img src={resolved} alt={alt} loading="lazy" {...rest} />;
+  return <img src={resolved} alt={alt} loading="lazy" style={mergedStyle} {...rest} />;
 }

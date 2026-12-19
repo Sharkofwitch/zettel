@@ -6,17 +6,32 @@
 
 const DB_NAME = "zettel-images";
 const STORE = "blobs";
+const META = "meta";
 const SCHEME = "zettel://img/";
+
+export type ImageMeta = {
+  hash: string;
+  size: number;
+  type: string;
+  width?: number;
+  height?: number;
+};
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 function openDb(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("no indexeddb"));
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    // Version 2 adds a metadata store (dimensions, type, size) so
+    // slide layout can reserve the right zone without loading the
+    // image. The migration only creates the new store — blobs are
+    // never moved or deleted, and metadata can always be re-derived
+    // from the blob itself.
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+      if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -24,11 +39,15 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function tx<T>(
+  mode: IDBTransactionMode,
+  fn: (s: IDBObjectStore) => IDBRequest<T>,
+  store: string = STORE,
+): Promise<T> {
   const db = await openDb();
   return new Promise<T>((resolve, reject) => {
-    const t = db.transaction(STORE, mode);
-    const s = t.objectStore(STORE);
+    const t = db.transaction(store, mode);
+    const s = t.objectStore(store);
     const r = fn(s);
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
@@ -49,14 +68,137 @@ export function zettelHashFromUrl(u: string): string {
 
 const blobUrlCache = new Map<string, string>();
 
-export async function storeImage(file: Blob): Promise<{ url: string; hash: string; size: number }> {
+/** Natural dimensions of an image blob, without keeping it around.
+ *  Returns undefined for formats the browser cannot decode (the
+ *  caller decides whether that is a rejection or a shrug). */
+export async function probeImage(
+  blob: Blob,
+): Promise<{ width: number; height: number } | undefined> {
+  try {
+    if (typeof createImageBitmap === "function") {
+      const bmp = await createImageBitmap(blob);
+      const dims = { width: bmp.width, height: bmp.height };
+      bmp.close();
+      if (dims.width > 0 && dims.height > 0) return dims;
+    }
+  } catch {
+    /* fall through to the <img> probe */
+  }
+  try {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((res, rej) => {
+        const el = new Image();
+        el.onload = () => res(el);
+        el.onerror = rej;
+        el.src = url;
+      });
+      if (img.naturalWidth > 0) {
+        return { width: img.naturalWidth, height: img.naturalHeight };
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export async function storeImage(
+  file: Blob,
+): Promise<{ url: string; hash: string; size: number; meta: ImageMeta }> {
   const buf = await file.arrayBuffer();
   const hash = await sha1Hex(buf);
   const existing = await tx<Blob | undefined>("readonly", (s) => s.get(hash) as IDBRequest<Blob | undefined>);
   if (!existing) {
+    // A quota failure here must surface to the caller — silently
+    // falling back to a data URL in the text would blow up autosave
+    // and share links.
     await tx("readwrite", (s) => s.put(file, hash));
   }
-  return { url: `${SCHEME}${hash}`, hash, size: file.size };
+  let meta = await getImageMeta(hash).catch(() => null);
+  if (!meta) {
+    const dims = await probeImage(file).catch(() => undefined);
+    meta = {
+      hash,
+      size: file.size,
+      type: file.type || "application/octet-stream",
+      width: dims?.width,
+      height: dims?.height,
+    };
+    await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => {});
+  }
+  return { url: `${SCHEME}${hash}`, hash, size: file.size, meta };
+}
+
+export async function getImageMeta(hash: string): Promise<ImageMeta | null> {
+  try {
+    const m = await tx<ImageMeta | undefined>(
+      "readonly",
+      (s) => s.get(hash) as IDBRequest<ImageMeta | undefined>,
+      META,
+    );
+    if (m) return m;
+    // Lazy backfill for images stored before metadata existed.
+    const blob = await getImageBlob(hash);
+    if (!blob) return null;
+    const dims = await probeImage(blob).catch(() => undefined);
+    const meta: ImageMeta = {
+      hash,
+      size: blob.size,
+      type: blob.type || "application/octet-stream",
+      width: dims?.width,
+      height: dims?.height,
+    };
+    await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => {});
+    return meta;
+  } catch {
+    return null;
+  }
+}
+
+/** Downscale a huge photo to a maximum edge, keeping its format
+ *  family (JPEG stays JPEG; transparency keeps PNG/WebP). The
+ *  original blob is untouched — the caller stores the result as a
+ *  new image and swaps the reference, one undo step. */
+export async function resizeImageBlob(blob: Blob, maxEdge = 2560): Promise<Blob | null> {
+  const dims = await probeImage(blob);
+  if (!dims || Math.max(dims.width, dims.height) <= maxEdge) return null;
+  const scale = maxEdge / Math.max(dims.width, dims.height);
+  const w = Math.max(1, Math.round(dims.width * scale));
+  const h = Math.max(1, Math.round(dims.height * scale));
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const el = new Image();
+      el.onload = () => res(el);
+      el.onerror = rej;
+      el.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+    const mime = ["image/jpeg", "image/png", "image/webp"].includes(blob.type)
+      ? blob.type
+      : "image/png";
+    return await new Promise<Blob | null>((res) =>
+      canvas.toBlob((b) => res(b), mime, 0.88),
+    );
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function deleteImage(hash: string): Promise<void> {
+  await tx("readwrite", (s) => s.delete(hash));
+  await tx("readwrite", (s) => s.delete(hash), META).catch(() => {});
+  blobUrlCache.delete(hash);
 }
 
 export async function getImageBlob(hash: string): Promise<Blob | null> {
@@ -121,18 +263,18 @@ export function imageHashesIn(text: string): string[] {
   return [...new Set([...text.matchAll(/zettel:\/\/img\/([a-f0-9]{40})/g)].map((m) => m[1]))];
 }
 
-export async function listImages(): Promise<{ hash: string; size: number }[]> {
+export async function listImages(): Promise<ImageMeta[]> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const t = db.transaction(STORE, "readonly");
     const s = t.objectStore(STORE);
-    const out: { hash: string; size: number }[] = [];
+    const out: ImageMeta[] = [];
     const cur = s.openCursor();
     cur.onsuccess = () => {
       const c = cur.result;
       if (!c) { resolve(out); return; }
       const v = c.value as Blob;
-      out.push({ hash: String(c.key), size: v.size });
+      out.push({ hash: String(c.key), size: v.size, type: v.type || "" });
       c.continue();
     };
     cur.onerror = () => reject(cur.error);

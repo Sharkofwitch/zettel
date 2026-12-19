@@ -10,6 +10,17 @@ import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import { CodeBlock } from "./CodeBlock";
 import { ZettelImage } from "./ZettelImage";
 import { isZettelImageUrl } from "@/lib/image-store";
+import { parseAttrs, widthCss, type ImageAlign } from "@/lib/image-syntax";
+
+export type ImageSelection = {
+  src: string;
+  alt: string;
+  caption?: string;
+  width?: string;
+  align?: ImageAlign;
+  /** 1-based source line of the image. */
+  line?: number;
+};
 
 export type MdFeatures = {
   gfm: boolean;
@@ -144,6 +155,44 @@ function remarkMark() {
   };
 }
 
+/** ![alt](src "caption"){width=60% align=left} — the attribute
+ *  block is a text node right after the image; fold it onto the
+ *  image and remove it from the flow. Unknown attributes are
+ *  dropped quietly, exactly as the syntax promises. */
+function remarkImageAttrs() {
+  return (tree: any) => {
+    const walk = (node: any) => {
+      if (!node || !Array.isArray(node.children)) return;
+      if (node.type === "code" || node.type === "inlineCode") return;
+      const out: any[] = [];
+      for (const child of node.children) {
+        const prev = out[out.length - 1];
+        if (
+          child.type === "text" &&
+          prev?.type === "image" &&
+          /^\{[^}\n]*\}/.test(child.value)
+        ) {
+          const m = child.value.match(/^\{([^}\n]*)\}/);
+          const attrs = parseAttrs(m?.[1]);
+          prev.data = prev.data ?? {};
+          prev.data.hProperties = {
+            ...(prev.data.hProperties ?? {}),
+            ...(attrs.width ? { "data-zet-width": attrs.width } : {}),
+            ...(attrs.align ? { "data-zet-align": attrs.align } : {}),
+          };
+          const rest = child.value.slice(m?.[0].length ?? 0);
+          if (rest) out.push({ type: "text", value: rest });
+          continue;
+        }
+        walk(child);
+        out.push(child);
+      }
+      node.children = out;
+    };
+    walk(tree);
+  };
+}
+
 function readPreNode(node: any): { lang?: string; code: string } {
   const codeNode = node?.children?.find((c: any) => c?.tagName === "code");
   if (!codeNode) return { code: "" };
@@ -172,6 +221,7 @@ export function MarkdownPreview({
   onWikiLink,
   onTag,
   onToggleTask,
+  onImageSelect,
 }: {
   source: string;
   features?: MdFeatures;
@@ -179,8 +229,10 @@ export function MarkdownPreview({
   onTag?: (tag: string) => void;
   /** Index of the task in document order. */
   onToggleTask?: (index: number) => void;
+  /** Clicking an image selects it (the image toolbar's entry). */
+  onImageSelect?: (img: ImageSelection) => void;
 }) {
-  const remarkPlugins: any[] = [remarkMark];
+  const remarkPlugins: any[] = [remarkMark, remarkImageAttrs];
   if (features.gfm) remarkPlugins.push(remarkGfm);
   if (features.math) remarkPlugins.push(remarkMath);
   if (features.breaks) remarkPlugins.push(remarkBreaks);
@@ -221,7 +273,52 @@ export function MarkdownPreview({
         urlTransform={urlTransform}
         components={{
           code: InlineCode as any,
-          p: block("p") as any,
+          p: ((props: any) => {
+            // An image alone in its paragraph with a caption is a
+            // figure; the caption is visible text, the alt stays
+            // the screen-reader description — never both at once.
+            const kids = (Array.isArray(props.children) ? props.children : [props.children])
+              .filter((c: any) => c !== null && c !== undefined && c !== "");
+            const only = kids.length === 1 ? kids[0] : null;
+            const imgProps = only?.props;
+            if (imgProps && typeof imgProps.src === "string" && imgProps.title) {
+              const width = imgProps["data-zet-width"] as string | undefined;
+              const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
+              return (
+                <figure
+                  data-line={lineOf(props.node)}
+                  className="zet-figure"
+                  style={{
+                    width: widthCss(width),
+                    marginInline: align === "center" ? "auto" : align === "right" ? "auto 0" : "0 auto",
+                    textAlign: align,
+                  }}
+                >
+                  {only}
+                  <figcaption>{imgProps.title}</figcaption>
+                </figure>
+              );
+            }
+            // A lone image without caption still honours its
+            // width/alignment as a block.
+            if (imgProps && typeof imgProps.src === "string" && imgProps["data-zet-width"]) {
+              const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
+              return (
+                <p
+                  data-line={lineOf(props.node)}
+                  className="zet-figure"
+                  style={{
+                    width: widthCss(imgProps["data-zet-width"]),
+                    marginInline:
+                      align === "center" ? "auto" : align === "right" ? "auto 0" : "0 auto",
+                  }}
+                >
+                  {only}
+                </p>
+              );
+            }
+            return <p data-line={lineOf(props.node)}>{props.children}</p>;
+          }) as any,
           h1: block("h1") as any,
           h2: block("h2") as any,
           h3: block("h3") as any,
@@ -313,15 +410,62 @@ export function MarkdownPreview({
             );
           }) as any,
           img: ((props: any) => {
+            const { node, title, ...rest } = props;
+            const width = props["data-zet-width"] as string | undefined;
+            const align = props["data-zet-align"] as ImageAlign | undefined;
+            const style: React.CSSProperties = {
+              ...(rest.style ?? {}),
+              ...(width
+                ? {
+                    width: widthCss(width),
+                    maxWidth: "100%",
+                    height: "auto",
+                    display: "block",
+                    marginInline:
+                      align === "right" ? "auto 0" : align === "left" ? "0 auto" : "auto",
+                  }
+                : {}),
+            };
+            const clickable: any = onImageSelect
+              ? {
+                  onClick: (e: React.MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onImageSelect({
+                      src: String(props.src ?? ""),
+                      alt: String(props.alt ?? ""),
+                      caption: title || undefined,
+                      width,
+                      align,
+                      line: lineOf(node),
+                    });
+                  },
+                  className: "zet-img-selectable",
+                  title: "Image — click for size, caption and more",
+                }
+              : {};
+            const imgProps = {
+              ...rest,
+              // The caption renders as <figcaption> (figure case) or
+              // not at all inline; it must not double as a tooltip
+              // next to the alt text. Clickable images get the
+              // toolbar hint instead.
+              title: clickable.title,
+              style,
+              "data-line": lineOf(node),
+              ...clickable,
+            };
             if (typeof props.src === "string" && isZettelImageUrl(props.src)) {
-              return <ZettelImage {...props} />;
+              return <ZettelImage {...imgProps} />;
             }
             // eslint-disable-next-line jsx-a11y/alt-text
-            return <img loading="lazy" {...props} />;
+            return <img loading="lazy" {...imgProps} />;
           }) as any,
         }}
       >
-        {linkifySource(padEmptyTasks(stripComments(source)))}
+        {linkifySource(
+          padEmptyTasks(stripComments(source.replace(/\u0001column\u0001/g, ""))),
+        )}
       </ReactMarkdown>
     </div>
   );

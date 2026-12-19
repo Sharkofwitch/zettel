@@ -1,24 +1,137 @@
 // Slides from one text, and the single PowerPoint export.
 // A line of three dashes starts a new slide — but never inside a
 // fenced code block, and never as a setext heading underline.
-// Speaker notes live in <!-- notes: ... --> comments: they are shown
-// to the presenter and written into the .pptx notes field, never
-// onto the slide itself.
+// Speaker notes live in <!-- notes: ... --> comments: they are
+// shown to the presenter and written into the .pptx notes field,
+// never onto the slide itself. Layout comes from slide-layout.ts:
+// one classification drives stage, overview, slides HTML and the
+// .pptx geometry below, so what the overview shows is what exports.
 
 import { resolveToDataUrl } from "./image-store";
+import {
+  classifySlide,
+  displayBody,
+  extractNotes,
+  slideBlocks,
+  withLayoutDirective,
+  type ClassifiedSlide,
+  type SlideBlock,
+  type SlideLayoutName,
+} from "./slide-layout";
+import { chartFromTable, parseChartData } from "./chart";
 
-export type Slide = { title: string; body: string; notes: string };
+export type SlideTheme = "paper" | "evening" | "gold" | "sage";
+export const SLIDE_THEMES: { id: SlideTheme; label: string }[] = [
+  { id: "paper", label: "Paper" },
+  { id: "evening", label: "Evening" },
+  { id: "gold", label: "Gold wash" },
+  { id: "sage", label: "Sage" },
+];
+const THEME_COLORS: Record<SlideTheme, { bg: string; ink: string; muted: string; codeBg: string }> = {
+  paper: { bg: "F7F2E9", ink: "2B2620", muted: "7A6F5F", codeBg: "F5EDDC" },
+  evening: { bg: "171410", ink: "F0E8D8", muted: "BCAE97", codeBg: "262019" },
+  gold: { bg: "F3E7CF", ink: "33291A", muted: "6F5C3D", codeBg: "EEE0C2" },
+  sage: { bg: "EEF0E6", ink: "2C3324", muted: "5D6850", codeBg: "E3E8D4" },
+};
 
-export function extractNotes(body: string): { body: string; notes: string } {
-  const notes: string[] = [];
-  const clean = body.replace(/<!--\s*notes?:\s*([\s\S]*?)-->/gi, (_m, n) => {
-    notes.push(String(n).trim());
-    return "";
-  });
-  return { body: clean.trim(), notes: notes.filter(Boolean).join("\n\n") };
+/** The titles deck rule, opt-in per note with
+ *  <!-- slides: titles -->: headings become slides, paragraphs
+ *  become speaker notes, and everything else (lists, images,
+ *  tables, code, quotes) stays on the slide. Writing first —
+ *  the layout follows the words, no text boxes to push around.
+ *  Without the directive nothing changes, so existing decks are
+ *  never reinterpreted. */
+export function hasTitlesDirective(source: string): boolean {
+  // Fence-safe enough: the directive is a comment on its own line
+  // outside code; a fenced mention documents it, not sets it.
+  let inFence = false;
+  for (const line of source.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    if (!inFence && /^\s*<!--\s*slides:\s*titles\s*-->\s*$/.test(line)) return true;
+  }
+  return false;
 }
 
-export function splitSlides(source: string): Slide[] {
+export function withTitlesDirective(source: string, on: boolean): string {
+  const without = source.replace(
+    /^[ \t]*<!--\s*slides:\s*titles\s*-->[ \t]*\n?/m,
+    "",
+  );
+  return on ? `<!-- slides: titles -->\n${without.replace(/^\n+/, "")}` : without;
+}
+
+function titlesDeckChunks(source: string): string[] | null {
+  if (!hasTitlesDirective(source)) return null;
+  const withoutDirective = withTitlesDirective(source, false);
+  const blocks = slideBlocks(withoutDirective);
+  if (!blocks.some((b) => b.kind === "heading" && (b.level ?? 9) <= 2)) return null;
+  const chunks: { content: string[]; notes: string[] }[] = [];
+  let current: { content: string[]; notes: string[] } | null = null;
+  const ensure = () => {
+    if (!current) {
+      current = { content: [], notes: [] };
+      chunks.push(current);
+    }
+    return current;
+  };
+  for (const block of blocks) {
+    if (block.kind === "heading" && (block.level ?? 9) <= 2) {
+      current = { content: [block.source], notes: [] };
+      chunks.push(current);
+    } else if (
+      block.kind === "paragraph" &&
+      /^<!--\s*(layout|notes?):/.test(block.source.trim())
+    ) {
+      // Directives and explicit notes keep their meaning; they are
+      // not paragraphs the speaker reads aloud.
+      ensure().content.push(block.source);
+    } else if (block.kind === "paragraph") {
+      // The paragraph is what the speaker says; the slide keeps
+      // the title and the evidence.
+      ensure().notes.push(block.text);
+    } else if (block.kind !== "column-break" && block.kind !== "rule") {
+      ensure().content.push(block.source);
+    }
+  }
+  return chunks
+    .filter((c) => c.content.length || c.notes.length)
+    .map((c) => {
+      const notes = c.notes.length
+        ? `\n\n<!-- notes: ${c.notes.join("\n\n").replace(/-->/g, "—>")} -->`
+        : "";
+      return `${c.content.join("\n\n")}${notes}`.trim();
+    });
+}
+
+export { extractNotes };
+
+export type Slide = {
+  title: string;
+  /** Display body: notes, directives and column markers removed. */
+  body: string;
+  notes: string;
+  /** Raw chunk, metadata included — the classification input. */
+  raw: string;
+  classified: ClassifiedSlide;
+};
+
+export function splitSlides(source: string, autoLayout = true): Slide[] {
+  const titlesChunks = titlesDeckChunks(source);
+  if (titlesChunks) {
+    return titlesChunks.map((raw, i) => {
+      const classified = classifySlide(raw, autoLayout);
+      return {
+        title:
+          classified.title?.text ||
+          classified.blocks.find((b) => b.kind === "heading")?.text ||
+          `Slide ${i + 1}`,
+        body: displayBody(classified.body),
+        notes: classified.notes,
+        raw,
+        classified,
+      };
+    });
+  }
   const lines = source.split("\n");
   const chunks: string[][] = [[]];
   let inFence = false;
@@ -38,105 +151,159 @@ export function splitSlides(source: string): Slide[] {
     }
   });
 
-  let bodies = chunks.map((c) => c.join("\n").trim()).filter(Boolean);
-  if (!sawBreak && bodies.length === 1) {
+  // An explicit empty slide between two breaks is a deliberate
+  // pause and stays; leading/trailing empties are discarded, so
+  // the slide count matches the breaks the writer typed.
+  let raws = chunks
+    .map((c, i) => ({ raw: c.join("\n"), keep: c.join("\n").trim() !== "" || (sawBreak && i > 0 && i < chunks.length - 1) }))
+    .filter((c) => c.keep)
+    .map((c) => c.raw.trim());
+  if (!sawBreak && raws.length === 1 && raws[0]) {
     // No explicit breaks: fall back to one slide per H1/H2, but only
-    // when there are several — a single heading is one slide.
-    const byHeading = bodies[0]
-      .split(/\n(?=#{1,2}\s+)/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (byHeading.length > 1) bodies = byHeading;
+    // when there are several — a single heading is one slide. The
+    // split is fence-aware: a heading inside code is code.
+    const byHeading: string[] = [];
+    let current: string[] = [];
+    let fence = false;
+    for (const line of raws[0].split("\n")) {
+      if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+      if (!fence && /^#{1,2}\s+/.test(line) && current.some((l) => l.trim())) {
+        byHeading.push(current.join("\n").trim());
+        current = [line];
+      } else {
+        current.push(line);
+      }
+    }
+    if (current.some((l) => l.trim())) byHeading.push(current.join("\n").trim());
+    if (byHeading.length > 1) raws = byHeading;
   }
-  if (!bodies.length) bodies = [source.trim() || "# Untitled"];
+  if (!raws.length) raws = [source.trim() || "# Untitled"];
 
-  return bodies.map((raw, i) => {
-    const { body, notes } = extractNotes(raw);
+  return raws.map((raw, i) => {
+    const classified = classifySlide(raw, autoLayout);
     const title =
-      body.match(/^#{1,3}\s+(.+)$/m)?.[1]?.replace(/[*_`]/g, "").trim() || `Slide ${i + 1}`;
-    return { title, body, notes };
+      classified.title?.text ||
+      classified.blocks.find((b) => b.kind === "heading")?.text ||
+      `Slide ${i + 1}`;
+    return {
+      title,
+      body: displayBody(classified.body),
+      notes: classified.notes,
+      raw,
+      classified,
+    };
   });
 }
 
-function stripInline(s: string): string {
-  return s
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, t, label) => label || t)
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/~~(.+?)~~/g, "$1")
-    .replace(/==(.+?)==/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\$\$?([^$]+)\$\$?/g, "$1")
-    .trim();
-}
-
-type Block =
-  | { kind: "text"; lines: string[] }
-  | { kind: "table"; rows: string[][] }
-  | { kind: "image"; alt: string; src: string };
-
-function slideBlocks(body: string, title: string): Block[] {
-  const blocks: Block[] = [];
-  let text: string[] = [];
-  const flush = () => {
-    if (text.some((l) => l.trim())) blocks.push({ kind: "text", lines: text });
-    text = [];
-  };
-  const lines = body.split("\n");
-  let inFence = false;
-  let titleSkipped = false;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) {
-      text.push(line);
-      continue;
-    }
-    if (!titleSkipped && /^#{1,3}\s+/.test(line) && stripInline(line.replace(/^#{1,3}\s+/, "")) === title) {
-      titleSkipped = true;
-      continue;
-    }
-    const img = line.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
-    if (img) {
-      flush();
-      blocks.push({ kind: "image", alt: img[1], src: img[2] });
-      continue;
-    }
-    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? "")) {
-      flush();
-      const rows: string[][] = [];
-      const cells = (l: string) =>
-        l.trim().replace(/^\||\|$/g, "").split("|").map((c) => stripInline(c));
-      rows.push(cells(line));
-      i += 2;
-      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
-        rows.push(cells(lines[i]));
-        i++;
+/** Append an image to one slide's chunk of the source text,
+ *  returning the new full text. Used by drop/paste in Present:
+ *  the only write the presenter makes, explicit and undoable by
+ *  restoring the previous text. Slide indexes follow splitSlides
+ *  with explicit breaks; without breaks the image goes to the end
+ *  of the note (the heading fallback has no stable chunk edges). */
+export function appendImageToSlide(
+  source: string,
+  slideIndex: number,
+  imageMarkdown: string,
+): string {
+  if (hasTitlesDirective(source)) {
+    const lines = source.split("\n");
+    let seen = -1;
+    let inFence = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*(```|~~~)/.test(lines[i])) inFence = !inFence;
+      if (!inFence && /^#{1,2}\s+/.test(lines[i].trim())) {
+        seen++;
+        if (seen === slideIndex) {
+          return [
+            ...lines.slice(0, i + 1),
+            "",
+            imageMarkdown,
+            ...lines.slice(i + 1),
+          ].join("\n");
+        }
       }
-      i--;
-      blocks.push({ kind: "table", rows });
-      continue;
     }
-    const clean = stripInline(
-      line
-        .replace(/^#{1,6}\s+/, "")
-        .replace(/^\s*[-*+]\s+\[[ xX]\]\s+/, "☐ ")
-        .replace(/^\s*[-*+]\s+/, "• ")
-        .replace(/^\s*>\s?/, ""),
-    );
-    text.push(clean);
+    return `${source.replace(/\s+$/, "")}\n\n${imageMarkdown}\n`;
   }
-  flush();
-  return blocks;
+  const lines = source.split("\n");
+  const breakAt: number[] = [];
+  let inFence = false;
+  lines.forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const isBreak =
+      !inFence &&
+      /^\s*---\s*$/.test(line) &&
+      !(i > 0 && lines[i - 1].trim() !== "" && !/^\s*(#|>|[-*+]|\d+\.|\|)/.test(lines[i - 1]));
+    if (isBreak) breakAt.push(i);
+  });
+  if (!breakAt.length) {
+    return `${source.replace(/\s+$/, "")}\n\n${imageMarkdown}\n`;
+  }
+  // Chunk boundaries in splitSlides order (leading/trailing empty
+  // chunks discarded, explicit blanks kept).
+  const starts = [0, ...breakAt.map((b) => b + 1)];
+  const ends = [...breakAt, lines.length];
+  const kept = starts
+    .map((start, i) => ({ start, end: ends[i], i }))
+    .filter(
+      (c) =>
+        lines.slice(c.start, c.end).join("\n").trim() !== "" ||
+        (c.i > 0 && c.i < starts.length - 1),
+    );
+  const chunk = kept[Math.min(slideIndex, kept.length - 1)];
+  if (!chunk) return `${source.replace(/\s+$/, "")}\n\n${imageMarkdown}\n`;
+  // Insert before trailing blank lines of the chunk, after its
+  // last content line — notes stay attached to the slide either way.
+  let insertAt = chunk.end;
+  while (insertAt > chunk.start && lines[insertAt - 1].trim() === "") insertAt--;
+  const before = lines.slice(0, insertAt).join("\n");
+  const after = lines.slice(insertAt).join("\n");
+  return `${before}\n\n${imageMarkdown}\n${after ? `\n${after}` : ""}`;
 }
 
-/** The one PowerPoint export, used by the editor and the presenter. */
-export async function exportPptx(source: string, filename: string): Promise<void> {
+async function imageData(src: string): Promise<string | null> {
+  if (src.startsWith("zettel://")) {
+    return resolveToDataUrl(src).catch(() => null);
+  }
+  if (src.startsWith("data:")) return src;
+  if (/^https?:\/\//i.test(src)) {
+    // Linked images are fetched for the export; a CORS or network
+    // failure becomes a named placeholder plus a warning, never a
+    // silently missing picture.
+    try {
+      const res = await fetch(src);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (!blob.type.startsWith("image/")) return null;
+      return await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result ?? ""));
+        r.onerror = reject;
+        r.readAsDataURL(blob);
+      });
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+const GOLD = "B08D4F";
+
+/** The one PowerPoint export, used by the editor and the presenter.
+ *  Geometry mirrors the stage zones (1120×630 → 13.33×7.5 in).
+ *  Returns honest warnings: images that could not be fetched,
+ *  diagrams/math that travel as named placeholders, slides whose
+ *  text overflows its zone. Code travels without syntax colours. */
+export async function exportPptx(
+  source: string,
+  filename: string,
+  autoLayout = true,
+  theme: SlideTheme = "paper",
+): Promise<{ warnings: string[] }> {
+  const themeColors = THEME_COLORS[theme];
+  const warnings: string[] = [];
   const mod = await import("pptxgenjs");
   const PptxGenJS = (mod as any).default ?? mod;
   const pptx = new PptxGenJS();
@@ -144,57 +311,392 @@ export async function exportPptx(source: string, filename: string): Promise<void
   pptx.author = "zet-tel";
   pptx.layout = "LAYOUT_WIDE"; // 13.33 × 7.5 in
 
-  for (const s of splitSlides(source)) {
+  const slides = splitSlides(source, autoLayout);
+
+  for (const [index, s] of slides.entries()) {
+    const c = s.classified;
     const slide = pptx.addSlide();
-    slide.background = { color: "F7F2E9" };
-    slide.addText(s.title, {
-      x: 0.6, y: 0.4, w: 12.1, h: 1.0,
-      fontSize: 36, bold: true, fontFace: "Georgia", color: "2B2620",
-    });
-    let y = 1.6;
-    for (const block of slideBlocks(s.body, s.title)) {
-      if (y > 6.9) break;
-      if (block.kind === "image") {
-        const data = block.src.startsWith("zettel://")
-          ? await resolveToDataUrl(block.src).catch(() => null)
-          : block.src.startsWith("data:")
-            ? block.src
-            : null;
-        if (data) {
-          slide.addImage({ data, x: 0.6, y, w: 6, h: Math.min(3.4, 7 - y), sizing: { type: "contain", w: 6, h: Math.min(3.4, 7 - y) } });
-          y += Math.min(3.4, 7 - y) + 0.2;
-        } else if (block.alt) {
-          slide.addText(`[image: ${block.alt}]`, { x: 0.6, y, w: 12.1, h: 0.4, fontSize: 14, italic: true, fontFace: "Georgia", color: "7A6F5F" });
-          y += 0.5;
+    slide.background = { color: themeColors.bg };
+    const n = index + 1;
+    if (c.long) warnings.push(`Slide ${n} is long — its text may overflow the slide.`);
+
+    const addText = (
+      text: string,
+      opts: Record<string, unknown>,
+    ) => {
+      if (!text.trim()) return;
+      slide.addText(text, {
+        fontFace: "Georgia",
+        color: themeColors.ink,
+        valign: "top",
+        ...opts,
+      });
+    };
+
+    const blockText = (b: SlideBlock): string => {
+      if (b.kind === "list") {
+        return (b.items ?? [])
+          .map((item, i) => (b.ordered ? `${i + 1}. ${item}` : `• ${item}`))
+          .join("\n");
+      }
+      if (b.kind === "image") return "";
+      return b.text;
+    };
+
+    /** Stack blocks as text boxes inside a zone; returns end y. */
+    const stackBlocks = (
+      blocks: SlideBlock[],
+      zone: { x: number; y: number; w: number; h: number },
+      baseSize: number,
+      opts: { color?: string; align?: string } = {},
+    ): number => {
+      let y = zone.y;
+      for (const b of blocks) {
+        if (y > zone.y + zone.h) {
+          warnings.push(`Slide ${n}: some text did not fit its zone.`);
+          break;
         }
-      } else if (block.kind === "table") {
-        const rows = block.rows.map((r, ri) =>
-          r.map((c) => ({
-            text: c,
-            options: { bold: ri === 0, fontFace: "Georgia", fontSize: 14, color: "2B2620" },
-          })),
-        );
-        const h = Math.min(0.42 * rows.length, 7 - y);
-        slide.addTable(rows, { x: 0.6, y, w: 12.1, h, border: { type: "solid", color: "D8CBB2", pt: 0.75 } });
-        y += h + 0.25;
-      } else {
-        const body = block.lines.join("\n").trim();
-        if (!body) continue;
-        // Shrink type as content grows so text stays on the slide.
-        const chars = body.length;
-        const fontSize = chars > 1400 ? 13 : chars > 900 ? 15 : chars > 550 ? 17 : 20;
-        const estLines = body.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 95)), 0);
-        const h = Math.min(estLines * (fontSize / 60) + 0.3, 7 - y);
-        slide.addText(body, {
-          x: 0.6, y, w: 12.1, h,
-          fontSize, fontFace: "Georgia", color: "2B2620",
-          valign: "top", paraSpaceAfter: 6,
+        if (b.kind === "chart" || (b.kind === "table" && c.layout === "chart")) {
+          const data =
+            b.kind === "chart" ? parseChartData(b.text) : chartFromTable(b.rows);
+          if (data) {
+            const h = Math.min(4.6, zone.y + zone.h - y);
+            slide.addChart(
+              "bar",
+              [
+                {
+                  name: data.title ?? "Values",
+                  labels: data.rows.map((r) => r.label),
+                  values: data.rows.map((r) => r.value),
+                },
+              ],
+              {
+                x: zone.x, y, w: zone.w, h,
+                barDir: "bar",
+                chartColors: [GOLD],
+                catAxisLabelColor: themeColors.ink,
+                valAxisLabelColor: themeColors.muted,
+                dataLabelColor: themeColors.ink,
+                showValue: true,
+                showLegend: false,
+                showTitle: !!data.title,
+                title: data.title ?? "",
+                titleColor: themeColors.ink,
+              },
+            );
+            y += h + 0.2;
+            continue;
+          }
+          warnings.push(`Slide ${n}: chart data was not readable — source text written instead.`);
+        }
+        if (b.kind === "table" && b.rows) {
+          const rows = b.rows.map((r, ri) =>
+            r.map((cell) => ({
+              text: cell,
+              options: {
+                bold: ri === 0,
+                fontFace: "Georgia",
+                fontSize: Math.round(16 * c.scale),
+                color: themeColors.ink,
+              },
+            })),
+          );
+          const h = Math.min(0.42 * rows.length, zone.y + zone.h - y);
+          slide.addTable(rows, {
+            x: zone.x, y, w: zone.w, h,
+            border: { type: "solid", color: "D8CBB2", pt: 0.75 },
+          });
+          y += h + 0.25;
+          continue;
+        }
+        if (b.kind === "diagram" || b.kind === "math") {
+          const label =
+            b.kind === "diagram"
+              ? "[diagram — see the note for the rendered version]"
+              : `[math: ${b.text.replace(/\s+/g, " ").slice(0, 120)}]`;
+          warnings.push(
+            `Slide ${n}: ${b.kind === "diagram" ? "a diagram" : "display math"} travels as a placeholder in .pptx.`,
+          );
+          addText(label, {
+            x: zone.x, y, w: zone.w, h: 0.6,
+            fontSize: 16, italic: true, color: themeColors.muted, align: opts.align ?? "left",
+          });
+          y += 0.75;
+          continue;
+        }
+        if (b.kind === "code") {
+          const lines = b.text.split("\n");
+          const h = Math.min(lines.length * 0.3 + 0.3, zone.y + zone.h - y);
+          slide.addShape("rect", {
+            x: zone.x, y, w: zone.w, h,
+            fill: { color: themeColors.codeBg }, line: { color: "D8CBB2", pt: 0.75 },
+          });
+          addText(b.text, {
+            x: zone.x + 0.2, y: y + 0.12, w: zone.w - 0.4, h: h - 0.2,
+            fontSize: Math.round(15 * c.scale), fontFace: "Consolas",
+          });
+          y += h + 0.2;
+          continue;
+        }
+        const text = blockText(b);
+        if (!text.trim()) continue;
+        const size =
+          b.kind === "heading"
+            ? Math.round((b.level === 1 ? 44 : b.level === 2 ? 34 : 26) * c.scale)
+            : b.kind === "quote"
+              ? Math.round(30 * c.scale)
+              : Math.round(baseSize * c.scale);
+        const charsPerLine = Math.max(18, Math.floor((zone.w * 72) / (size * 0.52)));
+        const estLines = text
+          .split("\n")
+          .reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+        const h = Math.min(estLines * (size / 54) + 0.18, zone.y + zone.h - y);
+        addText(text, {
+          x: zone.x, y, w: zone.w, h,
+          fontSize: size,
+          bold: b.kind === "heading",
+          italic: b.kind === "quote",
+          color: opts.color ?? themeColors.ink,
+          align: opts.align ?? "left",
+          paraSpaceAfter: 6,
         });
-        y += h + 0.15;
+        y += h + 0.12;
+      }
+      return y;
+    };
+
+    const addImageBlock = async (
+      b: SlideBlock,
+      zone: { x: number; y: number; w: number; h: number },
+      sizing: "contain" | "cover" = "contain",
+    ) => {
+      const src = b.image?.src ?? "";
+      const data = await imageData(src);
+      if (data) {
+        slide.addImage({
+          data,
+          x: zone.x, y: zone.y, w: zone.w, h: zone.h,
+          sizing: { type: sizing, w: zone.w, h: zone.h },
+        });
+      } else {
+        warnings.push(
+          `Slide ${n}: image "${b.image?.alt || src}" could not be embedded — placeholder written.`,
+        );
+        addText(`[image: ${b.image?.alt || "missing"}]`, {
+          x: zone.x, y: zone.y + zone.h / 2 - 0.25, w: zone.w, h: 0.5,
+          fontSize: 16, italic: true, color: themeColors.muted, align: "center",
+        });
+      }
+    };
+
+    const titleZone = { x: 0.9, y: 0.65, w: 11.5, h: 1.1 };
+    const addTitle = (align = "left") => {
+      if (c.title) {
+        addText(c.title.text, {
+          ...titleZone,
+          fontSize: Math.round(40 * c.scale),
+          bold: true,
+          align,
+        });
+      }
+    };
+
+    switch (c.layout) {
+      case "blank":
+        break;
+      case "title": {
+        addText(c.title?.text ?? s.title, {
+          x: 1.2, y: 2.4, w: 10.9, h: 1.8,
+          fontSize: 60, bold: true, align: "center",
+        });
+        stackBlocks(c.main, { x: 2.2, y: 4.3, w: 8.9, h: 1.6 }, 24, { align: "center" });
+        break;
+      }
+      case "image-full": {
+        if (c.image) {
+          await addImageBlock(c.image, { x: 0, y: 0, w: 13.33, h: 7.5 }, "cover");
+        }
+        if (c.overlay.length) {
+          slide.addShape("rect", {
+            x: 0, y: 5.55, w: 13.33, h: 1.95,
+            fill: { color: "171410", transparency: 32 },
+            line: { type: "none" },
+          });
+          stackBlocks(c.overlay, { x: 0.9, y: 5.85, w: 11.5, h: 1.5 }, 22, { color: "F7F2E9" });
+        }
+        // Extra blocks beyond the overlay still travel, below it.
+        if (c.main.length) {
+          warnings.push(`Slide ${n}: text beyond the overlay was placed over the image.`);
+          stackBlocks(c.main, { x: 0.9, y: 0.6, w: 11.5, h: 2 }, 20, { color: "F7F2E9" });
+        }
+        break;
+      }
+      case "split-left":
+      case "split-right": {
+        const imageZone =
+          c.layout === "split-left"
+            ? { x: 0.9, y: 0.75, w: 5.9, h: 5.6 }
+            : { x: 6.55, y: 0.75, w: 5.9, h: 5.6 };
+        const textZone =
+          c.layout === "split-left"
+            ? { x: 7.3, y: 0.9, w: 5.1, h: 5.7 }
+            : { x: 0.9, y: 0.9, w: 5.1, h: 5.7 };
+        if (c.image) await addImageBlock(c.image, imageZone);
+        if (c.image?.image?.caption) {
+          addText(c.image.image.caption, {
+            x: imageZone.x, y: 6.45, w: imageZone.w, h: 0.4,
+            fontSize: 13, italic: true, color: themeColors.muted, align: "center",
+          });
+        }
+        const blocks = c.title && !c.main.includes(c.title)
+          ? [c.title, ...c.main]
+          : c.main;
+        stackBlocks(blocks, textZone, 22);
+        break;
+      }
+      case "two-column": {
+        addTitle();
+        stackBlocks(c.columns?.[0] ?? [], { x: 0.9, y: 1.9, w: 5.55, h: 4.9 }, 21);
+        stackBlocks(c.columns?.[1] ?? [], { x: 6.9, y: 1.9, w: 5.55, h: 4.9 }, 21);
+        break;
+      }
+      case "quote": {
+        if (c.title) {
+          addText(c.title.text, {
+            x: 1.6, y: 1.1, w: 10.1, h: 0.6,
+            fontSize: 18, color: themeColors.muted,
+          });
+        }
+        slide.addShape("rect", {
+          x: 1.6, y: 2.0, w: 0.06, h: 3.4,
+          fill: { color: GOLD }, line: { type: "none" },
+        });
+        stackBlocks(c.main, { x: 1.95, y: 2.0, w: 9.8, h: 4.2 }, 30);
+        break;
+      }
+      case "code":
+      case "table":
+      case "chart": {
+        addTitle();
+        stackBlocks(
+          c.main.filter((b) => b !== c.title),
+          { x: 0.9, y: 1.85, w: 11.5, h: 5.1 },
+          20,
+        );
+        break;
+      }
+      case "list": {
+        addTitle();
+        const listBlock = c.main.find((b) => b.kind === "list");
+        const count = listBlock?.items?.length ?? 0;
+        const base = count <= 3 ? 34 : count <= 7 ? 28 : 22;
+        stackBlocks(
+          c.main.filter((b) => b !== c.title),
+          { x: 0.9, y: 1.9, w: 11.5, h: 5.0 },
+          base,
+        );
+        break;
+      }
+      default: {
+        // title-text and stack: title above, body below. Stack
+        // keeps the old centred reading for mixed slides.
+        if (c.layout === "stack") {
+          const blocks = c.main;
+          const first = blocks[0];
+          if (first?.kind === "heading") {
+            addText(first.text, {
+              x: 1.2, y: 0.7, w: 10.9, h: 1.2,
+              fontSize: Math.round(42 * c.scale), bold: true, align: "center",
+            });
+            stackBlocks(blocks.slice(1), { x: 1.6, y: 2.1, w: 10.1, h: 4.8 }, 22, {
+              align: "center",
+            });
+          } else {
+            stackBlocks(blocks, { x: 1.6, y: 1.0, w: 10.1, h: 5.9 }, 22, {
+              align: "center",
+            });
+          }
+          // Images inside a stack still travel.
+          for (const b of blocks.filter((x) => x.kind === "image")) {
+            await addImageBlock(b, { x: 3.7, y: 4.4, w: 6, h: 2.6 });
+          }
+        } else {
+          addTitle();
+          stackBlocks(
+            c.main.filter((b) => b !== c.title),
+            { x: 0.9, y: 1.9, w: 10.2, h: 5.0 },
+            23,
+          );
+        }
       }
     }
+
     if (s.notes) slide.addNotes(s.notes);
   }
 
   await pptx.writeFile({ fileName: `${filename.replace(/\.md$/i, "") || "presentation"}.pptx` });
+  return { warnings: [...new Set(warnings)] };
+}
+
+/** Write (or replace) the layout directive of one slide chunk.
+ *  Chunk order matches splitSlides with explicit breaks. */
+export function setSlideLayout(
+  source: string,
+  slideIndex: number,
+  layout: SlideLayoutName | "auto",
+): string {
+  if (hasTitlesDirective(source)) {
+    // The directive goes right under the slide's heading, where
+    // the classifier for that chunk will find it.
+    const lines = source.split("\n");
+    let seen = -1;
+    let inFence = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*(```|~~~)/.test(lines[i])) inFence = !inFence;
+      if (!inFence && /^#{1,2}\s+/.test(lines[i].trim())) {
+        seen++;
+        if (seen === slideIndex) {
+          const rest = lines
+            .slice(i + 1)
+            .join("\n")
+            .replace(/^[ \t]*<!--\s*layout:\s*[a-z-]+\s*-->[ \t]*\n?/m, "");
+          return [
+            ...lines.slice(0, i + 1),
+            `<!-- layout: ${layout} -->`,
+            rest,
+          ].join("\n");
+        }
+      }
+    }
+    return source;
+  }
+  const lines = source.split("\n");
+  const breakAt: number[] = [];
+  let inFence = false;
+  lines.forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const isBreak =
+      !inFence &&
+      /^\s*---\s*$/.test(line) &&
+      !(i > 0 && lines[i - 1].trim() !== "" && !/^\s*(#|>|[-*+]|\d+\.|\|)/.test(lines[i - 1]));
+    if (isBreak) breakAt.push(i);
+  });
+  const starts = [0, ...breakAt.map((b) => b + 1)];
+  const ends = [...breakAt, lines.length];
+  const kept = starts
+    .map((start, i) => ({ start, end: ends[i], i }))
+    .filter(
+      (c) =>
+        lines.slice(c.start, c.end).join("\n").trim() !== "" ||
+        (breakAt.length > 0 && c.i > 0 && c.i < starts.length - 1),
+    );
+  const chunk = kept[Math.min(slideIndex, kept.length - 1)];
+  if (!chunk) return source;
+  const chunkText = lines.slice(chunk.start, chunk.end).join("\n");
+  const next = withLayoutDirective(chunkText, layout);
+  return [
+    ...lines.slice(0, chunk.start),
+    ...next.split("\n"),
+    ...lines.slice(chunk.end),
+  ].join("\n");
 }

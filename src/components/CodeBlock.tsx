@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { runPython } from "@/lib/pyodide-runner";
 import { Mermaid } from "./Mermaid";
+import { ChartBlock } from "./Chart";
 
 type Props = {
   className?: string;
@@ -92,6 +93,9 @@ export function CodeBlock({ className, children, runnable = true, mermaidEnabled
 
   if (mermaidEnabled && (lang === "mermaid" || lang === "mmd")) {
     return <Mermaid code={code} />;
+  }
+  if (lang === "chart" || lang === "csv") {
+    return <ChartBlock code={code} />;
   }
 
   const isPython = runnable && (lang === "python" || lang === "py");

@@ -31,17 +31,29 @@ merge, no read-only link, and anyone with the link can write.
   with backlinks, `#tags`, an outline, and a quick opener (⌘K)
 - **Rich text** — GFM tables and tasks (tickable in the preview),
   footnotes, `==highlight==`, KaTeX maths, syntax-highlighted code,
-  diagrams, runnable Python, images by paste, drop or picker with a
-  crop/rotate/tone editor
-- **Present** — slides from the same text, overview grid (`G`),
-  speaker notes (`<!-- notes: … -->`) with next-slide preview,
-  timer with target, laser pointer and per-slide ink, fullscreen,
-  `.pptx` export with notes, tables and images
+  diagrams, runnable Python, charts from CSV rows, and images that
+  insert immediately by drop, paste, picker (several at once) or URL
+  (embedded or linked, your choice) — size, alignment, alt text and
+  caption live in the markdown line, editing is an offer afterwards
+- **Present** — slides from the same text with deterministic
+  auto-layout (title, split beside an image, full image, two
+  columns, quote, code, table, chart, list; anything mixed keeps
+  the centred flow), per-slide layout directives, an opt-in titles
+  deck (headings are slides, paragraphs are speaker notes),
+  one-tap slide themes, overview grid (`G`) naming each layout,
+  speaker notes (`<!-- notes: … -->`, optionally as subtitles)
+  with next-slide preview, timer with target, laser pointer and
+  per-slide ink, fullscreen, images dropped straight onto a slide,
+  and `.pptx` / slides HTML / slides PDF exports that mirror the
+  stage geometry and carry the same notes
 - **Publish** — typeset print layout (save as PDF in the print
   dialog), HTML with images and diagrams embedded (math styles load
   from a CDN), markdown with images inlined, plain text, rich-text
   clipboard, and a full bundle (`.zet.json`: all notes, images,
-  settings, history)
+  settings, history). Exports name what they could not carry —
+  missing images become labelled placeholders, linked images are
+  fetched when their server allows it. A share link can be copied
+  as an article (read view) or as a slideshow (notes as subtitles)
 - **Safety** — raw HTML in a note is shown as text, never executed;
   link schemes are allowlisted; maths and diagrams render without
   script trust. Opening a share link, a room, a template or a file

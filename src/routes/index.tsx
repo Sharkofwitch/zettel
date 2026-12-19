@@ -1,14 +1,24 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MarkdownPreview, DEFAULT_FEATURES, type MdFeatures } from "@/components/MarkdownPreview";
+import {
+  MarkdownPreview, DEFAULT_FEATURES, type MdFeatures, type ImageSelection,
+} from "@/components/MarkdownPreview";
 import { Editor, applyEdit } from "@/components/Editor";
 import { LibraryPanel } from "@/components/LibraryPanel";
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
 import {
   storeImage, inlineZettelImagesInHtml, imageHashesIn, resolveToDataUrl, storeDataUrl,
+  probeImage, resizeImageBlob, getImageBlob, listImages, deleteImage,
 } from "@/lib/image-store";
+import {
+  altFromFilename, findImages, imagesForOtherTools, isGenericAlt,
+  serializeImage, stripCommentsFenceSafe, type ImageRef,
+} from "@/lib/image-syntax";
+import { ImageToolbar } from "@/components/ImageToolbar";
+import { ImageUrlDialog } from "@/components/ImageUrlDialog";
+import { SlideLayout } from "@/components/SlideLayout";
 import { pdfToMarkdownRich } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
@@ -24,7 +34,11 @@ import {
   findNoteByTitle, outlineOf, uniqueNoteName, dedupeNoteNames, type Library, type Note,
 } from "@/lib/notes";
 import { matchShortcut, shortcutKeys } from "@/lib/shortcuts";
-import { exportPptx } from "@/lib/slides";
+import {
+  appendImageToSlide, exportPptx, hasTitlesDirective, setSlideLayout,
+  splitSlides, withTitlesDirective, type SlideTheme,
+} from "@/lib/slides";
+import { LAYOUT_NAMES, type SlideLayoutName } from "@/lib/slide-layout";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -85,6 +99,144 @@ function templates() {
     { id: "daily", name: "Daily journal", hint: "Today · wins · tomorrow", body: `# ${long}\n\n## Three things\n1. \n2. \n3. \n\n## Wins\n- \n\n## Friction\n- \n\n## Tomorrow\n- [ ] One thing for tomorrow\n` },
     { id: "spec", name: "Product spec", hint: "Problem · scope · risks", body: `# Spec — \n\n> **Status:** draft · **Owner:** · **Last updated:** ${today}\n\n## Problem\n\n## Goals & non-goals\n\n## Proposed solution\n\n## Open questions\n- \n\n## Risks\n| Risk | Likelihood | Mitigation |\n|---|---|---|\n|  |  |  |\n` },
     { id: "math", name: "Math problem set", hint: "LaTeX-first", body: `# Problem set\n\n## 1.\n\nProve that for all $n \\in \\NN$,\n$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.$$\n\n**Solution.** \n\n## 2.\n\nEvaluate $\\int_0^1 x^2\\,dx$.\n\n**Solution.** \n` },
+
+    {
+      id: "slides-demo",
+      name: "Slides demo",
+      hint: "Every auto-layout, one note",
+      body: `# Write what you want to say
+Leave the slides to the text.
+
+<!-- notes: Expected: title. This note must never appear on the stage. -->
+
+---
+
+## The starting point
+
+Headings, paragraphs, lists, images — the layout follows the words.
+Nothing to drag into place, no text boxes to push around.
+
+<!-- notes: Expected: title-text. -->
+
+---
+
+## One image, one thought
+
+- Drop, paste or pick — the image is simply there
+- Size and alignment live in the markdown line
+- Editing is an offer, not a toll booth
+
+![Gold and green gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23b08d4f'/%3E%3Cstop%20offset='1'%20stop-color='%234f6b4a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url(%23g)'/%3E%3C/svg%3E "Placeholder — drop your own image here")
+
+<!-- notes: Expected: split-right, because the image follows the text. -->
+
+---
+
+![Green and gold gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='1000'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%234f6b4a'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='800'%20height='1000'%20fill='url(%23g)'/%3E%3C/svg%3E)
+
+## Left, because the image comes first
+
+Source order decides the side. Put the image before the text and it
+stands on the left — no directive, no setting.
+
+<!-- notes: Expected: split-left. -->
+
+---
+
+# The stage belongs to the image
+One sentence is enough as an overlay.
+
+![Wide gradient](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1600'%20height='900'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%232b2620'/%3E%3Cstop%20offset='1'%20stop-color='%23b08d4f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='1600'%20height='900'%20fill='url(%23g)'/%3E%3C/svg%3E)
+
+<!-- notes: Expected: image-full with the overlay bottom left. -->
+
+---
+
+## Two sides of one thing
+
+### Embedded
+- Works offline
+- Travels in every export
+- Costs storage on the device
+
+### Linked
+- Keeps the note small
+- Needs the network and a foreign server
+- Can change or disappear
+
+<!-- notes: Expected: two-column from the two ### groups. -->
+
+---
+
+> The best slide is the one nobody had to format.
+> It grows out of what the text already says.
+
+— the rulebook, first sentence
+
+<!-- notes: Expected: quote with its source line. -->
+
+---
+
+## Numbers, as bars
+
+\`\`\`chart
+Writing, 12
+Formatting, 3
+Presenting, 7
+\`\`\`
+
+<!-- notes: Expected: chart. -->
+
+---
+
+## What the rulebook recognises
+
+- Title and subtitle
+- Image with text, left or right
+- Image full-bleed with an overlay
+- Two columns, quote, code, table, chart
+- A large list — and in doubt: as before
+
+<!-- notes: Expected: list. -->
+
+---
+
+## Export, honestly
+
+| Target | Images | Notes |
+|---|---|---|
+| HTML / PDF | embedded | invisible |
+| .pptx | on the slide | in the notes field |
+| Share link | stay behind | travel, with a warning |
+| Bundle | all included | included |
+
+<!-- notes: Expected: table. -->
+
+---
+
+<!-- notes: Expected: blank. This slide is a deliberate pause. -->
+
+---
+
+## And when nothing fits
+
+Everything stays as it was: a centred flow, readable size, scrolling
+instead of microtext. A paragraph, a list and another thought — mixed
+enough that no layout would be honest:
+
+- First point
+- Second point
+
+| Mixed | content |
+|---|---|
+| stays | centred |
+
+The rulebook stays silent then. \`<!-- layout: stack -->\` says the
+same by hand.
+
+<!-- notes: Expected: stack, the fallback. The directive above is in backticks, so it is code, not a directive. -->
+`,
+    },
     { id: "readme", name: "README", hint: "Project starter", body: `# project-name\n\n> One-line tagline that sells it.\n\n## Install\n\n\`\`\`bash\nnpm i project-name\n\`\`\`\n\n## Usage\n\n\`\`\`ts\nimport { thing } from "project-name";\nthing();\n\`\`\`\n\n## License\nMIT\n` },
   ];
 }
@@ -114,6 +266,8 @@ const LS = {
   goal: "zet.tel:goal-words",
   libraryOpen: "zet.tel:library-open",
   splitSync: "zet.tel:split-sync",
+  autoLayout: "zet.tel:auto-layout",
+  slideTheme: "zet.tel:slide-theme",
 };
 
 type LiveConfig = { alwaysEditing: boolean; autoPreview: boolean; mobileDefault: boolean };
@@ -171,6 +325,25 @@ function Index() {
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareHasImages, setShareHasImages] = useState(false);
   const [shareHasNotes, setShareHasNotes] = useState(false);
+  const [shareHasLinked, setShareHasLinked] = useState(false);
+  const [autoLayout, setAutoLayout] = useState(true);
+  const [slideTheme, setSlideTheme] = useState<SlideTheme>("paper");
+  const [presentSubtitles, setPresentSubtitles] = useState(false);
+  const [actionToast, setActionToast] = useState<{
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+  const [imageUrlDialog, setImageUrlDialog] = useState<{
+    slideIndex?: number;
+    replaceText?: string;
+    initialUrl?: string;
+  } | null>(null);
+  const [selectedImage, setSelectedImage] = useState<ImageRef | null>(null);
+  const [editingImageTarget, setEditingImageTarget] = useState<ImageRef | null>(null);
+  const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
+  const lastTouchedLine = useRef(1);
+  const shrinkChoice = useRef<boolean | null>(null);
   // Reading position survives mode switches (which unmount panes):
   // editor scroll, preview scroll and the top source line — as a
   // fractional line, plus which pane last set it. The source
@@ -365,6 +538,11 @@ function Index() {
     setStyleCheck(localStorage.getItem(LS.styleCheck) === "1");
     setGoalWords(Math.max(0, Number(localStorage.getItem(LS.goal)) || 0));
     setSplitSync(localStorage.getItem(LS.splitSync) !== "0");
+    setAutoLayout(localStorage.getItem(LS.autoLayout) !== "0");
+    const st = localStorage.getItem(LS.slideTheme);
+    if (st === "paper" || st === "evening" || st === "gold" || st === "sage") {
+      setSlideTheme(st);
+    }
     const libOpen = localStorage.getItem(LS.libraryOpen);
     setLibraryOpen(libOpen !== null ? libOpen === "1" : window.innerWidth >= 1280);
     const vs = readJson<Version[]>(LS.versions);
@@ -414,21 +592,35 @@ function Index() {
     // never overwritten by a link someone sent you.
     if (hash.startsWith("#s=") || hash.startsWith("#s2=")) {
       history.replaceState(null, "", window.location.pathname);
+      // A share link can arrive as an article (read view) or as a
+      // slideshow (present, speaker notes as subtitles). Plain
+      // links keep opening in the editor, as they always have.
+      const viewMatch = hash.match(/&view=(article|slides)$/);
+      const payload = viewMatch ? hash.slice(0, viewMatch.index) : hash;
       const open = (decoded: string) => {
         const note = makeNote(uniqueNoteName("shared.md", decoded, stateRef.current.notes.map((n) => n.name)), decoded);
         setNotes((prev) => [note, ...prev]);
         setActiveId(note.id);
         stateRef.current = { ...stateRef.current, activeId: note.id };
-        flash("Shared note added to your library — your own notes are untouched");
+        if (viewMatch?.[1] === "article") {
+          setMode("read");
+          flash("Shared as an article — added to your library, your notes untouched");
+        } else if (viewMatch?.[1] === "slides") {
+          setPresentSubtitles(true);
+          setPresentation(true);
+          flash("Shared as a slideshow — speaker notes show as subtitles");
+        } else {
+          flash("Shared note added to your library — your own notes are untouched");
+        }
       };
-      if (hash.startsWith("#s=")) {
+      if (payload.startsWith("#s=")) {
         try {
-          open(decodeURIComponent(escape(atob(decodeURIComponent(hash.slice(3))))));
+          open(decodeURIComponent(escape(atob(decodeURIComponent(payload.slice(3))))));
         } catch {
           flash("That share link could not be read");
         }
       } else {
-        decompressText(hash.slice(4)).then(open).catch(() => flash("That share link could not be read"));
+        decompressText(payload.slice(4)).then(open).catch(() => flash("That share link could not be read"));
       }
     } else if (hash.startsWith("#room=")) {
       const room = decodeURIComponent(hash.slice(6));
@@ -438,7 +630,7 @@ function Index() {
       stateRef.current = { ...stateRef.current, activeId: note.id };
       setTimeout(() => {
         collab.start(room);
-        flash(`Joined room ${room} as a new note — last writer wins`);
+        flash(`Joined room ${room} as a new note — last writer wins; embedded images stay on each device`);
       }, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -501,6 +693,8 @@ function Index() {
   useEffect(() => { if (hydrated) safeSet(LS.goal, String(goalWords)); }, [goalWords, hydrated, safeSet]);
   useEffect(() => { if (hydrated) safeSet(LS.libraryOpen, libraryOpen ? "1" : "0"); }, [libraryOpen, hydrated, safeSet]);
   useEffect(() => { if (hydrated) safeSet(LS.splitSync, splitSync ? "1" : "0"); }, [splitSync, hydrated, safeSet]);
+  useEffect(() => { if (hydrated) safeSet(LS.autoLayout, autoLayout ? "1" : "0"); }, [autoLayout, hydrated, safeSet]);
+  useEffect(() => { if (hydrated) safeSet(LS.slideTheme, slideTheme); }, [slideTheme, hydrated, safeSet]);
   useEffect(() => { if (hydrated) safeSet(LS.features, JSON.stringify(features)); }, [features, hydrated, safeSet]);
   useEffect(() => { if (hydrated) safeSet(LS.live, JSON.stringify(liveConfig)); }, [liveConfig, hydrated, safeSet]);
   useEffect(() => {
@@ -587,7 +781,12 @@ function Index() {
   // ── Import: everything lands as a new note, never over one ─────
   const openFile = (file: File) => {
     const name = file.name.toLowerCase();
-    if (file.type.startsWith("image/")) { setEditingImage(file); return; }
+    if (file.type.startsWith("image/")) {
+      // An image opened as a file inserts into the current note
+      // immediately; editing is an offer on the image afterwards.
+      void insertImageFiles([file], { kind: "end" });
+      return;
+    }
     if (name.endsWith(".pdf") || file.type === "application/pdf") {
       flash("Importing PDF…");
       pdfToMarkdownRich(file).then((res) => {
@@ -658,43 +857,361 @@ function Index() {
     reader.readAsText(file);
   };
 
-  const insertImageFile = async (file: File) => {
-    let ref: string;
-    try {
-      ref = (await storeImage(file)).url;
-    } catch {
-      ref = await new Promise<string>((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result ?? ""));
-        r.onerror = rej;
-        r.readAsDataURL(file);
-      });
-    }
-    const alt = file.name.replace(/\.[^.]+$/, "") || "image";
-    const md = `\n\n![${alt}](${ref})\n\n`;
-    const ta = editorRef.current;
-    if (ta && document.activeElement === ta) {
-      applyEdit(ta, ta.selectionStart, ta.selectionStart, md, ta.selectionStart + md.length, ta.selectionStart + md.length);
-    } else {
-      setText(text + md);
-    }
-    flash(`Embedded ${(file.size / 1024).toFixed(0)} KB image`);
+  // ── Images: insert first, refine after ────────────────────────
+  // One path for drop, paste, picker and URL. No editor dialog
+  // before inserting, original bytes kept, several files at once,
+  // one undo step. Editing is an offer on the image afterwards.
+  type InsertTarget =
+    | { kind: "caret"; offset?: number }
+    | { kind: "afterLine"; line: number }
+    | { kind: "slide"; index: number }
+    | { kind: "end" };
+
+  const currentText = () =>
+    stateRef.current.notes.find((n) => n.id === stateRef.current.activeId)?.text ?? "";
+
+  const offerAction = (message: string, actionLabel?: string, onAction?: () => void) => {
+    setActionToast({ message, actionLabel, onAction });
+    window.setTimeout(
+      () => setActionToast((t) => (t?.message === message ? null : t)),
+      actionLabel ? 9000 : 5200,
+    );
   };
 
-  const pickImage = () => {
+  /** Insert markdown image blocks at a target. Returns an undo
+   *  that removes exactly what was inserted. */
+  const insertImageMarkdown = (
+    blocks: string[],
+    target: InsertTarget,
+  ): { undo: () => void } => {
+    const joined = blocks.join("\n\n");
+    const ta = editorRef.current;
+    if (target.kind === "caret" && ta && document.activeElement === ta) {
+      const at = target.offset ?? ta.selectionStart;
+      const before = ta.value.slice(0, at);
+      const lead = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+      const insert = `${lead}${joined}\n\n`;
+      applyEdit(ta, at, at, insert, at + insert.length, at + insert.length);
+      return {
+        undo: () => {
+          const now = currentText();
+          const idx = now.indexOf(insert);
+          if (idx >= 0) setText(now.slice(0, idx) + now.slice(idx + insert.length));
+        },
+      };
+    }
+    const source = currentText();
+    let next: string;
+    if (target.kind === "slide") {
+      next = appendImageToSlide(source, target.index, joined);
+    } else if (target.kind === "afterLine") {
+      const lines = source.split("\n");
+      const at = Math.min(Math.max(1, target.line), lines.length);
+      next = [
+        ...lines.slice(0, at),
+        "",
+        joined,
+        "",
+        ...lines.slice(at),
+      ].join("\n");
+    } else if (target.kind === "caret" && target.offset !== undefined) {
+      const at = Math.min(target.offset, source.length);
+      next = `${source.slice(0, at)}\n\n${joined}\n\n${source.slice(at)}`;
+    } else {
+      next = `${source.replace(/\s+$/, "")}\n\n${joined}\n`;
+    }
+    setText(next);
+    return {
+      undo: () => {
+        const now = currentText();
+        const idx = now.indexOf(joined);
+        if (idx >= 0) {
+          setText((now.slice(0, idx) + now.slice(idx + joined.length)).replace(/\n{3,}/g, "\n\n"));
+        }
+      },
+    };
+  };
+
+  const insertImageFiles = async (
+    files: File[],
+    target: InsertTarget,
+  ): Promise<{ message: string; undo?: () => void } | null> => {
+    const images: File[] = [];
+    const skipped: string[] = [];
+    for (const file of files) {
+      const looksImage =
+        file.type.startsWith("image/") ||
+        /\.(png|jpe?g|gif|webp|svg|avif|bmp|heic|heif)$/i.test(file.name);
+      if (looksImage) images.push(file);
+      else skipped.push(file.name);
+    }
+    if (!images.length) {
+      const message = skipped.length
+        ? `No image inserted — skipped: ${skipped.join(", ")}`
+        : "No image found there.";
+      flash(message);
+      return { message };
+    }
+    const blocks: string[] = [];
+    const rejected: string[] = [];
+    const large: { file: File; ref: string; width: number; height: number }[] = [];
+    for (const file of images) {
+      const dims = await probeImage(file).catch(() => undefined);
+      const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+      if (!dims && !isSvg) {
+        // HEIC and friends the browser cannot decode: say so
+        // instead of storing a broken picture.
+        rejected.push(
+          `${file.name} (this browser cannot decode it${/heic|heif/i.test(file.name + file.type) ? " — HEIC needs converting first" : ""})`,
+        );
+        continue;
+      }
+      try {
+        const stored = await storeImage(file);
+        const ref = stored.url;
+        blocks.push(serializeImage({ alt: altFromFilename(file.name), src: ref }));
+        if (
+          dims &&
+          (file.size > 8 * 1024 * 1024 || Math.max(dims.width, dims.height) > 4000)
+        ) {
+          large.push({ file, ref, width: dims.width, height: dims.height });
+        }
+      } catch {
+        // Storage refused (quota). Never fall back to a data URL in
+        // the text — that would bloat autosave and share links.
+        const message =
+          "Image storage is full or blocked, so nothing was inserted. Export a bundle, then remove unused images in Settings.";
+        offerAction(message);
+        return { message };
+      }
+    }
+    if (!blocks.length) {
+      const message = `Not inserted: ${rejected.join("; ")}`;
+      offerAction(message);
+      return { message };
+    }
+    const { undo } = insertImageMarkdown(blocks, target);
+    const parts = [
+      blocks.length === 1
+        ? "Image inserted — click it for size and caption"
+        : `${blocks.length} images inserted`,
+    ];
+    if (skipped.length) parts.push(`skipped: ${skipped.join(", ")}`);
+    if (rejected.length) parts.push(`not inserted: ${rejected.join("; ")}`);
+    const message = parts.join(" · ");
+    if (large.length && shrinkChoice.current !== false) {
+      const first = large[0];
+      const mb = (first.file.size / 1024 / 1024).toFixed(1);
+      offerAction(
+        `${message}. Original kept (${mb} MB, ${first.width}×${first.height}).`,
+        "Shrink to 2560 px",
+        () => {
+          shrinkChoice.current = true;
+          void (async () => {
+            for (const item of large) {
+              const smaller = await resizeImageBlob(item.file, 2560);
+              if (!smaller) continue;
+              const stored = await storeImage(smaller).catch(() => null);
+              if (!stored) continue;
+              const now = currentText();
+              if (now.includes(item.ref)) {
+                setText(now.split(item.ref).join(stored.url));
+              }
+            }
+            flash("Shrunk copy inserted — the original stays in storage until cleaned up");
+          })();
+        },
+      );
+    } else if (target.kind !== "slide") {
+      offerAction(message, "Undo", undo);
+    }
+    return { message, undo };
+  };
+
+  const defaultImageTarget = (): InsertTarget => {
+    const ta = editorRef.current;
+    if (ta && document.activeElement === ta) return { kind: "caret" };
+    if (mode === "read" || (mode === "live" && !liveEditing)) {
+      return { kind: "afterLine", line: lastTouchedLine.current };
+    }
+    return { kind: "end" };
+  };
+
+  const pickImage = (target: InsertTarget = defaultImageTarget()) => {
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = "image/*";
-    inp.onchange = () => { const f = inp.files?.[0]; if (f) setEditingImage(f); };
+    inp.multiple = true;
+    inp.onchange = () => {
+      const files = Array.from(inp.files ?? []);
+      if (files.length) void insertImageFiles(files, target);
+    };
     inp.click();
   };
 
-  const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
-    const img = Array.from(e.clipboardData?.items ?? []).find((it) => it.type.startsWith("image/"));
-    if (img) {
-      const f = img.getAsFile();
-      if (f) { e.preventDefault(); setEditingImage(f); }
+  const insertImageFromUrl = async (
+    url: string,
+    embed: boolean,
+    target: InsertTarget,
+    replaceText?: string,
+  ): Promise<{ ok: boolean; reason?: string }> => {
+    let src = url;
+    let name = url.split(/[?#]/)[0].split("/").pop() ?? "image";
+    if (embed) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return { ok: false, reason: `Download failed (${res.status}). Linking still works.` };
+        const blob = await res.blob();
+        if (!blob.type.startsWith("image/")) {
+          return { ok: false, reason: "That URL did not return an image. Linking still works." };
+        }
+        const stored = await storeImage(blob);
+        src = stored.url;
+      } catch {
+        return {
+          ok: false,
+          reason:
+            "That image could not be downloaded — its server likely blocks other sites from fetching it. You can link it instead.",
+        };
+      }
     }
+    const md = serializeImage({ alt: altFromFilename(name), src });
+    if (replaceText) {
+      const now = currentText();
+      const idx = now.indexOf(replaceText);
+      if (idx >= 0) {
+        setText(now.slice(0, idx) + md + now.slice(idx + replaceText.length));
+        flash(embed ? "Image embedded" : "Image linked — it loads from its server each open");
+        return { ok: true };
+      }
+    }
+    insertImageMarkdown([md], target);
+    flash(embed ? "Image embedded on this device" : "Image linked — it loads from its server each open");
+    return { ok: true };
+  };
+
+  const onPaste: React.ClipboardEventHandler<HTMLTextAreaElement> = (e) => {
+    const files = Array.from(e.clipboardData?.items ?? [])
+      .filter((it) => it.type.startsWith("image/"))
+      .map((it) => it.getAsFile())
+      .filter((f): f is File => !!f);
+    if (files.length) {
+      e.preventDefault();
+      void insertImageFiles(files, { kind: "caret" });
+      return;
+    }
+    const html = e.clipboardData?.getData("text/html") ?? "";
+    const imgSrc = html.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1];
+    if (imgSrc && /^https?:\/\//i.test(imgSrc)) {
+      e.preventDefault();
+      setImageUrlDialog({ initialUrl: imgSrc });
+      return;
+    }
+    const plain = (e.clipboardData?.getData("text/plain") ?? "").trim();
+    if (/^https?:\/\/\S+\.(png|jpe?g|gif|webp|svg|avif)(\?\S*)?$/i.test(plain)) {
+      // Let the URL land as text, then offer the conversion —
+      // nothing is silently rewritten.
+      window.setTimeout(() => {
+        offerAction("That looks like an image URL.", "Insert as image…", () =>
+          setImageUrlDialog({ initialUrl: plain, replaceText: plain }),
+        );
+      }, 50);
+    }
+  };
+
+  const onPreviewPaste: React.ClipboardEventHandler<HTMLDivElement> = (e) => {
+    const files = Array.from(e.clipboardData?.items ?? [])
+      .filter((it) => it.type.startsWith("image/"))
+      .map((it) => it.getAsFile())
+      .filter((f): f is File => !!f);
+    if (files.length) {
+      e.preventDefault();
+      void insertImageFiles(files, {
+        kind: "afterLine",
+        line: lastTouchedLine.current,
+      });
+    }
+  };
+
+  /** Rewrite one image occurrence in the text. */
+  const rewriteImage = (ref: ImageRef, next: Partial<ImageRef> & { src?: string }) => {
+    const now = currentText();
+    const merged = { ...ref, ...next };
+    const md = serializeImage({
+      alt: merged.alt,
+      src: merged.src,
+      caption: merged.caption,
+      width: merged.width,
+      align: merged.align,
+    });
+    // The stored offsets may be stale after typing; relocate by
+    // matching the exact construct nearest the old position.
+    const candidates = findImages(now).filter(
+      (c) => c.src === ref.src && c.line === ref.line,
+    );
+    const target =
+      candidates[0] ??
+      findImages(now).find((c) => c.start === ref.start) ??
+      ref;
+    if (now.slice(target.start, target.end).startsWith("![")) {
+      setText(now.slice(0, target.start) + md + now.slice(target.end));
+      setSelectedImage({ ...merged, start: target.start, end: target.start + md.length, line: target.line });
+    }
+  };
+
+  const removeImage = (ref: ImageRef) => {
+    const now = currentText();
+    const target =
+      findImages(now).find((c) => c.src === ref.src && c.line === ref.line) ?? ref;
+    const next = (now.slice(0, target.start) + now.slice(target.end))
+      .replace(/\n{3,}/g, "\n\n");
+    setText(next);
+    setSelectedImage(null);
+    offerAction("Image removed from the note.", "Undo", () => setText(now));
+  };
+
+  const editSelectedImage = async (ref: ImageRef) => {
+    try {
+      let blob: Blob | null = null;
+      if (ref.src.startsWith("zettel://")) {
+        blob = await getImageBlob(ref.src.replace("zettel://img/", ""));
+      } else {
+        const res = await fetch(ref.src);
+        if (res.ok) blob = await res.blob();
+      }
+      if (!blob) {
+        flash("That image cannot be edited here — it is missing or its server blocks fetching it.");
+        return;
+      }
+      const ext = blob.type === "image/jpeg" ? "jpg" : blob.type.split("/")[1] || "png";
+      setEditingImageTarget(ref);
+      setEditingImage(new File([blob], `image.${ext}`, { type: blob.type || "image/png" }));
+    } catch {
+      flash("That image cannot be edited here — its server blocks fetching it.");
+    }
+  };
+
+  const replaceSelectedImage = (ref: ImageRef) => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.onchange = () => {
+      const file = inp.files?.[0];
+      if (!file) return;
+      void (async () => {
+        const stored = await storeImage(file).catch(() => null);
+        if (!stored) {
+          flash("Image storage is full or blocked — replacement not saved.");
+          return;
+        }
+        rewriteImage(ref, {
+          src: stored.url,
+          alt: isGenericAlt(ref.alt) ? altFromFilename(file.name) : ref.alt,
+        });
+        flash("Image replaced — size and caption kept");
+      })();
+    };
+    inp.click();
   };
 
   // ── Export ─────────────────────────────────────────────────────
@@ -723,15 +1240,62 @@ function Index() {
     return stem || "zettel";
   };
 
-  const downloadMd = async () => {
-    // Images travel as data URLs so the file is complete anywhere.
-    let out = text;
-    for (const hash of imageHashesIn(text)) {
-      const data = await resolveToDataUrl(`zettel://img/${hash}`).catch(() => null);
-      if (data) out = out.split(`zettel://img/${hash}`).join(data);
+  /** What an export will meet: embedded, linked and missing
+   *  images, speaker notes. Shown in the export panel and named
+   *  in the result message — never silently dropped. */
+  const imageReport = async (source: string) => {
+    const images = findImages(source);
+    const missing: string[] = [];
+    let embedded = 0;
+    let linked = 0;
+    for (const img of images) {
+      if (img.src.startsWith("zettel://")) {
+        const blob = await getImageBlob(img.src.replace("zettel://img/", "")).catch(() => null);
+        if (blob) embedded++;
+        else missing.push(img.alt || "image");
+      } else if (/^https?:\/\//i.test(img.src)) {
+        linked++;
+      } else if (img.src.startsWith("data:")) {
+        embedded++;
+      }
     }
+    return {
+      embedded,
+      linked,
+      missing,
+      hasNotes: /<!--\s*notes?:/i.test(source),
+    };
+  };
+  const [exportReport, setExportReport] = useState<{
+    embedded: number; linked: number; missing: string[]; hasNotes: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (exportOpen) void imageReport(text).then(setExportReport);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exportOpen]);
+
+  const downloadMd = async (
+    opts: { otherTools?: boolean; stripNotes?: boolean } = {},
+  ) => {
+    // Images travel as data URLs so the file is complete anywhere.
+    // A missing image becomes a named placeholder, not a dead ref.
+    let out = opts.stripNotes
+      ? text.replace(/<!--\s*notes?:[\s\S]*?-->/gi, "")
+      : text;
+    const report = await imageReport(out);
+    for (const img of findImages(out)) {
+      if (!img.src.startsWith("zettel://")) continue;
+      const data = await resolveToDataUrl(img.src).catch(() => null);
+      out = out.split(img.src).join(data ?? `[image missing: ${img.alt || "image"}]`);
+    }
+    if (opts.otherTools) out = imagesForOtherTools(out);
     triggerDownload(out, "text/markdown;charset=utf-8", `${baseName()}.md`);
-    flash("Markdown downloaded");
+    const kb = Math.max(1, Math.round(new Blob([out]).size / 1024));
+    flash(
+      `Markdown downloaded (${kb} KB)` +
+        (report.missing.length ? ` — missing images as placeholders: ${report.missing.join(", ")}` : "") +
+        (report.hasNotes && !opts.stripNotes ? " — speaker notes included" : ""),
+    );
   };
 
   const downloadBundle = async () => {
@@ -754,13 +1318,22 @@ function Index() {
       filename, text,
     };
     triggerDownload(JSON.stringify(data, null, 2), "application/json", `${baseName()}.zet.json`);
-    flash("Bundle exported — all notes and images included");
+    const missingCount = imageHashesIn(allText).length - Object.keys(images).length;
+    flash(
+      missingCount > 0
+        ? `Bundle exported — ${missingCount} image${missingCount === 1 ? "" : "s"} missing on this device, so not included`
+        : "Bundle exported — all notes and images included (speaker notes too)",
+    );
   };
 
   const downloadPptx = async () => {
     try {
-      await exportPptx(text, `${baseName()}.md`);
-      flash("PowerPoint exported — notes are in the notes field");
+      const { warnings } = await exportPptx(text, `${baseName()}.md`, autoLayout, slideTheme);
+      offerAction(
+        warnings.length
+          ? `PowerPoint exported. ${warnings.join(" ")}`
+          : "PowerPoint exported — notes are in the notes field",
+      );
     } catch (e: any) {
       flash(`PPTX failed: ${e?.message ?? e}`);
     }
@@ -793,6 +1366,9 @@ function Index() {
     .hljs-comment{color:${dark ? "#a99c86" : "#8a7c66"};font-style:italic}
     .hljs-title,.hljs-section,.hljs-type{color:${dark ? "#e8cf9f" : "#6b4f2a"}}
     img,svg{max-width:100%;height:auto;border-radius:10px}
+    figure{margin:1.4em auto;max-width:100%}
+    figure img{width:100%;display:block}
+    figcaption{margin-top:.55em;font-family:ui-sans-serif,system-ui,sans-serif;font-size:.78em;color:#777;text-align:center}
     .zet-table-wrap{overflow-x:auto}
     table{border-collapse:collapse;width:100%}
     th,td{border-bottom:1px solid rgba(176,141,79,.4);padding:6px 10px;text-align:left}
@@ -802,16 +1378,185 @@ function Index() {
 
   const downloadHtml = async (opts: { selfContained: boolean; theme: "light" | "dark" } = { selfContained: true, theme: "light" }) => {
     let body = await renderHtml();
-    if (opts.selfContained) body = await inlineZettelImagesInHtml(body);
+    const failedLinked: string[] = [];
+    if (opts.selfContained) {
+      body = await inlineZettelImagesInHtml(body);
+      // Linked images embed too when their server allows it;
+      // failures stay links and are named in the result.
+      const linked = [...body.matchAll(/<img[^>]+src="(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
+      for (const url of [...new Set(linked)]) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(String(res.status));
+          const blob = await res.blob();
+          if (!blob.type.startsWith("image/")) throw new Error("not an image");
+          const data = await new Promise<string>((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(String(r.result ?? ""));
+            r.onerror = reject;
+            r.readAsDataURL(blob);
+          });
+          body = body.split(url).join(data);
+        } catch {
+          failedLinked.push(url);
+        }
+      }
+    }
+    // Any zettel:// reference left is a missing image: a named
+    // placeholder, never a broken src in the exported file.
+    body = body.replace(
+      /<img[^>]*src="zettel:\/\/[^"]*"[^>]*>/g,
+      (tag) => {
+        const alt = tag.match(/alt="([^"]*)"/)?.[1] ?? "";
+        return `<span>[image missing${alt ? `: ${alt}` : ""}]</span>`;
+      },
+    );
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(baseName())}</title>\n${EXPORT_HEAD}\n<style>${EXPORT_CSS(opts.theme === "dark")}</style>\n</head><body>${body}</body></html>`;
     triggerDownload(html, "text/html;charset=utf-8", `${baseName()}.html`);
-    flash("HTML exported — images embedded, math styles from CDN");
+    flash(
+      "HTML exported — images embedded, math styles from CDN" +
+        (failedLinked.length
+          ? `; ${failedLinked.length} linked image${failedLinked.length === 1 ? "" : "s"} stayed a link (server blocked fetching)`
+          : ""),
+    );
+  };
+
+  /** Slides as one HTML file: the same zones as the stage, one
+   *  1120×630 page per slide, notes nowhere in it. Print it in
+   *  landscape for a PDF deck. */
+  const buildSlidesHtml = async (includeNotes = false): Promise<string> => {
+    if (features.mermaid) await prerenderMermaid(text);
+    if (features.highlight) await prerenderHighlight(text);
+    const slides = splitSlides(text, autoLayout);
+    const sections = slides
+      .map((slide) => {
+        const inner =
+          slide.classified.layout === "stack"
+            ? renderToStaticMarkup(
+                <div className="present-slide">
+                  <MarkdownPreview source={slide.body} features={features} />
+                </div>,
+              )
+            : renderToStaticMarkup(
+                <SlideLayout slide={slide.classified} features={features} />,
+              );
+        const notesPage =
+          includeNotes && slide.notes
+            ? `<section class="slide notes-page"><div class="notes-inner"><div class="notes-label">Speaker notes · ${escapeHtml(slide.title)}</div><p>${escapeHtml(slide.notes).replace(/\n/g, "<br>")}</p></div></section>`
+            : "";
+        return `<section class="slide slide-theme-${slideTheme}">${inner}</section>${notesPage}`;
+      })
+      .join("\n");
+    let body = await inlineZettelImagesInHtml(sections);
+    body = body.replace(/<img[^>]*src="zettel:\/\/[^"]*"[^>]*>/g, (tag) => {
+      const alt = tag.match(/alt="([^"]*)"/)?.[1] ?? "";
+      return `<span>[image missing${alt ? `: ${alt}` : ""}]</span>`;
+    });
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(baseName())} — slides</title>
+${EXPORT_HEAD}
+<style>
+  @page { size: landscape; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e2d2; font-family: Newsreader, Georgia, serif; color: #2b2620; }
+  .slide { width: 1120px; height: 630px; margin: 24px auto; background: #fffcf5; overflow: hidden; position: relative; page-break-after: always; }
+  @media print { body { background: white; } .slide { margin: 0; zoom: 0.94; } }
+  .present-slide { width: 1120px; height: 630px; padding: 64px 76px; display: flex; flex-direction: column; justify-content: center; }
+  .prose-zet { font-size: 27px; line-height: 1.45; }
+  .present-slide .prose-zet { max-width: 940px; margin-inline: auto; text-align: center; }
+  .prose-zet h1 { font-size: 72px; line-height: 1.02; margin: 0 0 .4em; }
+  .prose-zet h2 { font-size: 46px; line-height: 1.08; margin: 0 0 .4em; }
+  .prose-zet h3 { font-size: 34px; margin: 0 0 .4em; }
+  .prose-zet ul, .prose-zet ol { text-align: left; width: fit-content; margin-inline: auto; }
+  .prose-zet blockquote { border-left: 3px solid #b08d4f; padding: .35em 1.1em; background: #f5eddc; font-style: italic; text-align: left; }
+  .prose-zet pre { background: #f5eddc; padding: 14px 16px; border-radius: 12px; white-space: pre-wrap; font-size: 17px; text-align: left; }
+  .prose-zet code { font-family: ui-monospace, Menlo, monospace; }
+  .prose-zet table { border-collapse: collapse; width: 100%; font-size: 22px; }
+  .prose-zet th, .prose-zet td { border-bottom: 1px solid rgba(176,141,79,.4); padding: 8px 12px; text-align: left; }
+  .prose-zet img { max-width: 100%; height: auto; border-radius: 12px; }
+  figure { margin: 0 auto; } figcaption { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; color: #777; text-align: center; margin-top: 10px; }
+  .slide-layout { width: 1120px; height: 630px; padding: 64px 76px; overflow: hidden; font-size: calc(27px * var(--slide-scale, 1)); }
+  .slide-layout .prose-zet { font-size: 1em; text-align: left; }
+  .slide-layout .prose-zet h1 { font-size: 2.65em; } .slide-layout .prose-zet h2 { font-size: 1.7em; } .slide-layout .prose-zet h3 { font-size: 1.25em; }
+  .slide-layout .prose-zet ul, .slide-layout .prose-zet ol { width: auto; margin-inline: 0; }
+  .slide-title { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .slide-title .prose-zet { text-align: center; } .slide-title .prose-zet h1 { font-size: 72px; }
+  .slide-subtitle { color: #665a49; }
+  .slide-image-full { position: relative; padding: 0; }
+  .slide-image-full-img { position: absolute; inset: 0; }
+  .slide-image-full-img .prose-zet, .slide-image-full-img figure, .slide-image-full-img p { height: 100%; margin: 0; }
+  .slide-image-full-img img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; display: block; }
+  .slide-image-full-img figcaption { display: none; }
+  .slide-image-full-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(to top, rgba(18,15,11,.72), transparent); }
+  .slide-image-full-overlay { position: absolute; left: 76px; right: 76px; bottom: 56px; color: #f7f2e9; }
+  .slide-image-full-overlay .prose-zet, .slide-image-full-overlay h1, .slide-image-full-overlay h2 { color: #f7f2e9; }
+  .slide-split { display: grid; grid-template-columns: 46% 54%; gap: 48px; align-items: center; }
+  .slide-split-image { margin: 0; } .slide-split-image img { width: 100%; max-height: 502px; object-fit: contain; display: block; }
+  .slide-split-image .prose-zet figcaption { display: none; }
+  .slide-two-column { display: flex; flex-direction: column; }
+  .slide-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; flex: 1; align-content: start; }
+  .slide-quote { display: flex; flex-direction: column; justify-content: center; }
+  .slide-quote-body { border-left: 3px solid #b08d4f; padding-left: 36px; max-width: 880px; }
+  .slide-quote-body .prose-zet blockquote { border: none; background: transparent; padding: 0; margin: 0; font-size: 1.62em; line-height: 1.32; font-style: normal; }
+  .slide-eyebrow .prose-zet h2 { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 17px; color: #665a49; }
+  .not-prose > div:first-child { display: none; }
+  .slide-theme-evening { background: #171410; color: #f0e8d8; }
+  .slide-theme-evening .prose-zet, .slide-theme-evening h1, .slide-theme-evening h2, .slide-theme-evening h3 { color: #f0e8d8; }
+  .slide-theme-evening .slide-layout { background: #171410; }
+  .slide-theme-gold { background: #f3e7cf; } .slide-theme-gold .slide-layout { background: #f3e7cf; }
+  .slide-theme-sage { background: #eef0e6; } .slide-theme-sage .slide-layout { background: #eef0e6; }
+  .notes-page { background: #fffcf5; }
+  .notes-inner { padding: 64px 76px; }
+  .notes-label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #665a49; margin-bottom: 24px; }
+  .notes-inner p { font-size: 24px; line-height: 1.6; }
+  .zet-chart-label { font-family: Georgia, serif; font-size: 16px; fill: currentColor; }
+  .zet-chart-value { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #777; }
+  .zet-chart-bar { fill: #b08d4f; } .zet-chart-bar-neg { fill: #a63d2f; }
+  .zet-chart-title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 600; color: #665a49; }
+</style></head><body>${body}</body></html>`;
+    return html;
+  };
+
+  const downloadSlidesHtml = async () => {
+    const html = await buildSlidesHtml(false);
+    triggerDownload(html, "text/html;charset=utf-8", `${baseName()}-slides.html`);
+    flash("Slides HTML exported — speaker notes not included");
+  };
+
+  /** Print the deck (save as PDF in the dialog), optionally with a
+   *  speaker-notes page after each slide — the same notes the
+   *  .pptx carries in its notes field. */
+  const printSlides = async (includeNotes: boolean) => {
+    const html = await buildSlidesHtml(includeNotes);
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument;
+    if (!doc) { iframe.remove(); flash("Print failed"); return; }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    const win = iframe.contentWindow!;
+    const cleanup = () => window.setTimeout(() => iframe.remove(), 500);
+    win.addEventListener("afterprint", cleanup);
+    window.setTimeout(cleanup, 120_000);
+    try { await (doc as any).fonts?.ready; } catch {}
+    window.setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 350);
+    flash(
+      includeNotes
+        ? "Opening print dialog — slides with speaker-notes pages; choose “Save as PDF”"
+        : "Opening print dialog — slides only; choose “Save as PDF”",
+    );
   };
 
   const downloadTxt = () => {
-    const stripped = text
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, "[image: $1]")
+    const stripped = stripCommentsFenceSafe(text)
+      .replace(
+        /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)(\{[^}]*\})?/g,
+        (_m, alt, src, caption) =>
+          `[image: ${alt || "image"}]` +
+          (/^https?:\/\//i.test(src) ? ` (${src})` : "") +
+          (caption ? `\n${caption}` : ""),
+      )
       .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, t, l) => l || t)
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
       .replace(/`([^`]+)`/g, "$1")
@@ -827,7 +1572,13 @@ function Index() {
       const item = new ClipboardItem({
         "text/html": new Blob([`<div>${body}</div>`], { type: "text/html" }),
         // Plain fallback without speaker notes, like the HTML.
-        "text/plain": new Blob([text.replace(/<!--\s*notes?:[\s\S]*?-->/gi, "")], { type: "text/plain" }),
+        "text/plain": new Blob(
+          [stripCommentsFenceSafe(text).replace(
+            /!\[([^\]]*)\]\([^)]*\)(\{[^}]*\})?/g,
+            "[image: $1]",
+          )],
+          { type: "text/plain" },
+        ),
       });
       await navigator.clipboard.write([item]);
       flash("Rich text copied — paste into email or a document");
@@ -884,7 +1635,27 @@ ${EXPORT_HEAD}
 
   const copyMarkdown = async () => {
     await navigator.clipboard.writeText(text);
-    flash("Markdown copied");
+    if (imageHashesIn(text).length > 0) {
+      // Raw zettel:// references mean nothing outside this
+      // browser — say so, and offer the embedded variant.
+      offerAction(
+        "Markdown copied. Its embedded images are references that only work here.",
+        "Copy with images embedded",
+        () => {
+          void (async () => {
+            let out = text;
+            for (const hash of imageHashesIn(text)) {
+              const data = await resolveToDataUrl(`zettel://img/${hash}`).catch(() => null);
+              if (data) out = out.split(`zettel://img/${hash}`).join(data);
+            }
+            await navigator.clipboard.writeText(out);
+            flash("Copied with images embedded as data URLs");
+          })();
+        },
+      );
+    } else {
+      flash("Markdown copied");
+    }
   };
 
   const shareLink = async () => {
@@ -904,6 +1675,7 @@ ${EXPORT_HEAD}
       // Show the URL, not just the clipboard: visible, selectable,
       // copyable again. Clipboard is best-effort on top.
       setShareHasImages(hasImages);
+      setShareHasLinked(findImages(text).some((i) => /^https?:\/\//i.test(i.src)));
       setShareHasNotes(/<!--\s*notes?:/i.test(text));
       setShareUrl(url);
       try { await navigator.clipboard.writeText(url); } catch {}
@@ -1444,6 +2216,7 @@ ${EXPORT_HEAD}
   const previewPane = (reading: boolean) => (
     <div
       ref={previewRef}
+      onPaste={onPreviewPaste}
       onScroll={(e) => {
         const preview = e.currentTarget;
         paneScroll.current.preview = preview.scrollTop;
@@ -1500,7 +2273,11 @@ ${EXPORT_HEAD}
       onClick={
         mode === "live" && !liveEditing
           ? (e) => {
+              // Images select themselves (toolbar); every other
+              // tap opens editing in that paragraph.
+              if ((e.target as HTMLElement).closest("img")) return;
               const el = (e.target as HTMLElement).closest<HTMLElement>("[data-line]");
+              if (el?.dataset.line) lastTouchedLine.current = Number(el.dataset.line);
               const line = el ? Number(el.dataset.line) : 1;
               const offset = text.split("\n").slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
               // jumpToOffset mounts the editor, places the caret
@@ -1525,6 +2302,15 @@ ${EXPORT_HEAD}
           onWikiLink={openWiki}
           onTag={(tag) => { setLibraryTag(tag); setLibraryOpen(true); }}
           onToggleTask={toggleTask}
+          onImageSelect={(img: ImageSelection) => {
+            const candidates = findImages(text).filter((c) => c.src === img.src);
+            const match =
+              candidates.find((c) => c.line === img.line) ?? candidates[0];
+            if (match) {
+              setSelectedImage(match);
+              lastTouchedLine.current = match.line;
+            }
+          }}
         />
       ) : (
         <p className="pt-16 text-center text-muted-foreground/70">
@@ -1539,7 +2325,36 @@ ${EXPORT_HEAD}
       className="relative flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground"
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) openFile(f); }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const files = Array.from(e.dataTransfer.files ?? []);
+        if (!files.length) return;
+        const imageFiles = files.filter(
+          (f) => f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif)$/i.test(f.name),
+        );
+        if (imageFiles.length) {
+          // Images insert where they land: after the block under
+          // the pointer in a preview, at the caret in the editor,
+          // otherwise at the end. Non-images are named, not lost.
+          const under = document
+            .elementFromPoint(e.clientX, e.clientY)
+            ?.closest<HTMLElement>("[data-line]");
+          const ta = editorRef.current;
+          const target: InsertTarget =
+            under?.dataset.line && mode !== "write"
+              ? { kind: "afterLine", line: Number(under.dataset.line) }
+              : ta && document.activeElement === ta
+                ? { kind: "caret" }
+                : { kind: "end" };
+          void insertImageFiles(files, target);
+          return;
+        }
+        openFile(files[0]);
+        if (files.length > 1) {
+          flash(`Opened ${files[0].name} — ${files.length - 1} more file${files.length > 2 ? "s" : ""} not opened`);
+        }
+      }}
     >
       {/* Header — floating, quiet, auto-hides while writing. The
           space it floats in is always reserved, so text never jumps. */}
@@ -1831,13 +2646,15 @@ ${EXPORT_HEAD}
               <div data-pop className="sheet zet-pop absolute bottom-full right-0 mb-2 max-h-[70dvh] w-[240px] overflow-y-auto scroll-clean rounded-3xl p-1.5 text-[13px] shadow-pop">
                 <MenuItem onClick={() => { linePrefix((i) => `${i + 1}. `); setMenu(null); }}>Numbered list</MenuItem>
                 <MenuItem onClick={() => { linePrefix("- [ ] "); setMenu(null); }}>Task list</MenuItem>
-                <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="edit · paste · drop">Image</MenuItem>
+                <MenuItem onClick={() => { pickImage(); setMenu(null); }} hint="several at once">Image…</MenuItem>
+                <MenuItem onClick={() => { setImageUrlDialog({}); setMenu(null); }} hint="embed or link">Image from URL…</MenuItem>
                 <MenuItem onClick={() => { insertBlock("| col 1 | col 2 | col 3 |\n|---|---|---|\n|   |   |   |"); setMenu(null); }}>Table</MenuItem>
                 <Sep />
                 <MenuItem onClick={() => { insertBlock("$$\n\n$$"); setMenu(null); }} hint="LaTeX">Math block</MenuItem>
                 <MenuItem onClick={() => { insertBlock("```ts\n\n```"); setMenu(null); }}>Code block</MenuItem>
                 <MenuItem onClick={() => { insertBlock("```python\nprint('hello')\n```"); setMenu(null); }} hint="runnable">Python</MenuItem>
                 <MenuItem onClick={() => { insertBlock("```mermaid\nflowchart LR\n  A --> B\n```"); setMenu(null); }}>Diagram</MenuItem>
+                <MenuItem onClick={() => { insertBlock("```chart\nApples, 12\nPears, 7\nPlums, 19\n```"); setMenu(null); }} hint="label, value">Chart</MenuItem>
                 <Sep />
                 <MenuItem onClick={() => { wrap("~~"); setMenu(null); }}>Strikethrough</MenuItem>
                 <MenuItem onClick={() => { wrap("`"); setMenu(null); }}>Inline code</MenuItem>
@@ -1853,6 +2670,52 @@ ${EXPORT_HEAD}
                   }}
                 >Table of contents</MenuItem>
                 <MenuItem onClick={() => { insertBlock("<!-- notes:  -->"); setMenu(null); }} hint="presenter only">Speaker note</MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    const on = !hasTitlesDirective(text);
+                    setText(withTitlesDirective(text, on));
+                    setMenu(null);
+                    flash(
+                      on
+                        ? "Titles deck on: headings are slides, paragraphs are speaker notes"
+                        : "Titles deck off — slides follow --- again",
+                    );
+                  }}
+                  hint={hasTitlesDirective(text) ? "on" : "off"}
+                >
+                  Titles as slides, paragraphs as notes
+                </MenuItem>
+                <MenuItem
+                  onClick={() => setLayoutMenuOpen((v) => !v)}
+                  hint="this slide"
+                >
+                  Slide layout…
+                </MenuItem>
+                {layoutMenuOpen && (
+                  <div className="mx-1 mb-1 grid grid-cols-2 gap-0.5 rounded-2xl bg-muted/50 p-1">
+                    {(["auto", ...LAYOUT_NAMES] as const).map((name) => (
+                      <button
+                        key={name}
+                        onClick={() => {
+                          const ta = editorRef.current;
+                          const upto = ta ? text.slice(0, ta.selectionStart) : text;
+                          const slideIndex = splitSlides(upto, autoLayout).length - 1;
+                          setText(setSlideLayout(text, Math.max(0, slideIndex), name));
+                          setLayoutMenuOpen(false);
+                          setMenu(null);
+                          flash(
+                            name === "auto"
+                              ? "Slide layout: automatic"
+                              : `Slide layout directive written: ${name}`,
+                          );
+                        }}
+                        className="rounded-xl px-2 py-1 text-left text-[11.5px] text-foreground/80 transition hover:bg-accent"
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1862,8 +2725,10 @@ ${EXPORT_HEAD}
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/50 backdrop-blur-sm">
           <div className="sheet rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center">
-            <div className="text-base font-medium tracking-tight">Drop to open as a new note</div>
-            <div className="mt-0.5 text-xs text-muted-foreground">.md · .txt · .pdf · .html · .zet.json · image</div>
+            <div className="text-base font-medium tracking-tight">Drop here</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              Images insert into this note at the cursor · documents open as a new note
+            </div>
           </div>
         </div>
       )}
@@ -1883,6 +2748,85 @@ ${EXPORT_HEAD}
         </button>
       )}
 
+      {actionToast && (
+        <div className="fixed inset-x-0 bottom-20 z-[60] flex justify-center px-3">
+          <div className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop">
+            <span className="min-w-0">{actionToast.message}</span>
+            {actionToast.actionLabel && actionToast.onAction && (
+              <button
+                onClick={() => { actionToast.onAction?.(); setActionToast(null); }}
+                className="shrink-0 rounded-full bg-foreground px-3 py-1 font-medium text-background"
+              >
+                {actionToast.actionLabel}
+              </button>
+            )}
+            <button
+              onClick={() => setActionToast(null)}
+              aria-label="Dismiss"
+              className="shrink-0 rounded-full px-2 py-1 text-muted-foreground hover:text-foreground"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(() => {
+        // The image toolbar: for a clicked image in a preview, or
+        // for the image whose line holds the caret while writing.
+        const caretImage =
+          !selectedImage && (mode === "write" || mode === "split" || (mode === "live" && liveEditing))
+            ? findImages(text).find(
+                (c) => selection[0] >= c.start && selection[0] <= c.end,
+              )
+            : undefined;
+        const activeImage = selectedImage ?? caretImage;
+        if (!activeImage || presentation) return null;
+        return (
+          <div className="fixed inset-x-0 bottom-[4.5rem] z-40 flex justify-center px-3">
+            <ImageToolbar
+              value={{
+                alt: activeImage.alt,
+                caption: activeImage.caption,
+                width: activeImage.width,
+                align: activeImage.align,
+              }}
+              onChange={(next) => rewriteImage(activeImage, next)}
+              onEdit={() => void editSelectedImage(activeImage)}
+              onReplace={() => replaceSelectedImage(activeImage)}
+              onRemove={() => removeImage(activeImage)}
+              onClose={() => setSelectedImage(null)}
+            />
+          </div>
+        );
+      })()}
+
+      {imageUrlDialog && (
+        <ImageUrlDialog
+          initialUrl={imageUrlDialog.initialUrl ?? ""}
+          onCancel={() => setImageUrlDialog(null)}
+          onEmbed={async (url) => {
+            const target: InsertTarget =
+              imageUrlDialog.slideIndex !== undefined
+                ? { kind: "slide", index: imageUrlDialog.slideIndex }
+                : defaultImageTarget();
+            const result = await insertImageFromUrl(
+              url, true, target, imageUrlDialog.replaceText,
+            );
+            if (result.ok) setImageUrlDialog(null);
+            return result;
+          }}
+          onLink={(url) => {
+            const target: InsertTarget =
+              imageUrlDialog.slideIndex !== undefined
+                ? { kind: "slide", index: imageUrlDialog.slideIndex }
+                : defaultImageTarget();
+            void insertImageFromUrl(url, false, target, imageUrlDialog.replaceText);
+            setImageUrlDialog(null);
+          }}
+        />
+      )}
+
       {shareUrl && (
         <section className="scrim fixed inset-0 z-[75] flex items-start justify-center px-3 pt-[14dvh]" onMouseDown={() => setShareUrl(null)}>
           <div className="sheet zet-rise w-full max-w-xl rounded-3xl p-4 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
@@ -1892,7 +2836,8 @@ ${EXPORT_HEAD}
               speaker notes included — and opens as a new note for the reader.
               Anyone with the link can read all of it.
               {shareHasNotes ? " This note contains speaker notes; they travel in the link." : ""}
-              {shareHasImages ? " Embedded images do not travel in links." : ""}
+              {shareHasImages ? " Embedded images do not travel in links — the reader sees a placeholder with its alt text." : ""}
+              {shareHasLinked ? " Linked images travel as URLs and load from their server for the reader." : ""}
             </p>
             <input
               readOnly
@@ -1902,7 +2847,25 @@ ${EXPORT_HEAD}
               aria-label="Share link URL"
               className="mt-3 w-full truncate rounded-xl bg-muted/60 px-3 py-2 font-mono text-[11.5px] outline-none"
             />
-            <div className="mt-3 flex justify-end gap-2">
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              <button
+                onClick={async () => {
+                  try { await navigator.clipboard.writeText(`${shareUrl}&view=article`); flash("Article link copied — opens in read view"); }
+                  catch { flash("Select the link and copy it manually"); }
+                }}
+                className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium transition hover:bg-accent"
+              >
+                Copy as article
+              </button>
+              <button
+                onClick={async () => {
+                  try { await navigator.clipboard.writeText(`${shareUrl}&view=slides`); flash("Slideshow link copied — notes show as subtitles"); }
+                  catch { flash("Select the link and copy it manually"); }
+                }}
+                className="rounded-full bg-muted px-4 py-1.5 text-[12px] font-medium transition hover:bg-accent"
+              >
+                Copy as slideshow
+              </button>
               <button
                 onClick={async () => {
                   try { await navigator.clipboard.writeText(shareUrl); flash("Share link copied"); }
@@ -1963,7 +2926,28 @@ ${EXPORT_HEAD}
       )}
 
       {presentation && (
-        <PresentationMode source={text} title={noteTitle({ name: filename, text })} filename={`${baseName()}.md`} features={features} onClose={() => setPresentation(false)} />
+        <PresentationMode
+          source={text}
+          title={noteTitle({ name: filename, text })}
+          filename={`${baseName()}.md`}
+          features={features}
+          onClose={() => setPresentation(false)}
+          autoLayout={autoLayout}
+          onAddImages={(files, slideIndex) =>
+            insertImageFiles(files, { kind: "slide", index: slideIndex })
+          }
+          onRequestImageUrl={(slideIndex) => setImageUrlDialog({ slideIndex })}
+          onSetLayout={(slideIndex, layout) =>
+            setText(setSlideLayout(currentText(), slideIndex, layout))
+          }
+          slideTheme={slideTheme}
+          onSetSlideTheme={setSlideTheme}
+          titlesDeck={hasTitlesDirective(text)}
+          onToggleTitlesDeck={() =>
+            setText(withTitlesDirective(currentText(), !hasTitlesDirective(currentText())))
+          }
+          subtitles={presentSubtitles}
+        />
       )}
 
       {learn && (
@@ -1977,10 +2961,26 @@ ${EXPORT_HEAD}
       {editingImage && (
         <ImageEditor
           file={editingImage}
-          onCancel={() => setEditingImage(null)}
+          onCancel={() => { setEditingImage(null); setEditingImageTarget(null); }}
           onConfirm={async (blob, name) => {
+            const target = editingImageTarget;
             setEditingImage(null);
-            await insertImageFile(new File([blob], name, { type: blob.type || "image/png" }));
+            setEditingImageTarget(null);
+            const stored = await storeImage(blob).catch(() => null);
+            if (!stored) {
+              flash("Image storage is full or blocked — the edit was not saved.");
+              return;
+            }
+            if (target) {
+              // Alt, caption, size and alignment survive the edit.
+              rewriteImage(target, { src: stored.url });
+              flash("Image edited — caption and size kept");
+            } else {
+              insertImageMarkdown(
+                [serializeImage({ alt: altFromFilename(name), src: stored.url })],
+                { kind: "end" },
+              );
+            }
           }}
         />
       )}
@@ -2019,6 +3019,24 @@ ${EXPORT_HEAD}
           setStyleCheck={setStyleCheck}
           goalWords={goalWords}
           setGoalWords={setGoalWords}
+          autoLayout={autoLayout}
+          setAutoLayout={setAutoLayout}
+          onCleanupImages={async () => {
+            const all = await listImages().catch(() => []);
+            const used = new Set(
+              notes.flatMap((n) => imageHashesIn(n.text)),
+            );
+            const orphans = all.filter((img) => !used.has(img.hash));
+            return orphans;
+          }}
+          onDeleteImages={async (hashes: string[]) => {
+            for (const hash of hashes) await deleteImage(hash).catch(() => {});
+            flash(
+              hashes.length
+                ? `${hashes.length} unused image${hashes.length === 1 ? "" : "s"} deleted from this device`
+                : "No unused images",
+            );
+          }}
         />
       )}
 
@@ -2030,7 +3048,10 @@ ${EXPORT_HEAD}
           minutes={stats.minutes}
           charCount={stats.chars}
           previewHtml={async () => inlineZettelImagesInHtml(await renderHtml())}
-          downloadMd={() => void downloadMd()}
+          downloadMd={(opts) => void downloadMd(opts)}
+          downloadSlidesHtml={() => void downloadSlidesHtml()}
+          printSlides={(notes) => void printSlides(notes)}
+          imageReport={exportReport}
           downloadHtml={downloadHtml}
           downloadPdf={downloadPdf}
           downloadPptx={downloadPptx}

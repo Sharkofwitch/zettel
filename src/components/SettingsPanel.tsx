@@ -13,6 +13,7 @@ type Section =
   | "editor"
   | "markdown"
   | "live"
+  | "present"
   | "collab"
   | "shortcuts"
   | "about";
@@ -46,6 +47,10 @@ type Props = {
   setStyleCheck: (b: boolean) => void;
   goalWords: number;
   setGoalWords: (n: number) => void;
+  autoLayout?: boolean;
+  setAutoLayout?: (b: boolean) => void;
+  onCleanupImages?: () => Promise<{ hash: string; size: number; type: string }[]>;
+  onDeleteImages?: (hashes: string[]) => Promise<void>;
 };
 
 const NAV: { id: Section; label: string; icon: ReactNode; hint: string }[] = [
@@ -53,6 +58,7 @@ const NAV: { id: Section; label: string; icon: ReactNode; hint: string }[] = [
   { id: "editor", label: "Editor", hint: "Typography & writing surface", icon: <Dot /> },
   { id: "markdown", label: "Markdown", hint: "Syntax & extensions", icon: <Dot /> },
   { id: "live", label: "Live mode", hint: "Single-pane behaviour", icon: <Dot /> },
+  { id: "present", label: "Present", hint: "Slide layout & images", icon: <Dot /> },
   { id: "collab", label: "Collaboration", hint: "Display name & rooms", icon: <Dot /> },
   { id: "shortcuts", label: "Shortcuts", hint: "Keyboard reference", icon: <Dot /> },
   { id: "about", label: "About", hint: "Build & credits", icon: <Dot /> },
@@ -116,6 +122,7 @@ export function SettingsPanel(p: Props) {
             {section === "editor" && <Editor p={p} />}
             {section === "markdown" && <Markdown p={p} />}
             {section === "live" && <Live p={p} />}
+            {section === "present" && <Present p={p} />}
             {section === "collab" && <Collab p={p} />}
             {section === "shortcuts" && <Shortcuts />}
             {section === "about" && <About />}
@@ -291,6 +298,82 @@ function Live({ p }: { p: Props }) {
       <RowToggle title="Always editing" desc="Skip tap-to-edit; the editor is always live." value={p.liveConfig.alwaysEditing} onChange={set("alwaysEditing")} />
       <RowToggle title="Auto-preview on blur" desc="Return to preview when focus leaves the editor." value={p.liveConfig.autoPreview} onChange={set("autoPreview")} />
       <RowToggle title="Default on mobile" desc="Use Live as the starting mode on phones." value={p.liveConfig.mobileDefault} onChange={set("mobileDefault")} />
+    </Group>
+  );
+}
+
+function Present({ p }: { p: Props }) {
+  const [orphans, setOrphans] = useState<
+    { hash: string; size: number; type: string }[] | null
+  >(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Group
+      title="Present"
+      desc="Layout follows your words: a title slide, a split beside an image, a quote, a table — recognised from the text, the same on stage, in the overview and in exports."
+    >
+      <RowToggle
+        title="Auto-layout slides"
+        desc="Recognisable shapes get a designed layout; anything mixed keeps the centred flow. Off restores the old presentation everywhere. Per slide, <!-- layout: stack --> opts out."
+        value={p.autoLayout ?? true}
+        onChange={(v) => p.setAutoLayout?.(v)}
+      />
+      <Sub
+        title="Titles as slides"
+        desc="Per note, from the Insert menu or the presenter: headings become slides, paragraphs become speaker notes. Lists, images and tables stay on the slide."
+      >
+        <p className="text-[11.5px] leading-5 text-muted-foreground">
+          Write what you want to say; leave the slides to the text.
+        </p>
+      </Sub>
+      <Sub
+        title="Unused images"
+        desc="Images stored on this device that no note references any more. Nothing is deleted until you say so."
+      >
+        {orphans === null ? (
+          <button
+            onClick={async () => {
+              setBusy(true);
+              setOrphans((await p.onCleanupImages?.()) ?? []);
+              setBusy(false);
+            }}
+            disabled={busy}
+            className="rounded-full bg-muted px-3 py-1.5 text-[12px] font-medium transition hover:bg-accent disabled:opacity-50"
+          >
+            {busy ? "Checking…" : "Check for unused images"}
+          </button>
+        ) : orphans.length === 0 ? (
+          <p className="text-[12px] text-muted-foreground">
+            None — every stored image is used by a note.
+          </p>
+        ) : (
+          <div>
+            <ul className="mb-2 space-y-1 text-[12px] text-muted-foreground">
+              {orphans.map((o) => (
+                <li key={o.hash} className="flex justify-between gap-3">
+                  <span className="font-mono">{o.hash.slice(0, 12)}…</span>
+                  <span>
+                    {o.type || "image"} · {(o.size / 1024).toFixed(0)} KB
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={async () => {
+                setBusy(true);
+                await p.onDeleteImages?.(orphans.map((o) => o.hash));
+                setOrphans([]);
+                setBusy(false);
+              }}
+              disabled={busy}
+              className="rounded-full bg-foreground px-3 py-1.5 text-[12px] font-medium text-background disabled:opacity-50"
+            >
+              Delete {orphans.length} unused image{orphans.length === 1 ? "" : "s"} (
+              {(orphans.reduce((n, o) => n + o.size, 0) / 1024 / 1024).toFixed(1)} MB)
+            </button>
+          </div>
+        )}
+      </Sub>
     </Group>
   );
 }
