@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
 import {
-  getImageMeta,
   isZettelImageUrl,
   peekBlobUrl,
   peekImageMeta,
@@ -8,26 +7,47 @@ import {
   zettelHashFromUrl,
 } from "@/lib/image-store";
 
-// Renders an <img> that never flickers:
+// Renders an <img> that never flickers and never moves the page:
 //
 // - A zettel://img/<hash> reference resolves through a synchronous
 //   cache first. Remounts (mode switch, slide change, overview)
 //   paint the image on the first frame; only a genuinely cold
 //   image waits, and it waits in a calm reserved box — no pulse,
 //   no spinner, no broken icon.
-// - The reserved box has the image's exact aspect ratio, from the
-//   ratio attribute measured at insert time, else from stored
-//   metadata, else from the loaded image itself, kept for the
-//   life of the element. Text below never jumps.
+// - Known dimensions (the ratio attribute measured at insert
+//   time, or stored metadata available on first paint) reserve
+//   the exact box. Every insert path measures: file, drop,
+//   paste, URL embed and URL link all write ratio= into the
+//   text, so inserted images always show at natural proportion.
+// - Unknown dimensions (a hand-typed URL) cannot show at
+//   natural proportion AND keep the page still: the true ratio
+//   only exists after load, so any box that later becomes exact
+//   moves everything below it — panorama and portrait worst.
+//   Those images get a deliberate editorial plate instead: a
+//   fixed 3/2 box, the whole image contained inside it, never
+//   cropped, identical before load, after load, on remount and
+//   on error. The page never jumps; the whitespace around a
+//   panorama or portrait is the plate, not an accident. Adding
+//   ratio=WIDTHxHEIGHT to the attribute block opts back into
+//   natural proportion.
 // - The element is memoised and its src never changes identity
 //   for the same reference, so typing around it cannot remount
 //   or re-decode it.
 // SVG renders only through <img>, so script inside it never runs.
 
-// Natural dimensions learned from a loaded image, kept for the
-// session: a remount then reserves the exact box from frame one
-// instead of falling back to the default placeholder ratio.
-const learnedAspect = new Map<string, string>();
+function knownAspect(
+  ratioAttr: string | undefined,
+  hash: string | undefined,
+): string | undefined {
+  const m = ratioAttr?.match(/^(\d+)x(\d+)$/);
+  if (m) return `${m[1]} / ${m[2]}`;
+  if (hash) {
+    const meta = peekImageMeta(hash);
+    if (meta?.width && meta?.height) return `${meta.width} / ${meta.height}`;
+  }
+  return undefined;
+}
+
 export const ZettelImage = memo(function ZettelImage(
   props: React.ImgHTMLAttributes<HTMLImageElement> & {
     "data-zet-ratio"?: string;
@@ -50,19 +70,13 @@ export const ZettelImage = memo(function ZettelImage(
   );
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [aspect, setAspect] = useState<string | undefined>(() => {
-    if (ratioAttr) {
-      const m = ratioAttr.match(/^(\d+)x(\d+)$/);
-      if (m) return `${m[1]} / ${m[2]}`;
-    }
-    if (hash) {
-      const meta = peekImageMeta(hash);
-      if (meta?.width && meta?.height) return `${meta.width} / ${meta.height}`;
-    }
-    if (typeof src === "string") return learnedAspect.get(src);
-    return undefined;
-  });
-  const [loaded, setLoaded] = useState(false);
+  // Fixed at first paint for a given reference. Learning the
+  // ratio on load and applying it then is exactly the layout
+  // shift this component exists to prevent, so aspect never
+  // changes after mount.
+  const [aspect, setAspect] = useState<string | undefined>(() =>
+    knownAspect(ratioAttr, hash),
+  );
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   // Keep state in step when the reference itself changes (replace
@@ -72,11 +86,7 @@ export const ZettelImage = memo(function ZettelImage(
     lastSrc.current = src;
     setMissing(false);
     setLoadError(false);
-    setLoaded(false);
-    const m = ratioAttr?.match(/^(\d+)x(\d+)$/);
-    setAspect(
-      m ? `${m[1]} / ${m[2]}` : typeof src === "string" ? learnedAspect.get(src) : undefined,
-    );
+    setAspect(knownAspect(ratioAttr, hash));
     setResolved(
       typeof src === "string"
         ? isZettelImageUrl(src)
@@ -96,45 +106,19 @@ export const ZettelImage = memo(function ZettelImage(
         else setMissing(true);
       });
     }
-    if (!aspect && hash && !peekImageMeta(hash)) {
-      getImageMeta(hash)
-        .then((meta) => {
-          if (!cancelled && meta?.width && meta?.height) {
-            setAspect(`${meta.width} / ${meta.height}`);
-          }
-        })
-        .catch(() => {});
-    }
     return () => {
       cancelled = true;
     };
-    // aspect is read once for the cold path; re-running on its
-    // change would re-resolve for no reason.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, hash]);
 
-  // Unknown dimensions (a linked URL image on first load) still
-  // reserve a calm default box — 3/2 at column width — instead
-  // of collapsing to 0×0 and shoving the text below when the
-  // image arrives. Once loaded, the exact ratio takes over.
-  const reserving = !aspect && !loaded && !missing && !loadError;
-  const mergedStyle: React.CSSProperties = {
-    imageOrientation: "from-image",
+  const plate = !aspect;
+  const boxStyle: React.CSSProperties = {
+    display: "block",
+    width: style?.width ?? "100%",
+    maxWidth: "100%",
+    marginInline: style?.marginInline,
     aspectRatio: aspect ?? "3 / 2",
-    objectFit: "cover" as const,
-    ...(reserving
-      ? {
-          display: "block" as const,
-          width: style?.width ?? "100%",
-          maxWidth: "100%",
-          background: "color-mix(in oklab, var(--muted) 55%, transparent)",
-          borderRadius: 14,
-        }
-      : {}),
-    ...style,
-    // The reserved ratio must win over a caller's height:auto
-    // until the real dimensions are known.
-    ...(reserving ? { height: undefined } : {}),
+    boxSizing: "border-box",
   };
 
   if (missing || loadError) {
@@ -145,7 +129,7 @@ export const ZettelImage = memo(function ZettelImage(
     return (
       <span
         className="zet-img-missing"
-        style={mergedStyle}
+        style={boxStyle}
         role="img"
         aria-label={alt || "image"}
         {...(rest as any)}
@@ -157,33 +141,40 @@ export const ZettelImage = memo(function ZettelImage(
     );
   }
 
-  if (reserving && resolved) {
-    // Unknown dimensions: reserve the box with a wrapper, not
-    // with the <img> itself. A replaced element with no
-    // intrinsic size collapses to 0×0 in some engines despite
-    // aspect-ratio + width (the figure CSS height:auto wins),
-    // and the text below then jumps by the full image height
-    // when it arrives. The wrapper holds 3/2 at column width;
-    // the image loads invisibly inside and takes over with its
-    // exact ratio on load.
+  if (plate) {
+    // The plate is a wrapper, not the <img> itself: a replaced
+    // element with no intrinsic size can collapse despite
+    // aspect-ratio + width, and the text below then jumps by
+    // the full image height when it arrives. The wrapper holds
+    // 3/2 at column width from the first frame; the image is
+    // contained whole inside it, before and after load alike.
+    // Static export rendering has no effects and no load event,
+    // so the image is never opacity-gated: it paints over the
+    // calm plate surface when it arrives, in the app and in
+    // exported HTML alike. A cold zettel:// reference stays in
+    // the markup so the exporter can inline it by src.
     const { onClick, className, title } = rest as any;
+    const local =
+      resolved?.startsWith("blob:") || resolved?.startsWith("data:");
     return (
       <span
-        className={className}
+        className={`zet-img-plate${className ? ` ${className}` : ""}`}
         title={title}
         onClick={onClick}
         data-line={(rest as any)["data-line"]}
         style={{
-          ...mergedStyle,
+          ...boxStyle,
           position: "relative",
-          display: "block",
           overflow: "hidden",
+          background:
+            "color-mix(in oklab, var(--muted) 55%, transparent)",
+          borderRadius: 14,
         }}
       >
         <img
-          src={resolved}
+          src={resolved ?? (typeof src === "string" ? src : undefined)}
           alt={alt}
-          loading="lazy"
+          loading={local ? "eager" : "lazy"}
           decoding="async"
           draggable={false}
           style={{
@@ -191,24 +182,24 @@ export const ZettelImage = memo(function ZettelImage(
             inset: 0,
             width: "100%",
             height: "100%",
-            objectFit: "cover",
-            opacity: 0,
+            objectFit: "contain",
+            imageOrientation: "from-image",
+            color: "transparent",
+            fontSize: 0,
           }}
-          onLoad={(e) => {
-            const el = e.currentTarget;
-            setLoaded(true);
-            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
-              const exact = `${el.naturalWidth} / ${el.naturalHeight}`;
-              if (typeof src === "string") learnedAspect.set(src, exact);
-              setAspect(exact);
-            }
-            (rest as any).onLoad?.(e);
-          }}
-          onError={() => setLoadError(true)}
+          onLoad={resolved ? (rest as any).onLoad : undefined}
+          onError={resolved ? () => setLoadError(true) : undefined}
         />
       </span>
     );
   }
+
+  const mergedStyle: React.CSSProperties = {
+    imageOrientation: "from-image",
+    aspectRatio: aspect,
+    objectFit: "cover" as const,
+    ...style,
+  };
 
   if (!resolved) {
     // Cold image, first paint only. Keep the zettel:// reference
@@ -241,16 +232,6 @@ export const ZettelImage = memo(function ZettelImage(
       draggable={false}
       style={mergedStyle}
       {...rest}
-      onLoad={(e) => {
-        const el = e.currentTarget;
-        setLoaded(true);
-        if (el.naturalWidth > 0 && el.naturalHeight > 0) {
-          const exact = `${el.naturalWidth} / ${el.naturalHeight}`;
-          if (typeof src === "string") learnedAspect.set(src, exact);
-          if (!aspect) setAspect(exact);
-        }
-        (rest as any).onLoad?.(e);
-      }}
       onError={() => setLoadError(true)}
     />
   );

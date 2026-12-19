@@ -765,7 +765,7 @@ function Index() {
     // Deploy marker: lets validation confirm the live build
     // instead of guessing from behaviour (Settings → About
     // shows the same stamp).
-    root.dataset.zetBuild = "2026-12-19-r3-fix2";
+    root.dataset.zetBuild = "2026-12-19-r3-fix3";
     const apply = () => {
       const want = theme === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
       root.classList.toggle("dark", want);
@@ -1530,6 +1530,9 @@ function Index() {
     img,svg{max-width:100%;height:auto;border-radius:10px}
     figure{margin:1.4em auto;max-width:100%}
     figure img{width:100%;display:block}
+    .zet-img-plate{width:100%}
+    figure .zet-img-plate{width:100%!important}
+    .zet-img-plate img{width:100%!important;height:100%!important;object-fit:contain}
     figcaption{margin-top:.55em;font-family:ui-sans-serif,system-ui,sans-serif;font-size:.78em;color:#777;text-align:center}
     .zet-table-wrap{overflow-x:auto}
     table{border-collapse:collapse;width:100%}
@@ -1648,11 +1651,14 @@ ${EXPORT_HEAD}
   .slide-image-full-img .prose-zet, .slide-image-full-img figure, .slide-image-full-img p { height: 100%; margin: 0; }
   .slide-image-full-img img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; display: block; }
   .slide-image-full-img figcaption { display: none; }
+  .slide-image-full-img .zet-img-plate { position: absolute !important; inset: 0; width: 100% !important; height: 100%; aspect-ratio: auto !important; border-radius: 0 !important; }
+  .slide-image-full-img .zet-img-plate img { object-fit: cover !important; }
   .slide-image-full-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(to top, rgba(18,15,11,.72), transparent); }
   .slide-image-full-overlay { position: absolute; left: 76px; right: 76px; bottom: 56px; color: #f7f2e9; }
   .slide-image-full-overlay .prose-zet, .slide-image-full-overlay h1, .slide-image-full-overlay h2 { color: #f7f2e9; }
   .slide-split { display: grid; grid-template-columns: 46% 54%; gap: 48px; align-items: center; }
   .slide-split-image { margin: 0; } .slide-split-image img { width: 100%; max-height: 502px; object-fit: contain; display: block; }
+  .slide-split-image .zet-img-plate { width: 100% !important; }
   .slide-split-image .prose-zet figcaption { display: none; }
   .slide-two-column { display: flex; flex-direction: column; }
   .slide-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; flex: 1; align-content: start; }

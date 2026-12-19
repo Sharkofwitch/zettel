@@ -752,13 +752,24 @@
   text-align: center;
 }
 .prose-zet img { image-orientation: from-image; }
+/* Unknown dimensions: a fixed 3/2 plate, image contained whole.
+   The figure carries the width; the plate fills it, exactly like
+   the img rule above, so width= never shrinks twice. The box is
+   identical before load, after load and on error — no shift for
+   panorama, wide or portrait alike. */
+.prose-zet figure.zet-figure .zet-img-plate,
+.prose-zet p.zet-figure .zet-img-plate,
+.prose-zet figure.zet-figure .zet-img-missing,
+.prose-zet p.zet-figure .zet-img-missing {
+  width: 100% !important;
+}
+.zet-img-plate img { border-radius: 0; }
 /* Cold image, first paint only: a calm, exactly proportioned
    surface. No pulse — pulsing is flicker with a name. The broken
    -image glyph and alt text stay invisible inside the box. */
 .zet-img-pending {
   display: block;
   width: 100%;
-  min-height: 6rem;
   border-radius: 14px;
   background: color-mix(in oklab, var(--muted) 55%, transparent);
   color: transparent;
@@ -770,7 +781,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 7rem;
+  box-sizing: border-box;
   padding: 1rem;
   border: 1px dashed var(--border);
   border-radius: 14px;
@@ -840,6 +851,17 @@
   display: block;
 }
 .slide-image-full-img figcaption { display: none; }
+/* Full-bleed is the one deliberate crop: an unknown-ratio plate
+   fills the slide instead of holding 3/2 inside it. */
+.slide-image-full-img .zet-img-plate {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100%;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+}
+.slide-image-full-img .zet-img-plate img { object-fit: cover !important; }
 .slide-image-full-scrim {
   position: absolute;
   inset-inline: 0;
@@ -878,6 +900,7 @@
   display: block;
   background: color-mix(in oklab, var(--muted) 55%, transparent);
 }
+.slide-split-image .zet-img-plate { width: 100% !important; border-radius: 18px !important; }
 .slide-split-image figcaption {
   margin-top: 14px;
   font-family: var(--font-sans);
