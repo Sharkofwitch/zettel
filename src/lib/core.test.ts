@@ -83,8 +83,13 @@ describe("slide classification", () => {
   });
 
   test("image order decides the split side", () => {
-    const textFirst = "## Harbour\n\nA short line about the light.\n\n![Harbour](h.jpg)";
-    const imageFirst = "![Harbour](h.jpg)\n\n## Harbour\n\nA short line about the light.";
+    // The paragraph must exceed the image-full short-line limit
+    // (80 chars): one image plus a heading and a short line is
+    // intentionally image-full, not a split.
+    const line =
+      "The harbour holds the last light of the day while the boats settle and the water turns quiet.";
+    const textFirst = `## Harbour\n\n${line}\n\n![Harbour](h.jpg)`;
+    const imageFirst = `![Harbour](h.jpg)\n\n## Harbour\n\n${line}`;
     expect(classifySlide(textFirst).layout).toBe("split-right");
     expect(classifySlide(imageFirst).layout).toBe("split-left");
   });
