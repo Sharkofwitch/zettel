@@ -6,10 +6,10 @@ export type ImageEdits = {
   flipV: boolean;
   brightness: number; // 0.5 – 1.5
   contrast: number; // 0.5 – 1.5
-  saturate: number; // 0   – 2
-  grayscale: number; // 0   – 1
-  invert: number; // 0   – 1
-  blur: number; // px  0 – 6
+  saturate: number; // 0 – 2
+  grayscale: number; // 0 – 1
+  invert: number; // 0 – 1
+  blur: number; // px 0 – 6
   scale: number; // 0.25 – 1 (final downscale)
   cropL: number;
   cropR: number;

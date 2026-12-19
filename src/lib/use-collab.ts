@@ -20,15 +20,14 @@ export type CollabState = {
 };
 
 const COLORS = [
-  "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899", "#14b8a6",
-  "#f97316",
+  "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899", "#14b8a6", "#f97316",
 ];
 const NAMES = [
-  "Otter", "Falcon", "Lynx", "Heron", "Marten", "Wren", "Vixen", "Bison", "Crane",
-  "Tern",
+  "Otter", "Falcon", "Lynx", "Heron", "Marten", "Wren", "Vixen", "Bison", "Crane", "Tern",
 ];
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const roomId = () => `zt-${crypto.getRandomValues(new Uint32Array(2)).join("-").replaceAll("-", "")}`;
+const roomId = () =>
+  `zt-${crypto.getRandomValues(new Uint32Array(2)).join("-").replaceAll("-", "")}`;
 
 // A shared room, honestly: the whole text is broadcast through a
 // realtime relay and the last writer wins. There is no merge — two

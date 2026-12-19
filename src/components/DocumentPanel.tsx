@@ -451,9 +451,7 @@ function Tile({ title, desc, onClick, accent, kbd }: TileProps) {
       </div>
       <div className="text-[12px] leading-5 text-muted-foreground">{desc}</div>
       {accent && (
-        <span
-          className={`mt-3 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${accent}`}
-        >
+        <span className={`mt-3 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${accent}`}>
           Open
         </span>
       )}

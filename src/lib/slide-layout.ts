@@ -29,8 +29,8 @@ export type SlideLayoutName =
   | "stack";
 
 export const LAYOUT_NAMES: SlideLayoutName[] = [
-  "blank", "title", "title-text", "split-left", "split-right", "image-full",
-  "two-column", "quote", "code", "table", "chart", "list", "stack",
+  "blank", "title", "title-text", "split-left", "split-right", "image-full", "two-column", "quote",
+  "code", "table", "chart", "list", "stack",
 ];
 
 export type SlideBlock = {

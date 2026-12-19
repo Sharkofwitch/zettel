@@ -205,9 +205,7 @@ export function PresentationMode({
       ctx.stroke();
     }
   }, [index]);
-  const clearInk = useCallback(() => {
-    setInk((prev) => ({ ...prev, [index]: [] }));
-  }, [index]);
+  const clearInk = useCallback(() => setInk((prev) => ({ ...prev, [index]: [] })), [index]);
   const undoInk = useCallback(() => {
     setInk((prev) => ({ ...prev, [index]: (prev[index] ?? []).slice(0, -1) }));
   }, [index]);
@@ -423,14 +421,11 @@ export function PresentationMode({
   // Adding an image is the one write Present makes: an explicit
   // drop, paste or menu choice, applied to the current slide,
   // announced with an undo. No caret, no mode surprise.
-  const addImagesHere = useCallback(
-    async (files: File[]) => {
-      if (!onAddImages || !files.length) return;
-      const result = await onAddImages(files, index);
-      if (result) setNotice(result);
-    },
-    [onAddImages, index],
-  );
+  const addImagesHere = useCallback(async (files: File[]) => {
+    if (!onAddImages || !files.length) return;
+    const result = await onAddImages(files, index);
+    if (result) setNotice(result);
+  }, [onAddImages, index]);
   const pickImageHere = useCallback(() => {
     const inp = document.createElement("input");
     inp.type = "file";
@@ -929,10 +924,7 @@ export function PresentationMode({
                     Titles as slides, paragraphs as notes
                   </MoreItem>
                 )}
-                <MoreItem
-                  onClick={() => setSubtitles((v) => !v)}
-                  hint={subtitles ? "on" : "off"}
-                >
+                <MoreItem onClick={() => setSubtitles((v) => !v)} hint={subtitles ? "on" : "off"}>
                   Notes as subtitles
                 </MoreItem>
                 <div className="my-1 h-px bg-border" />
@@ -1090,9 +1082,7 @@ export function ScaledSlide({
       const child = inner.firstElementChild as HTMLElement | null;
       const natural = child ? child.offsetHeight + 128 : inner.offsetHeight;
       const ch = Math.max(630, natural);
-      setMeasured((prev) =>
-        prev?.body === body && prev.h >= ch ? prev : { body, h: ch },
-      );
+      setMeasured((prev) => prev?.body === body && prev.h >= ch ? prev : { body, h: ch });
       setScale(Math.min(bw / 1120, bh / ch));
     };
     fit();

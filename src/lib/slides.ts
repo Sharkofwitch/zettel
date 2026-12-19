@@ -154,8 +154,7 @@ export function splitSlides(source: string, autoLayout = true): Slide[] {
   let raws = chunks
     .map((c, i) => ({
       raw: c.join("\n"),
-      keep:
-        c.join("\n").trim() !== "" || (sawBreak && i > 0 && i < chunks.length - 1),
+      keep: c.join("\n").trim() !== "" || (sawBreak && i > 0 && i < chunks.length - 1),
     }))
     .filter((c) => c.keep)
     .map((c) => c.raw.trim());
@@ -345,8 +344,7 @@ export async function exportPptx(
           break;
         }
         if (b.kind === "chart" || (b.kind === "table" && c.layout === "chart")) {
-          const data =
-            b.kind === "chart" ? parseChartData(b.text) : chartFromTable(b.rows);
+          const data = b.kind === "chart" ? parseChartData(b.text) : chartFromTable(b.rows);
           if (data) {
             const h = Math.min(4.6, zone.y + zone.h - y);
             slide.addChart(
@@ -582,9 +580,7 @@ export async function exportPptx(
             align: "center",
           });
         }
-        const blocks = c.title && !c.main.includes(c.title)
-          ? [c.title, ...c.main]
-          : c.main;
+        const blocks = c.title && !c.main.includes(c.title) ? [c.title, ...c.main] : c.main;
         stackBlocks(blocks, textZone, 22);
         break;
       }

@@ -175,11 +175,7 @@ function remarkImageAttrs() {
       const out: any[] = [];
       for (const child of node.children) {
         const prev = out[out.length - 1];
-        if (
-          child.type === "text" &&
-          prev?.type === "image" &&
-          /^\{[^}\n]*\}/.test(child.value)
-        ) {
+        if (child.type === "text" && prev?.type === "image" && /^\{[^}\n]*\}/.test(child.value)) {
           const m = child.value.match(/^\{([^}\n]*)\}/);
           const attrs = parseAttrs(m?.[1]);
           prev.data = prev.data ?? {};
@@ -218,9 +214,7 @@ function readPreNode(node: any): { lang?: string; code: string } {
 
 function InlineCode({ children, className }: any) {
   return (
-    <code
-      className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}
-    >
+    <code className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
       {children}
     </code>
   );

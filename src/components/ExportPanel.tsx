@@ -165,8 +165,7 @@ export function ExportPanel(p: Props) {
       else if (id === "slides-pdf") {
         p.printSlides?.(slidesNotes);
         p.onClose();
-      }
-      else if (id === "bundle") p.downloadBundle();
+      } else if (id === "bundle") p.downloadBundle();
       else if (id === "txt") p.downloadTxt();
       else if (id === "copy-md") await p.copyMarkdown();
       else if (id === "copy-rich") await p.copyRich();
@@ -178,7 +177,9 @@ export function ExportPanel(p: Props) {
         // with every export choice intact. Too-large notes get the
         // reason here instead of a hidden toast.
         if (!url)
-          setLinkError("This note is too large for a share link — export a bundle or HTML instead.");
+          setLinkError(
+            "This note is too large for a share link — export a bundle or HTML instead.",
+          );
       }
     } finally {
       setBusy(null);

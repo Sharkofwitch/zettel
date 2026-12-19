@@ -77,10 +77,7 @@ export function LibraryPanel({
   }, [tag, active]);
 
   const headings = useMemo(() => (active ? outlineOf(active.text) : []), [active]);
-  const backlinks = useMemo(
-    () => (active ? backlinksOf(notes, active) : []),
-    [notes, active],
-  );
+  const backlinks = useMemo(() => (active ? backlinksOf(notes, active) : []), [notes, active]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

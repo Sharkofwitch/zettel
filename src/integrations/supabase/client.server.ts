@@ -20,11 +20,7 @@ function createSupabaseAdminClient() {
   }
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-    auth: {
-      storage: undefined,
-      persistSession: false,
-      autoRefreshToken: false,
-    },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
 }
 

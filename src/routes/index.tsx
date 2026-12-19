@@ -520,9 +520,7 @@ function Index() {
   const printCleanup = useRef<null | (() => void)>(null);
   const openPrintDocument = async (html: string, message: string) => {
     printCleanup.current?.();
-    document
-      .querySelectorAll("iframe[data-zet-print]")
-      .forEach((el) => el.remove());
+    document.querySelectorAll("iframe[data-zet-print]").forEach((el) => el.remove());
     setMenu(null);
     const iframe = document.createElement("iframe");
     iframe.dataset.zetPrint = "1";
@@ -621,9 +619,7 @@ function Index() {
     );
   }, []);
   const setFilename = useCallback((name: string) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, name } : n)),
-    );
+    setNotes((prev) => prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, name } : n)));
   }, []);
   // On blur a renamed note becomes unique again (counter if another
   // note already carries the name), so exports stay distinct.
@@ -645,10 +641,7 @@ function Index() {
       const s = ta.selectionStart;
       const e = ta.selectionEnd;
       let prefix = 0;
-      while (
-        prefix < Math.min(current.length, value.length) &&
-        current[prefix] === value[prefix]
-      )
+      while (prefix < Math.min(current.length, value.length) && current[prefix] === value[prefix])
         prefix++;
       let suffix = 0;
       while (
@@ -1490,10 +1483,7 @@ function Index() {
     // The stored offsets may be stale after typing; relocate by
     // matching the exact construct nearest the old position.
     const candidates = findImages(now).filter((c) => c.src === ref.src && c.line === ref.line);
-    const target =
-      candidates[0] ??
-      findImages(now).find((c) => c.start === ref.start) ??
-      ref;
+    const target = candidates[0] ?? findImages(now).find((c) => c.start === ref.start) ?? ref;
     // The text itself is the truth: attributes the caller did not
     // name (above all ratio) survive from the line as written,
     // even when the caller's snapshot predates a hand edit.
@@ -1534,10 +1524,8 @@ function Index() {
 
   const removeImage = (ref: ImageRef) => {
     const now = currentText();
-    const target =
-      findImages(now).find((c) => c.src === ref.src && c.line === ref.line) ?? ref;
-    const next = (now.slice(0, target.start) + now.slice(target.end))
-      .replace(/\n{3,}/g, "\n\n");
+    const target = findImages(now).find((c) => c.src === ref.src && c.line === ref.line) ?? ref;
+    const next = (now.slice(0, target.start) + now.slice(target.end)).replace(/\n{3,}/g, "\n\n");
     setText(next);
     setSelectedImage(null);
     offerAction("Image removed from the note.", "Undo", () => setText(now));
@@ -1654,9 +1642,7 @@ function Index() {
   const downloadMd = async (opts: { otherTools?: boolean; stripNotes?: boolean } = {}) => {
     // Images travel as data URLs so the file is complete anywhere.
     // A missing image becomes a named placeholder, not a dead ref.
-    let out = opts.stripNotes
-      ? text.replace(/<!--\s*notes?:[\s\S]*?-->/gi, "")
-      : text;
+    let out = opts.stripNotes ? text.replace(/<!--\s*notes?:[\s\S]*?-->/gi, "") : text;
     const report = await imageReport(out);
     for (const img of findImages(out)) {
       if (!img.src.startsWith("zettel://")) continue;
@@ -1830,9 +1816,7 @@ function Index() {
                   <MarkdownPreview source={slide.body} features={features} />
                 </div>,
               )
-            : renderToStaticMarkup(
-                <SlideLayout slide={slide.classified} features={features} />,
-              );
+            : renderToStaticMarkup(<SlideLayout slide={slide.classified} features={features} />);
         const notesPage =
           includeNotes && slide.notes
             ? `<section class="slide notes-page"><div class="notes-inner"><div class="notes-label">Speaker notes · ${escapeHtml(slide.title)}</div><p>${escapeHtml(slide.notes).replace(/\n/g, "<br>")}</p></div></section>`
@@ -2576,27 +2560,33 @@ ${EXPORT_HEAD}
           return;
         }
         if (quickOpen) {
-          setQuickOpen(false); backToEditor();
+          setQuickOpen(false);
+          backToEditor();
           return;
         }
         if (searchOpen) {
-          setSearchOpen(false); backToEditor();
+          setSearchOpen(false);
+          backToEditor();
           return;
         }
         if (docPanelOpen) {
-          setDocPanelOpen(false); backToEditor();
+          setDocPanelOpen(false);
+          backToEditor();
           return;
         }
         if (settingsOpen) {
-          setSettingsOpen(false); backToEditor();
+          setSettingsOpen(false);
+          backToEditor();
           return;
         }
         if (exportOpen) {
-          setExportOpen(false); backToEditor();
+          setExportOpen(false);
+          backToEditor();
           return;
         }
         if (learn) {
-          setLearn(false); backToEditor();
+          setLearn(false);
+          backToEditor();
           return;
         }
         if (anyOverlay) return;
@@ -2617,9 +2607,7 @@ ${EXPORT_HEAD}
       const target = e.target as HTMLElement;
       const inField =
         target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable);
+        (target.tagName === "INPUT" || target.tagName === "SELECT" || target.isContentEditable);
       const inEditor = target === editorRef.current;
       if (inField && !inEditor && !["present", "quickOpen", "search"].includes(sc.id)) return;
       if (anyOverlay && sc.id !== "quickOpen" && sc.id !== "search") return;
@@ -2689,14 +2677,7 @@ ${EXPORT_HEAD}
   });
 
   useEffect(() => {
-    if (
-      settingsOpen ||
-      exportOpen ||
-      searchOpen ||
-      docPanelOpen ||
-      learn ||
-      quickOpen
-    )
+    if (settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen)
       setMenu(null);
   }, [settingsOpen, exportOpen, searchOpen, docPanelOpen, learn, quickOpen]);
 
@@ -2836,9 +2817,7 @@ ${EXPORT_HEAD}
             const span = i + 1 < els.length
               ? Math.max(1, els[i + 1].getBoundingClientRect().top - rect.top)
               : rect.height;
-            const frac = span > 0
-              ? Math.min(1, Math.max(0, (pTop + 24 - rect.top) / span))
-              : 0;
+            const frac = span > 0 ? Math.min(1, Math.max(0, (pTop + 24 - rect.top) / span)) : 0;
             line = weightedLine(startLine, nextLine, frac);
           } else break;
         }
@@ -2907,8 +2886,7 @@ ${EXPORT_HEAD}
           onToggleTask={toggleTask}
           onImageSelect={(img: ImageSelection) => {
             const candidates = findImages(text).filter((c) => c.src === img.src);
-            const match =
-              candidates.find((c) => c.line === img.line) ?? candidates[0];
+            const match = candidates.find((c) => c.line === img.line) ?? candidates[0];
             if (match) {
               setSelectedImage(match);
               lastTouchedLine.current = match.line;
@@ -3047,11 +3025,7 @@ ${EXPORT_HEAD}
             )}
             <span
               className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground"
-              title={
-                goalPct !== null
-                  ? `${goalPct}% of your ${goalWords}-word goal`
-                  : undefined
-              }
+              title={goalPct !== null ? `${goalPct}% of your ${goalWords}-word goal` : undefined}
             >
               {selectionWords > 0
                 ? `${selectionWords} selected`
@@ -3329,9 +3303,8 @@ ${EXPORT_HEAD}
             </div>
             {versions.length === 0 ? (
               <div className="px-2.5 py-4 text-[12px] text-muted-foreground">
-                No snapshots yet. One is taken automatically every couple of
-                minutes when a note changes a lot, or press{" "}
-                {shortcutKeys("snapshot")}.
+                No snapshots yet. One is taken automatically every couple of minutes when a note
+                changes a lot, or press {" "} {shortcutKeys("snapshot")}.
               </div>
             ) : (
               <div className="scroll-clean max-h-[60dvh] overflow-y-auto overscroll-contain">
@@ -3343,9 +3316,7 @@ ${EXPORT_HEAD}
                     <div className="min-w-0">
                       <div className="truncate text-[13px] text-foreground/90">
                         {v.name}{" "}
-                        <span className="text-muted-foreground">
-                          · {v.label ?? "snapshot"}
-                        </span>
+                        <span className="text-muted-foreground">· {v.label ?? "snapshot"}</span>
                       </div>
                       <div className="text-[11px] text-muted-foreground">
                         {new Date(v.at).toLocaleString()} · {v.text.length} chars
@@ -3364,7 +3335,9 @@ ${EXPORT_HEAD}
                           setVersions((p) => p.filter((x) => x.id !== v.id));
                         }}
                         className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-destructive"
-                      >✕</button>
+                      >
+                        ✕
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -3500,17 +3473,18 @@ ${EXPORT_HEAD}
             className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[13px]"
           >
             <TB title="Heading (cycles ## → ### → none)" onClick={cycleHeading}>H</TB>
-            <TB title={`Bold ${shortcutKeys("bold")}`} onClick={() => wrap("**")}><b>B</b></TB>
-            <TB title={`Italic ${shortcutKeys("italic")}`} onClick={() => wrap("*")}><i>I</i></TB>
+            <TB title={`Bold ${shortcutKeys("bold")}`} onClick={() => wrap("**")}>
+              <b>B</b>
+            </TB>
+            <TB title={`Italic ${shortcutKeys("italic")}`} onClick={() => wrap("*")}>
+              <i>I</i>
+            </TB>
             <TBSep />
             <TB title="Bulleted list" onClick={() => linePrefix("- ")}>•</TB>
             <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
             <TB title={`Link ${shortcutKeys("link")}`} onClick={insertLink}>Link</TB>
             <TBSep />
-            <TB
-              title="Slide break — a new slide in Present"
-              onClick={() => insertBlock("---")}
-            >
+            <TB title="Slide break — a new slide in Present" onClick={() => insertBlock("---")}>
               Slide
             </TB>
             <button
@@ -3694,10 +3668,7 @@ ${EXPORT_HEAD}
                 >
                   Titles as slides, paragraphs as notes
                 </MenuItem>
-                <MenuItem
-                  onClick={() => setLayoutMenuOpen((v) => !v)}
-                  hint="this slide"
-                >
+                <MenuItem onClick={() => setLayoutMenuOpen((v) => !v)} hint="this slide">
                   Slide layout…
                 </MenuItem>
                 {layoutMenuOpen && (
@@ -3800,9 +3771,7 @@ ${EXPORT_HEAD}
         // for the image whose line holds the caret while writing.
         const caretImage =
           !selectedImage &&
-          (mode === "write" ||
-            mode === "split" ||
-            (mode === "live" && liveEditing))
+          (mode === "write" || mode === "split" || (mode === "live" && liveEditing))
             ? findImages(text).find(
                 (c) =>
                   selection[0] >= c.start &&
@@ -3876,9 +3845,9 @@ ${EXPORT_HEAD}
           >
             <div className="font-serif text-[15px] font-semibold">Share link</div>
             <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-              This URL carries the note's full source text itself — comments and
-              speaker notes included — and opens as a new note for the reader.
-              Anyone with the link can read all of it.
+              This URL carries the note's full source text itself — comments and speaker notes
+              included — and opens as a new note for the reader. Anyone with the link can read
+              all of it.
               {shareHasNotes
                 ? " This note contains speaker notes; they travel in the link."
                 : ""}
@@ -4084,15 +4053,17 @@ ${EXPORT_HEAD}
                 ? undefined
                 : await probeImage(blob).catch(() => undefined);
               insertImageMarkdown(
-                [serializeImage({
-                  alt: altFromFilename(name),
-                  src: stored.url,
-                  ratio: stored.meta.width && stored.meta.height
-                    ? `${stored.meta.width}x${stored.meta.height}`
-                    : dims
-                      ? `${dims.width}x${dims.height}`
-                      : undefined,
-                })],
+                [
+                  serializeImage({
+                    alt: altFromFilename(name),
+                    src: stored.url,
+                    ratio: stored.meta.width && stored.meta.height
+                      ? `${stored.meta.width}x${stored.meta.height}`
+                      : dims
+                        ? `${dims.width}x${dims.height}`
+                        : undefined,
+                  }),
+                ],
                 { kind: "end" },
               );
             }
@@ -4372,16 +4343,13 @@ function QuickOpen({ notes, activeId, onClose, onOpenNote, onCommand }: {
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setSel((s) => Math.min(items.length - 1, s + 1));
-            }
-            else if (e.key === "ArrowUp") {
+            } else if (e.key === "ArrowUp") {
               e.preventDefault();
               setSel((s) => Math.max(0, s - 1));
-            }
-            else if (e.key === "Enter") {
+            } else if (e.key === "Enter") {
               e.preventDefault();
               choose(sel);
-            }
-            else if (e.key === "Escape") onClose();
+            } else if (e.key === "Escape") onClose();
           }}
           placeholder="Open a note or run a command…"
           aria-label="Quick open"
@@ -4391,9 +4359,7 @@ function QuickOpen({ notes, activeId, onClose, onOpenNote, onCommand }: {
           className="scroll-clean mt-2 max-h-[55dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2"
         >
           {items.length === 0 && (
-            <p className="px-2 py-3 text-[13px] text-muted-foreground">
-              Nothing matches.
-            </p>
+            <p className="px-2 py-3 text-[13px] text-muted-foreground">Nothing matches.</p>
           )}
           {items.map((item, i) => (
             <button
@@ -4452,12 +4418,10 @@ function SearchPanel({ notes, activeId, onClose, onJump, onReplaceAll }: {
               else if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setSel((s) => Math.min(hits.length - 1, s + 1));
-              }
-              else if (e.key === "ArrowUp") {
+              } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setSel((s) => Math.max(0, s - 1));
-              }
-              else if (e.key === "Enter" && hits[sel])
+              } else if (e.key === "Enter" && hits[sel])
                 onJump(hits[sel].note.id, hits[sel].at, q.trim().length);
             }}
             placeholder="Search all notes…"
@@ -4492,9 +4456,8 @@ function SearchPanel({ notes, activeId, onClose, onJump, onReplaceAll }: {
         >
           {q.trim().length < 2 && (
             <p className="px-1 py-3 text-[13px] text-muted-foreground">
-              Type at least two characters. Everything searched lives only in
-              this browser — {notes.length} note
-              {notes.length === 1 ? "" : "s"}.
+              Type at least two characters. Everything searched lives only in this browser —
+              {notes.length} note{notes.length === 1 ? "" : "s"}.
             </p>
           )}
           {q.trim().length >= 2 && hits.length === 0 && (
@@ -4592,7 +4555,9 @@ function Sep() {
 }
 function MenuGroup({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-2.5 pb-0 pt-1 text-[11px] font-medium uppercase leading-4 tracking-wider text-muted-foreground">
+    <div
+      className="px-2.5 pb-0 pt-1 text-[11px] font-medium uppercase leading-4 tracking-wider text-muted-foreground"
+    >
       {children}
     </div>
   );

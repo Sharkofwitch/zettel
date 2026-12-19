@@ -243,12 +243,8 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
       <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
         {/* Hero */}
         <div className="learn-hero relative mb-6 overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface via-surface to-primary/[0.06] p-6 sm:p-9">
-          <div
-            className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-primary/15 blur-3xl"
-          />
-          <div
-            className="absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-emerald-500/10 blur-3xl"
-          />
+          <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-primary/15 blur-3xl" />
+          <div className="absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-emerald-500/10 blur-3xl" />
           <div className="relative">
             <p className="mb-2 text-xs font-medium uppercase tracking-[0.16em] text-primary">
               Interactive guide

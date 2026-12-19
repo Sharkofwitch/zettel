@@ -16,9 +16,9 @@ function measure(ta: HTMLTextAreaElement, mirror: HTMLDivElement, index: number)
   const cs = window.getComputedStyle(ta);
   const props = [
     "boxSizing", "width", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
-    "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
-    "fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing",
-    "lineHeight", "textTransform", "wordSpacing", "textIndent", "whiteSpace", "wordWrap",
+    "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "fontFamily",
+    "fontSize", "fontWeight", "fontStyle", "letterSpacing", "lineHeight", "textTransform",
+    "wordSpacing", "textIndent", "whiteSpace", "wordWrap",
   ];
   for (const p of props) (mirror.style as any)[p] = (cs as any)[p];
   mirror.style.position = "absolute";
