@@ -90,7 +90,7 @@ jobs:
 
       - name: Production build
         env:
-        NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=6144
         run: bun run build
 
       - name: Bundle size report
