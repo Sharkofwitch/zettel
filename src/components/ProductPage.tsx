@@ -20,7 +20,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 // model are untouched: this page only reads the theme key and
 // writes the welcomed flag, exactly as before.
 
-const BUILD = "2026-12-22-r5-film1";
+const BUILD = "2026-12-22-r6-mobile";
 
 type Caption = {
   kick: string;
@@ -634,6 +634,107 @@ const CSS = `
   .pf-present .pf-slide{left:5%;right:5%;padding:28px}.pf-present .pf-rail{display:none}
   .pf-present .pf-subtitle{font-size:13.5px;max-width:92vw;white-space:normal;text-align:center}
 }
+
+@media (max-width:640px){
+  .pf-nav{top:10px;gap:12px;padding:8px 8px 8px 16px;max-width:96vw}
+  .pf-nav .pf-mark{font-size:19px}
+  .pf-nav button.pf-link{font-size:13px}
+  .pf-nav .pf-cta{padding:8px 14px;font-size:13px}
+  .pf-hairline{display:none}
+  .pf-captions{left:20px;right:20px;top:60px}
+  .pf-caption .pf-no{display:inline-block;font-size:16px;margin-right:10px}
+  .pf-caption .pf-kick{display:inline-block;margin:0 0 8px;font-size:10px}
+  .pf-caption h1,.pf-caption h2{font-size:31px;line-height:1}
+  .pf-caption p{font-size:13px;line-height:1.45;margin-top:10px;max-width:360px}
+  .pf-caption .pf-reassure{font-size:10.5px;margin-top:7px}
+  .pf-caption .pf-ctas{margin-top:11px;gap:8px}
+  .pf-btn{padding:9px 17px;font-size:14px}
+  .pf-world{left:50%;top:calc(248px + (100dvh - 360px)/2);width:calc(100vw - 24px);
+    height:calc(100dvh - 360px);min-height:312px;max-height:440px}
+  .pf-plane-label{display:none!important}
+  .pf-chip{display:none}
+  .pf-topbar{height:48px;padding:0 12px;gap:10px}
+  .pf-topbar .pf-saved,.pf-seg,.pf-topbar .pf-act{display:none}
+  .pf-topbar .pf-act.pf-primary{display:block;margin-left:auto}
+  .pf-editor-body{inset:48px 0 0;grid-template-columns:1fr;grid-template-rows:minmax(0,1.15fr) minmax(0,.85fr)}
+  .pf-src{padding:16px 18px 8px;font-size:12.5px;line-height:1.7}
+  .pf-src .pf-hd{font-size:20px}
+  .pf-src .pf-ln:nth-child(5),.pf-src .pf-ln:nth-child(6){display:none}
+  .pf-out{border-left:0;border-top:1px solid #eadfc8;padding:14px;display:grid;
+    grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+  .pf-out .pf-lab{display:none}
+  .pf-thumb{margin:0;padding:12px 14px;border-radius:10px}
+  .pf-thumb h3{font-size:16px;margin-bottom:5px}
+  .pf-thumb p,.pf-thumb li{font-size:11.5px;line-height:1.4}
+  .pf-thumb ul{padding-left:15px;margin-top:4px}
+  .pf-thumb .pf-note{font-size:10px;margin-top:7px}
+  .pf-thumb.pf-small{padding:12px 14px}.pf-thumb.pf-small h3{font-size:15px}
+  .pf-mode-layer{width:calc(50% - 11px);height:calc((100% - 72px)/2);margin:0;padding:16px}
+  .pf-mode-layer .pf-mlab{font-size:10px;margin-bottom:8px}
+  .pf-mode-layer h3{font-size:20px;margin-bottom:8px}
+  .pf-mode-layer p{font-size:12.5px;line-height:1.5;margin:0}
+  .pf-palette{width:calc(100% - 24px);height:54px;padding:10px 16px;display:flex;align-items:center;gap:12px}
+  .pf-palette h4{font-size:17px;margin:0;white-space:nowrap}
+  .pf-palette .pf-sub{margin:0;font-size:11.5px;line-height:1.35}
+  .pf-palette .pf-grp,.pf-palette .pf-row{display:none}
+  .pf-orbit-card{width:calc(50% - 11px);height:calc(50% - 5px);padding:16px}
+  .pf-orbit-card h4{font-size:18px;margin-bottom:6px}
+  .pf-orbit-card p{font-size:12px;line-height:1.45}
+  .pf-orbit-card .pf-tags{margin-top:8px}
+  .pf-present{inset:0;border-radius:18px}
+  .pf-present .pf-slide{left:14px;right:14px;top:42px;bottom:112px;padding:22px}
+  .pf-present .pf-slide h3{font-size:30px;margin:10px 0 12px}
+  .pf-present .pf-slide li{font-size:15px;line-height:1.55}
+  .pf-present .pf-subtitle{left:50%;bottom:52px;width:calc(100% - 28px);max-width:340px;
+    padding:9px 16px;font-size:13.5px;line-height:1.35}
+  .pf-present .pf-timer{left:16px;bottom:16px;font-size:13px}
+  .pf-form-layer{width:calc(100% - 24px);height:calc((100% - 20px)/3);min-height:0;padding:16px 20px}
+  .pf-form-layer .pf-flab{margin-bottom:6px}
+  .pf-form-layer .pf-math{font-size:23px;padding:2px 0}
+  .pf-form-layer code{font-size:12px;line-height:1.65}
+  .pf-bars{height:42px;padding-top:2px;gap:9px}
+  .pf-form-layer table{font-size:11.5px}.pf-form-layer td{padding:3px 2px}
+  .pf-learn-card{width:calc(50% - 11px);height:calc((100% - 18px)/4);padding:12px 14px}
+  .pf-learn-card .pf-no{position:absolute;top:10px;right:12px;font-size:14px}
+  .pf-learn-card h4{font-size:17px;margin:0 30px 5px 0}
+  .pf-learn-card p{font-size:11px;line-height:1.4}
+  .pf-learn-card .pf-mini{display:none}
+  .pf-export-plane{width:calc(50% - 11px);height:calc((100% - 20px)/3);padding:14px 16px}
+  .pf-export-plane .pf-fmt{font-size:25px;line-height:1}
+  .pf-export-plane p{font-size:11.5px;line-height:1.4;margin:7px 0 0}
+  .pf-export-plane .pf-caveat{font-size:9.5px;line-height:1.4;padding-top:6px}
+  .pf-counters{bottom:2px;gap:26px;width:calc(100% - 24px);padding:10px 8px;border-radius:16px;
+    background:var(--pf-glass);border:1px solid var(--pf-glass-line);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .pf-counters div b{font-size:34px}
+  .pf-counters div span{font-size:9px}
+  .pf-lockglow{left:auto;right:12px;top:12px;width:54px;height:54px;font-size:24px;transform:none!important}
+  .pf-index{bottom:76px}
+  .pf-scrubber{bottom:12px}
+  .pf-scroll-hint{left:auto;right:12px;bottom:82px;transform:none;font-size:9px;letter-spacing:.12em}
+  .pf-scroll-hint i{display:none}
+}
+@media (max-width:640px) and (max-height:700px){
+  .pf-captions{top:56px}
+  .pf-caption h1,.pf-caption h2{font-size:27px}
+  .pf-caption p{font-size:12px;line-height:1.4;margin-top:7px}
+  .pf-caption .pf-reassure{display:none}
+  .pf-caption .pf-ctas{margin-top:9px}.pf-btn{padding:8px 15px;font-size:13px}
+  .pf-world{top:calc(208px + (100dvh - 320px)/2);height:calc(100dvh - 320px);min-height:300px}
+  .pf-src{padding-top:12px;font-size:12px;line-height:1.6}
+  .pf-src .pf-ln:nth-child(2){display:none}
+  .pf-out{padding:10px}.pf-thumb{padding:10px 12px}.pf-thumb .pf-note{display:none}
+  .pf-mode-layer{padding:13px}.pf-mode-layer h3{font-size:18px}
+  .pf-mode-layer p{font-size:11.5px;line-height:1.42}
+  .pf-orbit-card{padding:13px}.pf-orbit-card h4{font-size:16px}.pf-orbit-card p{font-size:11px}
+  .pf-present .pf-slide{top:36px;bottom:104px;padding:18px}
+  .pf-present .pf-slide h3{font-size:26px}.pf-present .pf-slide li{font-size:14px}
+  .pf-form-layer{padding:12px 18px}.pf-bars{height:34px}.pf-form-layer table{display:none}
+  .pf-learn-card{padding:10px 12px}.pf-learn-card h4{font-size:16px}
+  .pf-export-plane{padding:11px 14px}.pf-export-plane .pf-fmt{font-size:22px}
+  .pf-export-plane p{font-size:10.5px}
+  .pf-counters div b{font-size:29px}
+}
 @media (prefers-reduced-motion:reduce){
   .pf-caret,.pf-scroll-hint i{animation:none}
 }
@@ -772,8 +873,14 @@ export function ProductPage() {
       const rawS = p * 9;
       const s = reduced ? Math.round(rawS) : holdShape(rawS);
       const w = pin.clientWidth;
+      const narrow = w <= 640;
+      const worldW = world.clientWidth;
+      const worldH = world.clientHeight;
+      const gridX = (worldW - 22) / 4 + 5;
       // Fan spreads shrink with the stage so companions stay
       // labelled and separated instead of leaving the frame.
+      // Narrow portrait gets its own grid choreography below
+      // instead of a shrunken desktop fan.
       const spread = w < 700 ? 0.4 : w < 1050 ? 0.68 : 1;
       const darkAmt = smoothBell(s, 4, 1.05);
       if (bgDark) bgDark.style.opacity = String(darkAmt);
@@ -802,27 +909,35 @@ export function ProductPage() {
 
       const k = keyAt(clamp(s, 0, 9));
       const stageScale = w <= 700 ? 0.8 : w <= 1050 ? 0.88 : 1;
-      world.style.transform =
-        `translate(-50%,-50%) translateY(${k[0]}px) rotateX(${k[1]}deg) ` +
-        `rotateY(${k[2]}deg) rotateZ(${k[3]}deg) scale(${k[4] * stageScale})`;
+      world.style.transform = narrow
+        ? `translate(-50%,-50%) rotateX(${k[1] * 0.32}deg) ` +
+          `rotateY(${k[2] * 0.32}deg) rotateZ(${k[3] * 0.45}deg) scale(0.99)`
+        : `translate(-50%,-50%) translateY(${k[0]}px) rotateX(${k[1]}deg) ` +
+          `rotateY(${k[2]}deg) rotateZ(${k[3]}deg) scale(${k[4] * stageScale})`;
 
+      const privO = smoothBell(s, 8, 0.66);
       let sheetO = Math.max(
         smoothBell(s, 0, 0.72),
         smoothBell(s, 1, 0.72),
         smoothBell(s, 8, 0.72),
         smoothBell(s, 9, 0.72),
       );
-      sheetO = Math.max(sheetO, smoothBell(s, 3, 0.66) * 0.96);
-      sheetO = Math.max(sheetO, smoothBell(s, 2, 0.62) * 0.22);
-      sheetO = Math.max(sheetO, smoothBell(s, 5, 0.62) * 0.16);
+      if (!narrow) {
+        sheetO = Math.max(sheetO, smoothBell(s, 3, 0.66) * 0.96);
+        sheetO = Math.max(sheetO, smoothBell(s, 2, 0.62) * 0.22);
+        sheetO = Math.max(sheetO, smoothBell(s, 5, 0.62) * 0.16);
+      }
       sheet.style.opacity = String(sheetO);
       sheet.style.visibility = sheetO <= 0.01 ? "hidden" : "visible";
       const libShrink = smoothBell(s, 3, 0.7);
       const sheetSpread = smoothBell(s, 2, 0.65);
-      sheet.style.filter = `blur(${sheetSpread * 2.2 + smoothBell(s, 5, 0.65) * 2.6}px)`;
-      sheet.style.transform =
-        `translateZ(${-150 * sheetSpread - 90 * libShrink}px) ` +
-        `rotateY(${-5 * sheetSpread}deg) scale(${1 - 0.1 * sheetSpread - 0.34 * libShrink})`;
+      sheet.style.filter = narrow
+        ? "none"
+        : `blur(${sheetSpread * 2.2 + smoothBell(s, 5, 0.65) * 2.6}px)`;
+      sheet.style.transform = narrow
+        ? `translateY(${-44 * privO}px) scale(${1 - 0.22 * privO})`
+        : `translateZ(${-150 * sheetSpread - 90 * libShrink}px) ` +
+          `rotateY(${-5 * sheetSpread}deg) scale(${1 - 0.1 * sheetSpread - 0.34 * libShrink})`;
       if (sheetLabel)
         sheetLabel.textContent =
           s > 7.5
@@ -857,7 +972,11 @@ export function ProductPage() {
       if (palette) {
         palette.style.left = "50%";
         palette.style.top = "50%";
-        place(palette, 402 * spread, 196, 150, -4, -14, 1, 0.72, smoothBell(s, 2, 0.55));
+        if (narrow) {
+          place(palette, 0, worldH / 2 - 27, 80, 0, 0, 0, 1, smoothBell(s, 2, 0.55));
+        } else {
+          place(palette, 402 * spread, 196, 150, -4, -14, 1, 0.72, smoothBell(s, 2, 0.55));
+        }
       }
 
       const modeX = [-392, -168, 56, 280];
@@ -865,9 +984,20 @@ export function ProductPage() {
       modes.forEach((m, i) => {
         const o = smoothBell(s, 2, 0.64);
         const enter = seg(s, 1.42 + i * 0.07, 1.78 + i * 0.07) * (1 - seg(s, 2.45, 2.85));
-        m.style.transform =
-          `translate3d(${modeX[i] * spread * o}px,${modeY[i] * o + (1 - enter) * 70}px,${(i === 1 ? 90 : 20) * o}px) ` +
-          `rotateY(${(i - 1.5) * 7 * o}deg) rotateX(${-3 * o}deg) scale(${i === 1 ? 0.98 : 0.88})`;
+        if (narrow) {
+          const cardH = (worldH - 72) / 2;
+          const gx = (i % 2 === 0 ? -gridX : gridX) * o;
+          const gy = -worldH / 2 + cardH / 2 + Math.floor(i / 2) * (cardH + 10);
+          m.style.left = "50%";
+          m.style.top = "50%";
+          m.style.transform =
+            `translate(-50%,-50%) translate3d(${gx}px,${gy + (1 - enter) * 36}px,${(i === 1 ? 50 : 16) * o}px) ` +
+            `rotateY(${(i % 2 === 0 ? 3 : -3) * o}deg) rotateX(${-2 * o}deg)`;
+        } else {
+          m.style.transform =
+            `translate3d(${modeX[i] * spread * o}px,${modeY[i] * o + (1 - enter) * 70}px,${(i === 1 ? 90 : 20) * o}px) ` +
+            `rotateY(${(i - 1.5) * 7 * o}deg) rotateX(${-3 * o}deg) scale(${i === 1 ? 0.98 : 0.88})`;
+        }
         const mo = Math.min(o, enter) * (i === 1 ? 1 : 0.92);
         m.style.opacity = String(mo);
         m.style.visibility = mo <= 0.01 ? "hidden" : "visible";
@@ -881,17 +1011,32 @@ export function ProductPage() {
         const ang = (i / orbits.length) * Math.PI * 2 + s * 0.28 - 0.6;
         card.style.left = "50%";
         card.style.top = "50%";
-        place(
-          card,
-          Math.cos(ang) * 428 * spread * orbO,
-          Math.sin(ang) * 238 * orbO,
-          Math.sin(ang) * 90,
-          -5,
-          Math.cos(ang) * -15,
-          Math.sin(ang) * 3,
-          0.88,
-          orbO,
-        );
+        if (narrow) {
+          const cardH = (worldH - 10) / 2;
+          place(
+            card,
+            (i % 2 === 0 ? -gridX : gridX) * orbO,
+            (Math.floor(i / 2) === 0 ? -(cardH / 2 + 5) : cardH / 2 + 5) * orbO,
+            i === 1 ? 50 : 16,
+            -2,
+            i % 2 === 0 ? 3 : -3,
+            0,
+            1,
+            orbO,
+          );
+        } else {
+          place(
+            card,
+            Math.cos(ang) * 428 * spread * orbO,
+            Math.sin(ang) * 238 * orbO,
+            Math.sin(ang) * 90,
+            -5,
+            Math.cos(ang) * -15,
+            Math.sin(ang) * 3,
+            0.88,
+            orbO,
+          );
+        }
       });
       links.forEach((ln, i) => {
         const ang = (i / links.length) * Math.PI * 2 + s * 0.28 - 0.6;
@@ -899,13 +1044,15 @@ export function ProductPage() {
         ln.style.top = "50%";
         ln.style.width = `${428 * spread}px`;
         ln.style.transform = `rotate(${(ang * 180) / Math.PI}deg) scaleX(${orbO})`;
-        ln.style.opacity = String(orbO * 0.34);
+        ln.style.opacity = String(narrow ? 0 : orbO * 0.34);
       });
 
       const presO = smoothBell(s, 4, 0.68);
       present.style.opacity = String(presO);
       present.style.visibility = presO <= 0.01 ? "hidden" : "visible";
-      present.style.transform = `translateZ(${120 * presO}px) rotateX(${(1 - presO) * 16}deg) scale(${0.9 + 0.1 * presO})`;
+      present.style.transform = narrow
+        ? `rotateX(${(1 - presO) * 7}deg) scale(${0.97 + 0.03 * presO})`
+        : `translateZ(${120 * presO}px) rotateX(${(1 - presO) * 16}deg) scale(${0.9 + 0.1 * presO})`;
       const slideIdx = clamp(Math.floor(seg(rawS, 3.6, 4.6) * 3), 0, 2);
       const sd = SLIDES[slideIdx];
       if (slideTitle && slideTitle.textContent !== sd.title) {
@@ -932,17 +1079,32 @@ export function ProductPage() {
         const enter = seg(s, 4.42 + i * 0.08, 4.78 + i * 0.08) * (1 - seg(s, 5.45, 5.85));
         f.style.left = "50%";
         f.style.top = "50%";
-        place(
-          f,
-          formX[i] * spread * formO,
-          formY[i] * formO + (1 - enter) * 80,
-          (i === 1 ? 110 : 30) * formO,
-          -6,
-          fan * 14,
-          fan * 2,
-          i === 1 ? 1 : 0.94,
-          Math.min(formO, enter),
-        );
+        if (narrow) {
+          const spacing = (worldH - 20) / 3 + 10;
+          place(
+            f,
+            0,
+            (i - 1) * spacing + (1 - enter) * 36,
+            (i === 1 ? 50 : 16) * formO,
+            -2,
+            fan * 3,
+            0,
+            1,
+            Math.min(formO, enter),
+          );
+        } else {
+          place(
+            f,
+            formX[i] * spread * formO,
+            formY[i] * formO + (1 - enter) * 80,
+            (i === 1 ? 110 : 30) * formO,
+            -6,
+            fan * 14,
+            fan * 2,
+            i === 1 ? 1 : 0.94,
+            Math.min(formO, enter),
+          );
+        }
       });
 
       const learnO = smoothBell(s, 6, 0.66);
@@ -951,19 +1113,34 @@ export function ProductPage() {
         const enter = seg(s, 5.38 + i * 0.04, 5.72 + i * 0.04) * (1 - seg(s, 6.45, 6.85));
         card.style.left = "50%";
         card.style.top = "50%";
-        place(
-          card,
-          t * 1024 * spread * learnO,
-          (Math.abs(t) * 72 - 14) * learnO + (1 - enter) * 80,
-          (46 - Math.abs(t) * 56) * learnO,
-          -6,
-          t * 20,
-          t * 4,
-          1 - Math.abs(t) * 0.14,
-          Math.min(learnO, enter),
-        );
+        if (narrow) {
+          const spacing = (worldH - 18) / 4 + 6;
+          place(
+            card,
+            (i % 2 === 0 ? -gridX : gridX) * learnO,
+            (Math.floor(i / 2) - 1.5) * spacing + (1 - enter) * 30,
+            24,
+            -2,
+            i % 2 === 0 ? 3 : -3,
+            0,
+            1,
+            Math.min(learnO, enter),
+          );
+        } else {
+          place(
+            card,
+            t * 1024 * spread * learnO,
+            (Math.abs(t) * 72 - 14) * learnO + (1 - enter) * 80,
+            (46 - Math.abs(t) * 56) * learnO,
+            -6,
+            t * 20,
+            t * 4,
+            1 - Math.abs(t) * 0.14,
+            Math.min(learnO, enter),
+          );
+        }
         card.querySelectorAll<HTMLElement>("p,.pf-mini").forEach((el) => {
-          el.style.opacity = Math.abs(t) < 0.24 ? "1" : "0.5";
+          el.style.opacity = narrow || Math.abs(t) < 0.24 ? "1" : "0.5";
         });
       });
 
@@ -973,20 +1150,34 @@ export function ProductPage() {
         const fly = seg(s, 6.3 + i * 0.04, 6.64 + i * 0.04) * (1 - seg(s, 7.5, 7.9));
         pl.style.left = "50%";
         pl.style.top = "50%";
-        place(
-          pl,
-          t * 986 * spread * ease(fly),
-          (-Math.cos(t * Math.PI) * 58 + 30) * ease(fly),
-          (46 - Math.abs(t) * 52) * ease(fly),
-          -6,
-          t * 18,
-          t * 3,
-          0.96,
-          Math.min(expO, fly),
-        );
+        if (narrow) {
+          const spacing = (worldH - 20) / 3 + 10;
+          place(
+            pl,
+            (i % 2 === 0 ? -gridX : gridX) * ease(fly),
+            (Math.floor(i / 2) - 1) * spacing + (1 - fly) * 30,
+            24,
+            -2,
+            i % 2 === 0 ? 3 : -3,
+            0,
+            1,
+            Math.min(expO, fly),
+          );
+        } else {
+          place(
+            pl,
+            t * 986 * spread * ease(fly),
+            (-Math.cos(t * Math.PI) * 58 + 30) * ease(fly),
+            (46 - Math.abs(t) * 52) * ease(fly),
+            -6,
+            t * 18,
+            t * 3,
+            0.96,
+            Math.min(expO, fly),
+          );
+        }
       });
 
-      const privO = smoothBell(s, 8, 0.66);
       if (counters) {
         counters.style.opacity = String(privO);
         counters.style.transform = `translateX(-50%) translateY(${(1 - privO) * 24}px)`;
