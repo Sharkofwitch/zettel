@@ -1773,7 +1773,7 @@ function Index() {
 
   // Math styling comes from a CDN (the KaTeX stylesheet and fonts);
   // images and diagrams are embedded. The export panel says so.
-  const EXPORT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.17.0/dist/katex.min.css">`;
+  const EXPORT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">`;
   const EXPORT_CSS = (dark: boolean) => `
     body{max-width:760px;margin:48px auto;padding:0 20px;background:${dark ? "#171410" : "#f7f2e9"};color:${dark ? "#f0e8d8" : "#2b2620"};font-family:Newsreader,Georgia,serif;line-height:1.72;font-size:17.5px}
     h1,h2,h3,h4{font-family:Georgia,serif;line-height:1.18}
