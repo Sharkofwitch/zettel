@@ -560,6 +560,15 @@
 .present-slide .prose-zet a:hover {
   text-decoration: underline;
 }
+/* Workbench slide preview: blocks are click-to-edit targets, not
+   links. Heading anchors and internal links never navigate and
+   never underline — the click only places the Markdown caret. */
+.zet-workbench-slide a,
+.zet-workbench-slide a:hover {
+  text-decoration: none;
+  color: inherit;
+  cursor: text;
+}
 .present-slide {
   width: 1120px;
   height: 100%;
@@ -1389,6 +1398,14 @@
   line-height: 1.45;
   max-width: none;
   text-align: left;
+  /* Long words/URLs wrap inside the zone instead of pushing past
+     the slide's right edge (visible as clipped text in filmstrip
+     thumbnails of long slides). */
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.present-slide .prose-zet {
+  overflow-wrap: break-word;
 }
 .slide-layout .prose-zet > *:first-child {
   margin-top: 0;
