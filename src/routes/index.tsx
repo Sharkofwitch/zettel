@@ -39,6 +39,7 @@ import { PresentationMode } from "@/components/PresentationMode";
 import { prerenderMermaid } from "@/lib/mermaid-render";
 import { prerenderHighlight } from "@/lib/highlight";
 import { LearnMode } from "@/components/LearnMode";
+import { SlideWorkbench } from "@/components/SlideWorkbench";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { ExportPanel } from "@/components/ExportPanel";
 import { DocumentPanel } from "@/components/DocumentPanel";
@@ -390,6 +391,7 @@ function Index() {
   const [liveEditing, setLiveEditing] = useState(false);
   const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
   const [presentation, setPresentation] = useState(false);
+  const [workbenchIndex, setWorkbenchIndex] = useState<number | null>(null);
   const [learn, setLearn] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -1044,6 +1046,7 @@ function Index() {
   }, [userName, hydrated]);
 
   const stats = useMemo(() => proseStats(text), [text]);
+  const slideCount = useMemo(() => splitSlides(text, autoLayout).length, [text, autoLayout]);
   const selectionWords = useMemo(() => {
     const [s, e] = selection;
     return e > s ? proseStats(text.slice(s, e)).words : 0;
@@ -3095,6 +3098,15 @@ ${EXPORT_HEAD}
                 ? `${selectionWords} selected`
                 : `${stats.words} words${goalPct !== null ? ` · ${goalPct}%` : ""} · ${stats.minutes} min`}
             </span>
+            {slideCount > 1 && (
+              <button
+                onClick={() => setWorkbenchIndex(0)}
+                title="Slide workbench — one slide, its Markdown, fitting layouts"
+                className="hidden h-8 shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-foreground/85 zet-trans hover:bg-muted sm:inline-flex"
+              >
+                Slides
+              </button>
+            )}
             <button
               onClick={() => setPresentation(true)}
               title="Present as slides (F5)"
@@ -3333,6 +3345,17 @@ ${EXPORT_HEAD}
             </MenuItem>
             <Sep />
             <MenuGroup>App</MenuGroup>
+            {slideCount > 1 && (
+              <MenuItem
+                onClick={() => {
+                  setWorkbenchIndex(0);
+                  setMenu(null);
+                }}
+                hint={`${slideCount} slides`}
+              >
+                Slide workbench…
+              </MenuItem>
+            )}
             <MenuItem
               onClick={() => {
                 setLearn(true);
@@ -4064,6 +4087,29 @@ ${EXPORT_HEAD}
             setText(withTitlesDirective(currentText(), !hasTitlesDirective(currentText())))
           }
           subtitles={presentSubtitles}
+          onEditSlide={(slideIndex) => {
+            setPresentation(false);
+            setWorkbenchIndex(slideIndex);
+          }}
+        />
+      )}
+
+      {workbenchIndex !== null && (
+        <SlideWorkbench
+          source={text}
+          title={noteTitle({ name: filename, text })}
+          features={features}
+          autoLayout={autoLayout}
+          initialIndex={workbenchIndex}
+          onChange={setText}
+          onClose={() => {
+            setWorkbenchIndex(null);
+            focusEditor();
+          }}
+          onPresent={() => {
+            setWorkbenchIndex(null);
+            setPresentation(true);
+          }}
         />
       )}
 
@@ -4078,6 +4124,12 @@ ${EXPORT_HEAD}
             insertBlock(snippet);
             setLearn(false);
             flash("Inserted example");
+          }}
+          onInsertTalkStarter={(snippet) => {
+            insertBlock(snippet);
+            setLearn(false);
+            setWorkbenchIndex(0);
+            flash("Talk starter inserted — shape each slide in the workbench");
           }}
         />
       )}

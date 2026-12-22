@@ -12,8 +12,14 @@ import {
   ratioCss,
   serializeImage,
 } from "./image-syntax";
-import { classifySlide } from "./slide-layout";
-import { splitSlides } from "./slides";
+import { classifySlide, layoutCandidates } from "./slide-layout";
+import {
+  replaceSlideChunk,
+  setChunkLayout,
+  setSlideLayout,
+  slideSourceChunks,
+  splitSlides,
+} from "./slides";
 import { parseChartData } from "./chart";
 import { outlineOf, searchNotes, tagsOf, wikiLinksOf } from "./notes";
 
@@ -157,5 +163,113 @@ describe("charts and notes", () => {
       "harbour",
     );
     expect(hits.length).toBeGreaterThan(0);
+  });
+});
+
+describe("slide source chunks", () => {
+  test("breaks: replacing one chunk leaves the rest byte-identical", () => {
+    const source = "# One\n\nFirst.\n\n---\n\n## Two\n\n<!-- notes: cue -->\n\n---\n\n## Three\n";
+    const chunks = slideSourceChunks(source);
+    expect(chunks.map((c) => c.mode)).toEqual(["breaks", "breaks", "breaks"]);
+    expect(chunks[1].raw).toContain("<!-- notes: cue -->");
+    const next = replaceSlideChunk(source, 1, "## Two, edited\n\nNew body.\n\n");
+    expect(next.startsWith("# One\n\nFirst.\n\n---\n")).toBe(true);
+    expect(next.endsWith("---\n\n## Three\n")).toBe(true);
+    expect(splitSlides(next)[1].title).toBe("Two, edited");
+    // Roundtrip: putting the original raw back restores the source.
+    expect(replaceSlideChunk(next, 1, chunks[1].raw)).toBe(source);
+  });
+
+  test("explicit blank slide between breaks keeps its chunk", () => {
+    const source = "# One\n\n---\n\n---\n\n## Three\n";
+    const chunks = slideSourceChunks(source);
+    expect(chunks).toHaveLength(3);
+    expect(splitSlides(source)).toHaveLength(3);
+  });
+
+  test("headings fallback chunks follow H1/H2", () => {
+    const source = "# One\n\nAlpha.\n\n## Two\n\nBeta.\n";
+    const chunks = slideSourceChunks(source);
+    expect(chunks.map((c) => c.mode)).toEqual(["headings", "headings"]);
+    const next = replaceSlideChunk(source, 0, "# One, edited\n\nAlpha.\n\n");
+    expect(next.endsWith("## Two\n\nBeta.\n")).toBe(true);
+    expect(replaceSlideChunk(next, 0, chunks[0].raw)).toBe(source);
+  });
+
+  test("titles deck chunks keep paragraphs with their heading", () => {
+    const source =
+      "<!-- slides: titles -->\n# Opening\n\nSay this first.\n\n- Evidence\n\n## Second\n\nAnd this.\n";
+    const chunks = slideSourceChunks(source);
+    expect(chunks.map((c) => c.mode)).toEqual(["titles", "titles"]);
+    expect(chunks[0].raw).toContain("Say this first.");
+    expect(chunks[0].separatorBefore).toContain("slides: titles");
+    const next = replaceSlideChunk(source, 1, "## Second, edited\n\nAnd this.\n");
+    expect(next.startsWith("<!-- slides: titles -->\n# Opening")).toBe(true);
+    expect(splitSlides(next)[1].title).toBe("Second, edited");
+    expect(replaceSlideChunk(next, 1, chunks[1].raw)).toBe(source);
+  });
+
+  test("layout directive writes, replaces and removes cleanly", () => {
+    const source = "## Harbour\n\nText.\n\n---\n\n## Two\n\nMore.\n";
+    const forced = setSlideLayout(source, 0, "stack");
+    expect(forced).toContain("<!-- layout: stack -->");
+    expect(splitSlides(forced)[0].classified.layout).toBe("stack");
+    const replaced = setSlideLayout(forced, 0, "title-text");
+    expect(replaced.match(/layout:/g)).toHaveLength(1);
+    const auto = setSlideLayout(replaced, 0, "auto");
+    expect(auto).not.toContain("layout:");
+    expect(auto).toContain("## Harbour");
+    // Titles deck: directive lands under the heading.
+    const titles = "<!-- slides: titles -->\n# Opening\n\nSay it.\n";
+    const withLayout = setSlideLayout(titles, 0, "title");
+    expect(withLayout).toContain("# Opening\n<!-- layout: title -->");
+    expect(setChunkLayout(withLayout, "titles", "auto")).not.toContain("layout:");
+  });
+});
+
+describe("layout candidates", () => {
+  const possible = (raw: string) =>
+    layoutCandidates(raw)
+      .filter((c) => c.possible)
+      .map((c) => c.layout);
+
+  test("text slide: title-text and stack fit, image layouts explain why not", () => {
+    const raw = "## Harbour\n\nOne calm paragraph that carries the slide.";
+    expect(possible(raw)).toContain("title-text");
+    expect(possible(raw)).toContain("stack");
+    const split = layoutCandidates(raw).find((c) => c.layout === "split-left");
+    expect(split?.possible).toBe(false);
+    expect(split?.reason).toContain("image");
+  });
+
+  test("image slide: both split mirrors and image-full fit", () => {
+    const line =
+      "The harbour holds the last light of the day while the boats settle and the water turns quiet.";
+    const raw = `## Harbour\n\n${line}\n\n![Harbour](h.jpg)`;
+    expect(possible(raw)).toContain("split-left");
+    expect(possible(raw)).toContain("split-right");
+    expect(possible(raw)).toContain("image-full");
+  });
+
+  test("list, table, code and quote candidates", () => {
+    expect(possible("## Points\n\n- One\n- Two\n- Three")).toContain("list");
+    expect(possible("## Data\n\n| A | B |\n| --- | --- |\n| 1 | 2 |")).toContain("table");
+    expect(possible("## Data\n\n| A | B |\n| --- | --- |\n| 1 | 2 |")).toContain("chart");
+    expect(possible("## Code\n\n```ts\nconst x = 1;\n```")).toContain("code");
+    expect(possible("> The best slide is the one nobody had to format.")).toContain("quote");
+  });
+
+  test("empty slide is blank only", () => {
+    expect(possible("")).toEqual(["blank"]);
+    expect(possible("<!-- notes: pause -->")).toEqual(["blank"]);
+  });
+
+  test("long slide carries a too-long warning", () => {
+    const items = Array.from({ length: 16 }, (_, i) => `- Point ${i + 1} with some words`).join(
+      "\n",
+    );
+    const list = layoutCandidates(`## Many\n\n${items}`).find((c) => c.layout === "list");
+    expect(list?.classified.long).toBe(true);
+    expect(list?.warnings.join(" ")).toMatch(/long/i);
   });
 });

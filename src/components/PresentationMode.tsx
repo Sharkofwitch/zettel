@@ -40,6 +40,8 @@ type Props = {
   onToggleTitlesDeck?: () => void;
   /** Show speaker notes as subtitles on the stage. */
   subtitles?: boolean;
+  /** Open one slide in the workbench. */
+  onEditSlide?: (slideIndex: number) => void;
 };
 
 type Tool = "cursor" | "laser" | "pen";
@@ -59,6 +61,7 @@ export function PresentationMode({
   titlesDeck,
   onToggleTitlesDeck,
   subtitles: subtitlesProp = false,
+  onEditSlide,
 }: Props) {
   const [subtitles, setSubtitles] = useState(subtitlesProp);
   const slides = useMemo(() => splitSlides(source, autoLayout), [source, autoLayout]);
@@ -599,49 +602,58 @@ export function PresentationMode({
                 </div>
                 <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
                   {slides.map((slide, i) => (
-                    <button
-                      key={`${slide.title}-${i}`}
-                      onClick={() => {
-                        setIndex(i);
-                        setOverview(false);
-                      }}
-                      className="group block w-full p-0 text-left"
-                    >
-                      {/* The thumbnail itself is exactly 16:9 and the
+                    <div key={`${slide.title}-${i}`} className="group block w-full">
+                      <button
+                        onClick={() => {
+                          setIndex(i);
+                          setOverview(false);
+                        }}
+                        className="block w-full p-0 text-left"
+                      >
+                        {/* The thumbnail itself is exactly 16:9 and the
                           slide fills it edge to edge. The caption sits
                           below the card like a filmstrip label — as an
                           overlay pill it covered the quote on dense
                           slides. Selection is an inset shadow, not an
                           outline, so the measured card stays 16:9. */}
-                      <div
-                        style={{ aspectRatio: "16 / 9" }}
-                        className={`sheet relative w-full overflow-hidden rounded-2xl ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
-                      >
                         <div
-                          className="pointer-events-none absolute inset-0 bg-surface"
-                          aria-hidden="true"
+                          style={{ aspectRatio: "16 / 9" }}
+                          className={`sheet relative w-full overflow-hidden rounded-2xl ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
                         >
-                          <ScaledSlide
-                            body={slide.body}
-                            classified={slide.classified}
-                            features={features}
-                            thumb
-                          />
+                          <div
+                            className="pointer-events-none absolute inset-0 bg-surface"
+                            aria-hidden="true"
+                          >
+                            <ScaledSlide
+                              body={slide.body}
+                              classified={slide.classified}
+                              features={features}
+                              thumb
+                            />
+                          </div>
                         </div>
-                      </div>
-                      <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                        <span className="shrink-0 tabular-nums">
-                          {String(i + 1).padStart(2, "0")} / {slides.length}
-                        </span>
-                        <span className="truncate normal-case tracking-normal text-foreground/75">
-                          {slide.title}
-                        </span>
-                        <span className="ml-auto shrink-0 normal-case tracking-normal">
-                          {slide.classified.layout}
-                          {slide.classified.long ? " · long" : ""}
-                        </span>
-                      </div>
-                    </button>
+                        <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                          <span className="shrink-0 tabular-nums">
+                            {String(i + 1).padStart(2, "0")} / {slides.length}
+                          </span>
+                          <span className="truncate normal-case tracking-normal text-foreground/75">
+                            {slide.title}
+                          </span>
+                          <span className="ml-auto shrink-0 normal-case tracking-normal">
+                            {slide.classified.layout}
+                            {slide.classified.long ? " · long" : ""}
+                          </span>
+                        </div>
+                      </button>
+                      {onEditSlide && (
+                        <button
+                          onClick={() => onEditSlide(i)}
+                          className="mt-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground/80 hover:bg-accent"
+                        >
+                          Edit slide
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>
