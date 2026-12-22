@@ -70,9 +70,7 @@ export function ImageUrlDialog({
       onClick={() => setMode(value)}
       aria-pressed={mode === value}
       className={`w-full rounded-2xl border px-3.5 py-3 text-left zet-trans ${
-        mode === value
-          ? "border-primary/60 bg-primary/5"
-          : "border-border hover:bg-muted/50"
+        mode === value ? "border-primary/60 bg-primary/5" : "border-border hover:bg-muted/50"
       }`}
     >
       <span className="flex items-center gap-2 text-[13px] font-medium">

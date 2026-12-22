@@ -48,7 +48,7 @@ export function ImageToolbar({
   }, [value.alt, value.caption]);
 
   const openField = (which: "alt" | "caption") => {
-    setDraft(which === "alt" ? value.alt : value.caption ?? "");
+    setDraft(which === "alt" ? value.alt : (value.caption ?? ""));
     setField(which);
   };
   const commitField = () => {

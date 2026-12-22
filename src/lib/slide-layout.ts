@@ -29,8 +29,19 @@ export type SlideLayoutName =
   | "stack";
 
 export const LAYOUT_NAMES: SlideLayoutName[] = [
-  "blank", "title", "title-text", "split-left", "split-right", "image-full", "two-column", "quote",
-  "code", "table", "chart", "list", "stack",
+  "blank",
+  "title",
+  "title-text",
+  "split-left",
+  "split-right",
+  "image-full",
+  "two-column",
+  "quote",
+  "code",
+  "table",
+  "chart",
+  "list",
+  "stack",
 ];
 
 export type SlideBlock = {
@@ -280,7 +291,11 @@ export function slideBlocks(body: string): SlideBlock[] {
       const start = i;
       const rows: string[][] = [];
       const cells = (l: string) =>
-        l.trim().replace(/^\||\|$/g, "").split("|").map((c) => stripInline(c));
+        l
+          .trim()
+          .replace(/^\||\|$/g, "")
+          .split("|")
+          .map((c) => stripInline(c));
       rows.push(cells(line));
       i += 2;
       while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
@@ -482,11 +497,11 @@ function classifyAuto(blocks: SlideBlock[]): {
     }
   }
   const code = dominant(visible, ["code", "diagram", "math", "chart"]);
-  if (code && rest.every((b) => b === code || b.kind === "paragraph" && b.text.length <= 120)) {
+  if (code && rest.every((b) => b === code || (b.kind === "paragraph" && b.text.length <= 120))) {
     return done(code.kind === "chart" ? "chart" : "code", rest);
   }
   const table = dominant(visible, ["table"]);
-  if (table && rest.every((b) => b === table || b.kind === "paragraph" && b.text.length <= 120)) {
+  if (table && rest.every((b) => b === table || (b.kind === "paragraph" && b.text.length <= 120))) {
     return done("table", rest);
   }
 
@@ -660,7 +675,14 @@ export function classifySlide(raw: string, autoLayout = true): ClassifiedSlide {
         ["code", "diagram", "math", "chart"].includes(b.kind),
       );
       const codeLines = codeBlock ? codeBlock.text.split("\n").length : 0;
-      fit(codeLines * 0.72 + estLines(result.main.filter((b) => b !== codeBlock), 60), 15);
+      fit(
+        codeLines * 0.72 +
+          estLines(
+            result.main.filter((b) => b !== codeBlock),
+            60,
+          ),
+        15,
+      );
       break;
     }
     case "table": {

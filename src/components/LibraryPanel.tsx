@@ -142,19 +142,22 @@ export function LibraryPanel({
                 {/* The active tag already shows as the clear-filter
                     chip above; listing it again here duplicated
                     the row. */}
-                {allTags.filter(([t]) => t !== tag).slice(0, 14).map(([t, count]) => (
-                  <button
-                    key={t}
-                    onClick={() => setTag(tag === t ? null : t)}
-                    className={`rounded-full px-2 py-0.5 text-[11px] zet-trans ${
-                      tag === t
-                        ? "bg-foreground text-background"
-                        : "bg-muted/60 text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    #{t} {count > 1 ? count : ""}
-                  </button>
-                ))}
+                {allTags
+                  .filter(([t]) => t !== tag)
+                  .slice(0, 14)
+                  .map(([t, count]) => (
+                    <button
+                      key={t}
+                      onClick={() => setTag(tag === t ? null : t)}
+                      className={`rounded-full px-2 py-0.5 text-[11px] zet-trans ${
+                        tag === t
+                          ? "bg-foreground text-background"
+                          : "bg-muted/60 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      #{t} {count > 1 ? count : ""}
+                    </button>
+                  ))}
               </div>
             )}
           </div>
@@ -184,7 +187,9 @@ export function LibraryPanel({
                       day: "numeric",
                     })}
                     {tagsOf(n.text).length > 0 &&
-                      ` · ${tagsOf(n.text).map((t) => `#${t}`).join(" ")}`}
+                      ` · ${tagsOf(n.text)
+                        .map((t) => `#${t}`)
+                        .join(" ")}`}
                   </span>
                 </button>
                 {notes.length > 1 && confirmDeleteId !== n.id && (
@@ -252,9 +257,7 @@ export function LibraryPanel({
                 aria-current={activeHeadingLine === h.line ? "true" : undefined}
                 className={`block w-full truncate rounded-lg px-2 py-1 text-left zet-trans hover:bg-muted/60 ${
                   activeHeadingLine === h.line ? "bg-muted text-foreground" : "text-foreground/80"
-                } ${
-                  h.level === 1 ? "font-serif text-[14px] font-semibold" : "text-[13px]"
-                }`}
+                } ${h.level === 1 ? "font-serif text-[14px] font-semibold" : "text-[13px]"}`}
                 style={{ paddingLeft: `${8 + (h.level - 1) * 14}px` }}
               >
                 {h.title}

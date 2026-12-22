@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
+import { MarkdownPreview } from "./MarkdownPreview";
+import type { MdFeatures } from "@/lib/md-features";
 import { SlideLayout } from "./SlideLayout";
 import { findImages } from "@/lib/image-syntax";
 import { preloadImageSrc, preloadZettelImage } from "@/lib/image-store";
@@ -170,8 +171,8 @@ export function PresentationMode({
   const toggleFullscreen = useCallback(() => {
     const el = rootRef.current;
     if (!el) return;
-    if (!document.fullscreenElement) el.requestFullscreen?.().catch(() => {});
-    else document.exitFullscreen?.().catch(() => {});
+    if (!document.fullscreenElement) el.requestFullscreen?.().catch(() => undefined);
+    else document.exitFullscreen?.().catch(() => undefined);
   }, []);
   useEffect(() => {
     const on = () => setFullscreen(!!document.fullscreenElement);
@@ -199,9 +200,7 @@ export function PresentationMode({
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
-      stroke.points.forEach((pt, i) =>
-        i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
-      );
+      stroke.points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
       ctx.stroke();
     }
   }, [index]);
@@ -399,7 +398,17 @@ export function PresentationMode({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen, toggleTimer]);
+  }, [
+    slides.length,
+    onClose,
+    toggleFullscreen,
+    clearInk,
+    overview,
+    more,
+    helpOpen,
+    notesOpen,
+    toggleTimer,
+  ]);
 
   // ── PPTX export: the one shared implementation ──────────
   const exportPptxLocal = useCallback(async () => {
@@ -411,8 +420,10 @@ export function PresentationMode({
           ? `PowerPoint exported. ${warnings.join(" ")}`
           : "PowerPoint exported — notes are in the notes field.",
       });
-    } catch (e: any) {
-      setNotice({ message: `PPTX failed: ${e?.message ?? e}` });
+    } catch (e: unknown) {
+      const detail =
+        typeof e === "object" && e !== null && "message" in e && e.message != null ? e.message : e;
+      setNotice({ message: `PPTX failed: ${String(detail)}` });
     } finally {
       setExporting(null);
     }
@@ -421,11 +432,14 @@ export function PresentationMode({
   // Adding an image is the one write Present makes: an explicit
   // drop, paste or menu choice, applied to the current slide,
   // announced with an undo. No caret, no mode surprise.
-  const addImagesHere = useCallback(async (files: File[]) => {
-    if (!onAddImages || !files.length) return;
-    const result = await onAddImages(files, index);
-    if (result) setNotice(result);
-  }, [onAddImages, index]);
+  const addImagesHere = useCallback(
+    async (files: File[]) => {
+      if (!onAddImages || !files.length) return;
+      const result = await onAddImages(files, index);
+      if (result) setNotice(result);
+    },
+    [onAddImages, index],
+  );
   const pickImageHere = useCallback(() => {
     const inp = document.createElement("input");
     inp.type = "file";
@@ -444,7 +458,8 @@ export function PresentationMode({
   }, [notice]);
 
   const timeStr = useMemo(() => {
-    const m = Math.floor(elapsed / 60), s = elapsed % 60;
+    const m = Math.floor(elapsed / 60),
+      s = elapsed % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }, [elapsed]);
 
@@ -561,7 +576,8 @@ export function PresentationMode({
               aria-hidden
               className="pointer-events-none absolute left-0 top-0 -ml-3 -mt-3 h-6 w-6 rounded-full opacity-0 transition-opacity"
               style={{
-                background: "radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.6) 40%, rgba(239,68,68,0) 70%)",
+                background:
+                  "radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.6) 40%, rgba(239,68,68,0) 70%)",
                 boxShadow: "0 0 18px 6px rgba(239,68,68,0.55)",
                 display: tool === "laser" ? "block" : "none",
               }}
@@ -639,8 +655,8 @@ export function PresentationMode({
             <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
               <span>Speaker notes</span>
               <span>
-                Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to
-                a slide
+                Add <code className="rounded bg-background px-1">&lt;!-- notes: … --&gt;</code> to a
+                slide
               </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
@@ -980,20 +996,22 @@ export function PresentationMode({
           >
             <div className="mb-3 text-sm font-semibold">Presenter shortcuts</div>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px]">
-              {([
-                ["→ / Space", "Next slide"],
-                ["←", "Previous slide"],
-                ["↓ / ↑", "Scroll long slide, then change"],
-                ["1 – 9", "Jump to slide"],
-                ["F", "Fullscreen"],
-                ["L", "Laser pointer"],
-                ["P", "Draw / annotate"],
-                ["C", "Clear ink on this slide"],
-                ["N", "Speaker notes"],
-                ["G", "Slide overview"],
-                ["T", "Pause / resume timer"],
-                ["Esc", "Close"],
-              ] as [string, string][]).map(([k, d]) => (
+              {(
+                [
+                  ["→ / Space", "Next slide"],
+                  ["←", "Previous slide"],
+                  ["↓ / ↑", "Scroll long slide, then change"],
+                  ["1 – 9", "Jump to slide"],
+                  ["F", "Fullscreen"],
+                  ["L", "Laser pointer"],
+                  ["P", "Draw / annotate"],
+                  ["C", "Clear ink on this slide"],
+                  ["N", "Speaker notes"],
+                  ["G", "Slide overview"],
+                  ["T", "Pause / resume timer"],
+                  ["Esc", "Close"],
+                ] as [string, string][]
+              ).map(([k, d]) => (
                 <div key={k} className="flex items-center justify-between gap-3">
                   <span className="text-muted-foreground">{d}</span>
                   <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">{k}</kbd>
@@ -1082,7 +1100,7 @@ export function ScaledSlide({
       const child = inner.firstElementChild as HTMLElement | null;
       const natural = child ? child.offsetHeight + 128 : inner.offsetHeight;
       const ch = Math.max(630, natural);
-      setMeasured((prev) => prev?.body === body && prev.h >= ch ? prev : { body, h: ch });
+      setMeasured((prev) => (prev?.body === body && prev.h >= ch ? prev : { body, h: ch }));
       setScale(Math.min(bw / 1120, bh / ch));
     };
     fit();
@@ -1094,7 +1112,7 @@ export function ScaledSlide({
       .then(() => {
         if (!cancelled) fit();
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
       ro.disconnect();

@@ -46,25 +46,22 @@ function knownAspect(ratioAttr: string | undefined, hash: string | undefined): s
   return undefined;
 }
 
-export const ZettelImage = memo(function ZettelImage(
-  props: React.ImgHTMLAttributes<HTMLImageElement> & {
+// The missing/plate states render a <span>, the loaded state an
+// <img>, and the remaining props are spread onto whichever element
+// shows — so shared handlers must accept both element types.
+type ZettelImageProps = React.ImgHTMLAttributes<HTMLImageElement> &
+  React.HTMLAttributes<HTMLSpanElement> & {
     "data-zet-ratio"?: string;
-  },
-) {
-  const { src, alt, style, ...rest } = props;
-  const ratioAttr = (rest as any)["data-zet-ratio"] as string | undefined;
-  delete (rest as any)["data-zet-ratio"];
+    "data-line"?: number;
+  };
+
+export const ZettelImage = memo(function ZettelImage(props: ZettelImageProps) {
+  const { src, alt, style, "data-zet-ratio": ratioAttr, "data-line": dataLine, ...rest } = props;
   const hash =
-    typeof src === "string" && isZettelImageUrl(src)
-      ? zettelHashFromUrl(src)
-      : undefined;
+    typeof src === "string" && isZettelImageUrl(src) ? zettelHashFromUrl(src) : undefined;
 
   const [resolved, setResolved] = useState<string | undefined>(() =>
-    typeof src === "string"
-      ? isZettelImageUrl(src)
-        ? peekBlobUrl(src)
-        : src
-      : undefined,
+    typeof src === "string" ? (isZettelImageUrl(src) ? peekBlobUrl(src) : src) : undefined,
   );
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -92,11 +89,7 @@ export const ZettelImage = memo(function ZettelImage(
     setLoadError(false);
     setAspect(knownAspect(ratioAttr, hash));
     setResolved(
-      typeof src === "string"
-        ? isZettelImageUrl(src)
-          ? peekBlobUrl(src)
-          : src
-        : undefined,
+      typeof src === "string" ? (isZettelImageUrl(src) ? peekBlobUrl(src) : src) : undefined,
     );
   } else if (lastRatio.current !== ratioAttr) {
     lastRatio.current = ratioAttr;
@@ -139,7 +132,8 @@ export const ZettelImage = memo(function ZettelImage(
         style={boxStyle}
         role="img"
         aria-label={alt || "image"}
-        {...(rest as any)}
+        {...rest}
+        data-line={dataLine}
       >
         {loadError
           ? `Image could not load${alt ? `: ${alt}` : ""}${name ? ` (${name})` : ""} — check the address or the server.`
@@ -160,14 +154,14 @@ export const ZettelImage = memo(function ZettelImage(
     // calm plate surface when it arrives, in the app and in
     // exported HTML alike. A cold zettel:// reference stays in
     // the markup so the exporter can inline it by src.
-    const { onClick, className, title } = rest as any;
+    const { onClick, className, title } = rest;
     const local = resolved?.startsWith("blob:") || resolved?.startsWith("data:");
     return (
       <span
         className={`zet-img-plate${className ? ` ${className}` : ""}`}
         title={title}
         onClick={onClick}
-        data-line={(rest as any)["data-line"]}
+        data-line={dataLine}
         style={{
           ...boxStyle,
           position: "relative",
@@ -193,7 +187,7 @@ export const ZettelImage = memo(function ZettelImage(
             color: "transparent",
             fontSize: 0,
           }}
-          onLoad={resolved ? (rest as any).onLoad : undefined}
+          onLoad={resolved ? rest.onLoad : undefined}
           onError={resolved ? () => setLoadError(true) : undefined}
         />
       </span>
@@ -224,6 +218,7 @@ export const ZettelImage = memo(function ZettelImage(
         className="zet-img-pending"
         style={mergedStyle}
         {...rest}
+        data-line={dataLine}
       />
     );
   }
@@ -243,6 +238,7 @@ export const ZettelImage = memo(function ZettelImage(
       draggable={false}
       style={mergedStyle}
       {...rest}
+      data-line={dataLine}
       onError={() => setLoadError(true)}
     />
   );

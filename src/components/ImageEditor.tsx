@@ -53,9 +53,11 @@ function fileToImg(file: Blob): Promise<HTMLImageElement> {
 async function render(img: HTMLImageElement, e: ImageEdits, mime = "image/png"): Promise<Blob> {
   const rot = e.rotate;
   const swap = rot === 90 || rot === 270;
-  const w0 = img.naturalWidth, h0 = img.naturalHeight;
+  const w0 = img.naturalWidth,
+    h0 = img.naturalHeight;
   // Crop first (fractions of the source), then rotate/scale.
-  const sx = Math.round(w0 * e.cropL), sy = Math.round(h0 * e.cropT);
+  const sx = Math.round(w0 * e.cropL),
+    sy = Math.round(h0 * e.cropT);
   const cw = Math.max(16, Math.round(w0 * (1 - e.cropL - e.cropR)));
   const ch = Math.max(16, Math.round(h0 * (1 - e.cropT - e.cropB)));
   const sw = Math.max(16, Math.round((swap ? ch : cw) * e.scale));
@@ -89,9 +91,15 @@ export function ImageEditor({
   const previewBlob = useRef<Blob | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Latest onCancel without re-loading the image when the parent
+  // re-renders with a fresh inline callback.
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
   useEffect(() => {
     const revoked = "";
-    fileToImg(file).then(setImg).catch(() => onCancel());
+    fileToImg(file)
+      .then(setImg)
+      .catch(() => onCancelRef.current());
     return () => {
       if (revoked) URL.revokeObjectURL(revoked);
     };
@@ -190,13 +198,13 @@ export function ImageEditor({
             <div className="flex flex-wrap gap-1.5">
               <button
                 className="rounded-md border border-border px-2 py-1"
-                onClick={() => set("rotate", ((edits.rotate + 270) % 360) as any)}
+                onClick={() => set("rotate", ((edits.rotate + 270) % 360) as ImageEdits["rotate"])}
               >
                 ⟲ 90°
               </button>
               <button
                 className="rounded-md border border-border px-2 py-1"
-                onClick={() => set("rotate", ((edits.rotate + 90) % 360) as any)}
+                onClick={() => set("rotate", ((edits.rotate + 90) % 360) as ImageEdits["rotate"])}
               >
                 ⟳ 90°
               </button>

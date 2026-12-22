@@ -19,6 +19,10 @@ import {
   type SlideLayoutName,
 } from "./slide-layout";
 import { chartFromTable, parseChartData } from "./chart";
+import type PptxGenJS from "pptxgenjs";
+
+type PptxTextOptions = PptxGenJS.TextPropsOptions;
+type PptxHAlign = PptxGenJS.HAlign;
 
 export type SlideTheme = "paper" | "evening" | "gold" | "sage";
 export const SLIDE_THEMES: { id: SlideTheme; label: string }[] = [
@@ -27,15 +31,13 @@ export const SLIDE_THEMES: { id: SlideTheme; label: string }[] = [
   { id: "gold", label: "Gold wash" },
   { id: "sage", label: "Sage" },
 ];
-const THEME_COLORS: Record<
-  SlideTheme,
-  { bg: string; ink: string; muted: string; codeBg: string }
-> = {
-  paper: { bg: "F7F2E9", ink: "2B2620", muted: "7A6F5F", codeBg: "F5EDDC" },
-  evening: { bg: "171410", ink: "F0E8D8", muted: "BCAE97", codeBg: "262019" },
-  gold: { bg: "F3E7CF", ink: "33291A", muted: "6F5C3D", codeBg: "EEE0C2" },
-  sage: { bg: "EEF0E6", ink: "2C3324", muted: "5D6850", codeBg: "E3E8D4" },
-};
+const THEME_COLORS: Record<SlideTheme, { bg: string; ink: string; muted: string; codeBg: string }> =
+  {
+    paper: { bg: "F7F2E9", ink: "2B2620", muted: "7A6F5F", codeBg: "F5EDDC" },
+    evening: { bg: "171410", ink: "F0E8D8", muted: "BCAE97", codeBg: "262019" },
+    gold: { bg: "F3E7CF", ink: "33291A", muted: "6F5C3D", codeBg: "EEE0C2" },
+    sage: { bg: "EEF0E6", ink: "2C3324", muted: "5D6850", codeBg: "E3E8D4" },
+  };
 
 /** The titles deck rule, opt-in per note with
  *  <!-- slides: titles -->: headings become slides, paragraphs
@@ -300,7 +302,9 @@ export async function exportPptx(
   const themeColors = THEME_COLORS[theme];
   const warnings: string[] = [];
   const mod = await import("pptxgenjs");
-  const PptxGenJS = (mod as any).default ?? mod;
+  // The ESM build exposes the constructor as the default export;
+  // the fallback keeps the CJS-interop shape working.
+  const PptxGenJS = mod.default ?? (mod as unknown as typeof mod.default);
   const pptx = new PptxGenJS();
   pptx.title = filename.replace(/\.md$/i, "");
   pptx.author = "zettel";
@@ -315,7 +319,7 @@ export async function exportPptx(
     const n = index + 1;
     if (c.long) warnings.push(`Slide ${n} is long — its text may overflow the slide.`);
 
-    const addText = (text: string, opts: Record<string, unknown>) => {
+    const addText = (text: string, opts: PptxTextOptions) => {
       if (!text.trim()) return;
       slide.addText(text, { fontFace: "Georgia", color: themeColors.ink, valign: "top", ...opts });
     };
@@ -335,7 +339,7 @@ export async function exportPptx(
       blocks: SlideBlock[],
       zone: { x: number; y: number; w: number; h: number },
       baseSize: number,
-      opts: { color?: string; align?: string } = {},
+      opts: { color?: string; align?: PptxHAlign } = {},
     ): number => {
       let y = zone.y;
       for (const b of blocks) {
@@ -508,7 +512,7 @@ export async function exportPptx(
     };
 
     const titleZone = { x: 0.9, y: 0.65, w: 11.5, h: 1.1 };
-    const addTitle = (align = "left") => {
+    const addTitle = (align: PptxHAlign = "left") => {
       if (c.title) {
         addText(c.title.text, {
           ...titleZone,
@@ -616,7 +620,11 @@ export async function exportPptx(
       case "table":
       case "chart": {
         addTitle();
-        stackBlocks(c.main.filter((b) => b !== c.title), { x: 0.9, y: 1.85, w: 11.5, h: 5.1 }, 20);
+        stackBlocks(
+          c.main.filter((b) => b !== c.title),
+          { x: 0.9, y: 1.85, w: 11.5, h: 5.1 },
+          20,
+        );
         break;
       }
       case "list": {
@@ -624,7 +632,11 @@ export async function exportPptx(
         const listBlock = c.main.find((b) => b.kind === "list");
         const count = listBlock?.items?.length ?? 0;
         const base = count <= 3 ? 34 : count <= 7 ? 28 : 22;
-        stackBlocks(c.main.filter((b) => b !== c.title), { x: 0.9, y: 1.9, w: 11.5, h: 5.0 }, base);
+        stackBlocks(
+          c.main.filter((b) => b !== c.title),
+          { x: 0.9, y: 1.9, w: 11.5, h: 5.0 },
+          base,
+        );
         break;
       }
       default: {
@@ -643,12 +655,9 @@ export async function exportPptx(
               bold: true,
               align: "center",
             });
-            stackBlocks(
-              blocks.slice(1),
-              { x: 1.6, y: 2.1, w: 10.1, h: 4.8 },
-              22,
-              { align: "center" },
-            );
+            stackBlocks(blocks.slice(1), { x: 1.6, y: 2.1, w: 10.1, h: 4.8 }, 22, {
+              align: "center",
+            });
           } else {
             stackBlocks(blocks, { x: 1.6, y: 1.0, w: 10.1, h: 5.9 }, 22, { align: "center" });
           }
@@ -658,7 +667,11 @@ export async function exportPptx(
           }
         } else {
           addTitle();
-          stackBlocks(c.main.filter((b) => b !== c.title), { x: 0.9, y: 1.9, w: 10.2, h: 5.0 }, 23);
+          stackBlocks(
+            c.main.filter((b) => b !== c.title),
+            { x: 0.9, y: 1.9, w: 10.2, h: 5.0 },
+            23,
+          );
         }
       }
     }
@@ -722,9 +735,7 @@ export function setSlideLayout(
   if (!chunk) return source;
   const chunkText = lines.slice(chunk.start, chunk.end).join("\n");
   const next = withLayoutDirective(chunkText, layout);
-  return [
-    ...lines.slice(0, chunk.start),
-    ...next.split("\n"),
-    ...lines.slice(chunk.end),
-  ].join("\n");
+  return [...lines.slice(0, chunk.start), ...next.split("\n"), ...lines.slice(chunk.end)].join(
+    "\n",
+  );
 }

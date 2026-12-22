@@ -1,3 +1,4 @@
+import { applyEdit } from "@/lib/apply-edit";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 // The writing surface: a transparent textarea over a painted backdrop.
@@ -61,8 +62,24 @@ type Token = { text: string; cls?: string; at: number };
 type LineInfo = { text: string; at: number; tokens: Token[]; para: number };
 
 const FILLER = new Set([
-  "very", "really", "just", "quite", "actually", "basically", "literally", "simply", "totally",
-  "extremely", "sehr", "wirklich", "eigentlich", "einfach", "halt", "eben", "quasi", "irgendwie",
+  "very",
+  "really",
+  "just",
+  "quite",
+  "actually",
+  "basically",
+  "literally",
+  "simply",
+  "totally",
+  "extremely",
+  "sehr",
+  "wirklich",
+  "eigentlich",
+  "einfach",
+  "halt",
+  "eben",
+  "quasi",
+  "irgendwie",
 ]);
 
 function tokenizeLine(line: string, at: number, inFence: boolean, styleCheck: boolean): Token[] {
@@ -191,50 +208,24 @@ const BackdropLine = memo(function BackdropLine({
 }) {
   return (
     <div data-line className="zet-editor-line" style={{ opacity: dimmed ? 0.26 : 1 }}>
-      {line.tokens.length === 0 ? (
-        " "
-      ) : (
-        line.tokens.map((t, i) => {
-          const inSentence =
-            !sentence || (t.at + t.text.length > sentence[0] && t.at < sentence[1]);
-          return (
-            <span
-              key={i}
-              className={t.cls}
-              style={sentence && !inSentence ? { opacity: 0.26 } : undefined}
-            >
-              {t.text}
-            </span>
-          );
-        })
-      )}
+      {line.tokens.length === 0
+        ? " "
+        : line.tokens.map((t, i) => {
+            const inSentence =
+              !sentence || (t.at + t.text.length > sentence[0] && t.at < sentence[1]);
+            return (
+              <span
+                key={i}
+                className={t.cls}
+                style={sentence && !inSentence ? { opacity: 0.26 } : undefined}
+              >
+                {t.text}
+              </span>
+            );
+          })}
     </div>
   );
 });
-
-/** Undo-safe edit: execCommand keeps the native undo stack alive. */
-export function applyEdit(
-  ta: HTMLTextAreaElement,
-  start: number,
-  end: number,
-  replacement: string,
-  selStart: number,
-  selEnd: number,
-) {
-  ta.focus();
-  ta.setSelectionRange(start, end);
-  let ok = false;
-  try {
-    ok = document.execCommand("insertText", false, replacement);
-  } catch {
-    ok = false;
-  }
-  if (!ok) {
-    ta.setRangeText(replacement, start, end, "end");
-    ta.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  }
-  ta.setSelectionRange(selStart, selEnd);
-}
 
 const PAIRS: Record<string, string> = {
   "(": ")",
@@ -321,37 +312,40 @@ export function Editor(p: EditorProps) {
     return () => ro.disconnect();
   }, [p.textareaRef, syncBackdrop, p.typewriter]);
 
-  const centreCaret = useCallback((animate = true) => {
-    const ta = p.textareaRef.current;
-    const mirror = mirrorRef.current;
-    if (!ta || !mirror) return;
-    const marker = mirror.querySelector<HTMLElement>("[data-caret]");
-    if (!marker) return;
-    const caretY = marker.offsetTop;
-    const target = Math.max(
-      0,
-      Math.min(
-        ta.scrollHeight - ta.clientHeight,
-        caretY - ta.clientHeight / 2 + (p.fontSize * LINE_HEIGHT) / 2,
-      ),
-    );
-    cancelAnimationFrame(animRef.current);
-    if (!animate || Math.abs(target - ta.scrollTop) < 2) {
-      ta.scrollTop = target;
-      syncBackdrop(ta);
-      return;
-    }
-    const from = ta.scrollTop;
-    const t0 = performance.now();
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / 190);
-      const eased = 1 - Math.pow(1 - k, 3);
-      ta.scrollTop = from + (target - from) * eased;
-      syncBackdrop(ta);
-      if (k < 1) animRef.current = requestAnimationFrame(step);
-    };
-    animRef.current = requestAnimationFrame(step);
-  }, [p.textareaRef, p.fontSize, syncBackdrop]);
+  const centreCaret = useCallback(
+    (animate = true) => {
+      const ta = p.textareaRef.current;
+      const mirror = mirrorRef.current;
+      if (!ta || !mirror) return;
+      const marker = mirror.querySelector<HTMLElement>("[data-caret]");
+      if (!marker) return;
+      const caretY = marker.offsetTop;
+      const target = Math.max(
+        0,
+        Math.min(
+          ta.scrollHeight - ta.clientHeight,
+          caretY - ta.clientHeight / 2 + (p.fontSize * LINE_HEIGHT) / 2,
+        ),
+      );
+      cancelAnimationFrame(animRef.current);
+      if (!animate || Math.abs(target - ta.scrollTop) < 2) {
+        ta.scrollTop = target;
+        syncBackdrop(ta);
+        return;
+      }
+      const from = ta.scrollTop;
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const k = Math.min(1, (t - t0) / 190);
+        const eased = 1 - Math.pow(1 - k, 3);
+        ta.scrollTop = from + (target - from) * eased;
+        syncBackdrop(ta);
+        if (k < 1) animRef.current = requestAnimationFrame(step);
+      };
+      animRef.current = requestAnimationFrame(step);
+    },
+    [p.textareaRef, p.fontSize, syncBackdrop],
+  );
 
   // Centre once when typewriter switches on.
   const wasTypewriter = useRef(false);
@@ -362,45 +356,47 @@ export function Editor(p: EditorProps) {
     wasTypewriter.current = p.typewriter;
   }, [p.typewriter, centreCaret]);
 
-  const reportTopLine = useCallback((ta: HTMLTextAreaElement) => {
-    if (!p.onTopLine || topLineRaf.current) return;
-    topLineRaf.current = requestAnimationFrame(() => {
-      topLineRaf.current = 0;
-      const inner = backdropInnerRef.current;
-      if (!inner) return;
-      const els = inner.children;
-      // First line's offset includes the real top padding (42dvh
-      // in typewriter mode) — subtracting a fixed PAD_TOP made
-      // the reported top line wrong by a screenful there.
-      const base = els.length ? (els[0] as HTMLElement).offsetTop : 0;
-      // Anchor 24px below the pane top, matching the preview
-      // pane and scrollEditorToLine. Reporting the line at the
-      // very top while the preview anchored at 24px disagreed
-      // by a line on every split sync.
-      // Anchor line rests 24px below the pane top. Its scroll
-      // coordinate is padTop + relative offset; with padTop 24
-      // the relative anchor is exactly scrollTop. Adding PAD_TOP
-      // reported the top line about a line too far.
-      const padTopPx = parseFloat(getComputedStyle(ta).paddingTop) || PAD_TOP;
-      const anchor = ta.scrollTop + 24 - padTopPx;
-      let line = 1;
-      for (let i = 0; i < els.length; i++) {
-        const el = els[i] as HTMLElement;
-        const y = el.offsetTop - base;
-        if (y <= anchor) {
-          // Fractional line: how far into this (possibly wrapped)
-          // source line the anchor sits. Split sync and mode
-          // switches use the fraction, so they land on the same
-          // line instead of drifting proportionally.
-          const frac = el.offsetHeight > 0
-            ? Math.min(1, Math.max(0, (anchor - y) / el.offsetHeight))
-            : 0;
-          line = i + 1 + frac;
-        } else break;
-      }
-      p.onTopLine?.(line);
-    });
-  }, [p]);
+  const reportTopLine = useCallback(
+    (ta: HTMLTextAreaElement) => {
+      if (!p.onTopLine || topLineRaf.current) return;
+      topLineRaf.current = requestAnimationFrame(() => {
+        topLineRaf.current = 0;
+        const inner = backdropInnerRef.current;
+        if (!inner) return;
+        const els = inner.children;
+        // First line's offset includes the real top padding (42dvh
+        // in typewriter mode) — subtracting a fixed PAD_TOP made
+        // the reported top line wrong by a screenful there.
+        const base = els.length ? (els[0] as HTMLElement).offsetTop : 0;
+        // Anchor 24px below the pane top, matching the preview
+        // pane and scrollEditorToLine. Reporting the line at the
+        // very top while the preview anchored at 24px disagreed
+        // by a line on every split sync.
+        // Anchor line rests 24px below the pane top. Its scroll
+        // coordinate is padTop + relative offset; with padTop 24
+        // the relative anchor is exactly scrollTop. Adding PAD_TOP
+        // reported the top line about a line too far.
+        const padTopPx = parseFloat(getComputedStyle(ta).paddingTop) || PAD_TOP;
+        const anchor = ta.scrollTop + 24 - padTopPx;
+        let line = 1;
+        for (let i = 0; i < els.length; i++) {
+          const el = els[i] as HTMLElement;
+          const y = el.offsetTop - base;
+          if (y <= anchor) {
+            // Fractional line: how far into this (possibly wrapped)
+            // source line the anchor sits. Split sync and mode
+            // switches use the fraction, so they land on the same
+            // line instead of drifting proportionally.
+            const frac =
+              el.offsetHeight > 0 ? Math.min(1, Math.max(0, (anchor - y) / el.offsetHeight)) : 0;
+            line = i + 1 + frac;
+          } else break;
+        }
+        p.onTopLine?.(line);
+      });
+    },
+    [p],
+  );
 
   const onScroll = (e: React.UIEvent<HTMLTextAreaElement>) => {
     syncBackdrop(e.currentTarget);
@@ -480,7 +476,14 @@ export function Editor(p: EditorProps) {
     // scrolling once the mirror reflects the new position.
     if (
       [
-        "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
       ].includes(e.key)
     ) {
       if (p.typewriter) {
@@ -608,7 +611,13 @@ export function Editor(p: EditorProps) {
           if (
             p.typewriter &&
             [
-              "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Home",
+              "End",
+              "PageUp",
               "PageDown",
             ].includes(e.key)
           ) {

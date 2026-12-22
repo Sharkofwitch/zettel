@@ -76,9 +76,9 @@ describe("image syntax", () => {
 describe("slide classification", () => {
   test("title slide, title-text and blank", () => {
     expect(classifySlide("# On quiet tools").layout).toBe("title");
-    expect(
-      classifySlide("## A thought\n\nOne calm paragraph that carries the slide.").layout,
-    ).toBe("title-text");
+    expect(classifySlide("## A thought\n\nOne calm paragraph that carries the slide.").layout).toBe(
+      "title-text",
+    );
     expect(classifySlide("").layout).toBe("blank");
   });
 
@@ -140,7 +140,10 @@ describe("slide splitting", () => {
 describe("charts and notes", () => {
   test("chart rows parse with a header", () => {
     const chart = parseChartData("Month, Value\nJan, 3\nFeb, 5");
-    expect(chart?.rows).toEqual([{ label: "Jan", value: 3 }, { label: "Feb", value: 5 }]);
+    expect(chart?.rows).toEqual([
+      { label: "Jan", value: 3 },
+      { label: "Feb", value: 5 },
+    ]);
     expect(parseChartData("just words")).toBeNull();
   });
 

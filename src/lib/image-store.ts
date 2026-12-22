@@ -56,7 +56,9 @@ async function tx<T>(
 
 async function sha1Hex(buf: ArrayBuffer): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-1", buf);
-  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 // Branded so negating the guard keeps `string` instead of
@@ -168,7 +170,7 @@ export async function storeImage(
       width: dims?.width,
       height: dims?.height,
     };
-    await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => {});
+    await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => undefined);
   }
   metaCache.set(hash, meta);
   // The blob URL exists before the markdown lands in the text, so
@@ -204,7 +206,7 @@ export async function getImageMeta(hash: string): Promise<ImageMeta | null> {
       width: dims?.width,
       height: dims?.height,
     };
-    await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => {});
+    await tx("readwrite", (s) => s.put(meta, hash), META).catch(() => undefined);
     metaCache.set(hash, meta);
     return meta;
   } catch {
@@ -249,7 +251,7 @@ export async function resizeImageBlob(blob: Blob, maxEdge = 2560): Promise<Blob 
 
 export async function deleteImage(hash: string): Promise<void> {
   await tx("readwrite", (s) => s.delete(hash));
-  await tx("readwrite", (s) => s.delete(hash), META).catch(() => {});
+  await tx("readwrite", (s) => s.delete(hash), META).catch(() => undefined);
   const u = blobUrlCache.get(hash);
   if (u) {
     URL.revokeObjectURL(u);
