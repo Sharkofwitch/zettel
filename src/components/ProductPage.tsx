@@ -556,7 +556,7 @@ const CSS = `
   box-shadow:0 0 0 6px rgba(229,72,77,.25),0 0 26px rgba(229,72,77,.9);z-index:6}
 .pf-present svg.pf-ink{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
 .pf-present svg.pf-ink path{fill:none;stroke:#c9a24a;stroke-width:3.5;stroke-linecap:round}
-.pf-form-layer{position:absolute;width:304px;min-height:196px;border-radius:16px;padding:22px 24px;opacity:0;will-change:transform,opacity;z-index:26}
+.pf-form-layer{position:absolute;width:304px;min-height:196px;border-radius:16px;padding:50px 24px 22px;opacity:0;will-change:transform,opacity;z-index:26}
 .pf-form-layer .pf-flab{font-family:var(--pf-mono);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:#a87f24;margin-bottom:12px}
 .pf-form-layer .pf-math{font-family:var(--pf-serif);font-size:27px;text-align:center;padding:8px 0}
 .pf-form-layer code{font-family:var(--pf-mono);font-size:13px;line-height:1.8;display:block;white-space:pre;color:#3c352a}
@@ -572,7 +572,7 @@ const CSS = `
 .pf-learn-card p{font-size:12.5px;line-height:1.55;color:#766b59;margin:0}
 .pf-learn-card .pf-mini{margin-top:auto;font-family:var(--pf-mono);font-size:11px;line-height:1.75;color:#574d3d;
   border-top:1px solid #ddd0b6;padding-top:10px;white-space:pre-line}
-.pf-export-plane{position:absolute;width:176px;height:248px;border-radius:14px;padding:20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
+.pf-export-plane{position:absolute;width:176px;height:248px;border-radius:14px;padding:50px 20px 20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
 .pf-export-plane .pf-fmt{font-family:var(--pf-serif);font-size:31px;font-weight:700}
 .pf-export-plane .pf-fmt i{color:#a87f24;font-style:italic}
 .pf-export-plane p{font-size:12.5px;line-height:1.55;color:#766b59}
@@ -975,7 +975,7 @@ export function ProductPage() {
         pl.style.top = "50%";
         place(
           pl,
-          t * 884 * spread * ease(fly),
+          t * 944 * spread * ease(fly),
           (-Math.cos(t * Math.PI) * 105 + 52) * ease(fly),
           (90 - Math.abs(t) * 150) * ease(fly),
           -8,
