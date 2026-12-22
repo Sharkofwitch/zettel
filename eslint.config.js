@@ -26,24 +26,19 @@ export default tseslint.config(
           ],
         },
       ],
-      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      "react-refresh/only-export-components": ["error", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
-      // Lint ratchet: legacy findings are warnings, capped by
-      // --max-warnings in the lint script. The cap may only shrink,
-      // so new warnings fail CI. Correctness rules stay errors.
-      "@typescript-eslint/no-explicit-any": "warn",
-      "@typescript-eslint/no-empty-function": "warn",
-      "@typescript-eslint/no-empty-object-type": "warn",
-      "no-empty": "warn",
+      // Zero-warning policy (22 Dec 2026): the legacy ratchet cap is
+      // gone; every rule is an error so findings cannot accumulate.
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-empty-function": "error",
+      "@typescript-eslint/no-empty-object-type": "error",
+      "no-empty": "error",
       "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
+      "react-hooks/exhaustive-deps": "error",
     },
   },
   eslintPluginPrettier,
-  // Prettier findings are legacy too: the codebase was formatted
-  // statically, so hundreds of formatting warnings are pre-existing,
-  // not new violations. They warn under the same ratchet cap. Run
-  // `bun run format` locally to clear them, then this goes back to
-  // "error". Correctness rules (rules-of-hooks etc.) stay errors.
-  { rules: { "prettier/prettier": "warn" } },
+  // Formatting is an error too: run `bun run format` to fix.
+  { rules: { "prettier/prettier": "error" } },
 );
