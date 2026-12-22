@@ -1112,14 +1112,22 @@ export function ScaledSlide({
         // same body, which a body-only dependency missed, leaving
         // a stale tiny scale (a narrow cropped strip).
         let h = 630;
+        let w = 1120;
         if (thumb && inner.isConnected) {
           const child = inner.firstElementChild as HTMLElement | null;
-          if (child) h = Math.max(630, child.scrollHeight);
+          if (child) {
+            h = Math.max(630, child.scrollHeight);
+            // Content wider than the design width (long unbroken
+            // lines, wide tables) scales down whole too — fitting
+            // by 1120 alone clipped it at the thumbnail's right
+            // edge.
+            w = Math.max(1120, child.scrollWidth);
+          }
           setThumbH((prev) =>
             prev?.key === thumbKey && prev.h >= h ? prev : { key: thumbKey, h },
           );
         }
-        setScale(Math.min(bw / 1120, bh / h));
+        setScale(Math.min(bw / w, bh / h));
         return;
       }
       // One rule for stage and thumbnails: scale the whole
@@ -1136,8 +1144,11 @@ export function ScaledSlide({
       const child = inner.firstElementChild as HTMLElement | null;
       const natural = child ? child.offsetHeight + 128 : inner.offsetHeight;
       const ch = Math.max(630, natural);
+      // Same width guard as layout thumbnails: wider-than-design
+      // content scales down whole, never clips at the right edge.
+      const cw = thumb && child ? Math.max(1120, child.scrollWidth + 152) : 1120;
       setMeasured((prev) => (prev?.body === body && prev.h >= ch ? prev : { body, h: ch }));
-      setScale(Math.min(bw / 1120, bh / ch));
+      setScale(Math.min(bw / cw, bh / ch));
     };
     fit();
     const ro = new ResizeObserver(fit);
