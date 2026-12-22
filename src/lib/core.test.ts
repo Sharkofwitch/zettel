@@ -15,6 +15,7 @@ import {
 import { classifySlide, layoutCandidates } from "./slide-layout";
 import {
   chunkDraftSync,
+  clickTextOffset,
   findBlockOffset,
   replaceSlideChunk,
   setChunkLayout,
@@ -353,6 +354,52 @@ describe("slide source chunks", () => {
     const at = findBlockOffset(title, "A subtitle for the title slide");
     expect(title.slice(at)).toStartWith("A subtitle for the title slide");
     expect(at).toBeGreaterThan(title.indexOf("\n\n"));
+  });
+
+  // The workbench click handler's first choice is the clicked
+  // text node (caretRangeFromPoint). A subtitle node's text must
+  // map to the subtitle line even though the title comes first in
+  // the raw chunk; a title node maps to the title line.
+  test("clickTextOffset maps the clicked node, not the first block", () => {
+    const title =
+      "# Test Talk Delta\n\nA subtitle for the title slide\n\n<!-- note: welcome everyone -->\n\n";
+    const sub = clickTextOffset(title, "A subtitle for the title slide", 0);
+    expect(title.slice(sub)).toStartWith("A subtitle for the title slide");
+    const subMid = clickTextOffset(title, "A subtitle for the title slide", 2);
+    expect(title.slice(subMid)).toStartWith("subtitle for the title slide");
+    const head = clickTextOffset(title, "Test Talk Delta", 0);
+    expect(title.slice(head)).toStartWith("Test Talk Delta");
+    expect(clickTextOffset(title, "not on this slide", 0)).toBe(-1);
+  });
+
+  // Deterministic simulation of the actual workbench handlers:
+  // textarea onChange sets the draft and emits
+  // replaceSlideChunk(source, index, value); the parent stores
+  // the emitted source verbatim (setText identity); the textarea
+  // value is derived as draft-if-same-index else chunk.raw, with
+  // no sync effect. Typing Enter + a bullet char by char at the
+  // end of the last line must keep both lines, at every keystroke.
+  test("workbench handler simulation keeps Enter + bullet lines", () => {
+    let source =
+      "# Test Talk Delta\n\nA subtitle for the title slide\n\n---\n\n## Key points\n\n- Alpha point one\n- Beta point two\n- Gamma point three\n\n---\n\n## Next\n\nBody.\n";
+    const index = 1;
+    let draft: { index: number; text: string } | null = null;
+    const draftText = () =>
+      draft && draft.index === index ? draft.text : slideSourceChunks(source)[index].raw;
+    let caret = draftText().indexOf("- Gamma point three") + "- Gamma point three".length;
+    for (const ch of "\n- Delta appended point") {
+      const value = draftText().slice(0, caret) + ch + draftText().slice(caret);
+      caret++;
+      draft = { index, text: value };
+      source = replaceSlideChunk(source, index, value);
+      // The textarea keeps showing the exact typed text.
+      expect(draftText()).toBe(value);
+    }
+    expect(draftText()).toContain("- Gamma point three\n- Delta appended point");
+    expect(source).toContain("- Gamma point three\n- Delta appended point");
+    expect(source).not.toContain("three-Delta");
+    expect(slideSourceChunks(source)).toHaveLength(3);
+    expect(slideSourceChunks(source)[2].raw).toContain("## Next");
   });
 
   test("layout directive writes, replaces and removes cleanly", () => {

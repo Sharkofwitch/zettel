@@ -8,6 +8,7 @@ import {
   type SlideLayoutName,
 } from "@/lib/slide-layout";
 import {
+  clickTextOffset,
   findBlockOffset,
   replaceSlideChunk,
   setChunkLayout,
@@ -72,23 +73,16 @@ export function SlideWorkbench({
      switch) replaces the draft. */
   const [draft, setDraft] = useState<{ index: number; text: string } | null>(null);
   const emittedChunkRef = useRef<string | null>(null);
+  // The typed draft is authoritative for its slide, derived
+  // purely: no sync effect ever writes the chunk's echo back over
+  // it. That echo is a trimmed/guard-padded variant of the exact
+  // user text, and syncing against it ate the newline and the
+  // space after a bullet dash typed at the end of the last line,
+  // gluing "- Gamma point three\n- Delta" into one line. Genuine
+  // outside changes (layout, split, undo, redo) drop the draft to
+  // null explicitly; a slide switch changes the index, so the
+  // fallback below shows that slide's chunk.
   const draftText = draft && draft.index === safeIndex ? draft.text : (chunk?.raw ?? "");
-  useEffect(() => {
-    if (!chunk) return;
-    // The typed draft is authoritative for its slide. While the
-    // workbench is open the source only changes through this
-    // component, and every genuine outside change (layout, split,
-    // undo, redo) explicitly drops the draft to null; a slide
-    // switch changes the index. So a draft for the current slide
-    // is never replaced by the chunk's echo — that echo is a
-    // trimmed/guard-padded variant of the exact user text, and
-    // syncing against it ate the newline and the space after a
-    // bullet dash typed at the end of the last line, gluing
-    // "- Gamma point three\n- Delta" into one line.
-    if (draft?.index === safeIndex) return;
-    setDraft({ index: safeIndex, text: chunk.raw });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chunk?.raw, safeIndex]);
 
   /** Emit a whole-source change, recording undo. `burst` coalesces
    *  typing; discrete actions pass null and always record. */
@@ -198,25 +192,27 @@ export function SlideWorkbench({
       e.preventDefault();
       e.stopPropagation();
     }
-    const el = (e.target as HTMLElement).closest(
-      "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption,.slide-subtitle",
-    );
-    const text = el?.textContent?.trim().replace(/\s+/g, " ");
     const ta = textareaRef.current;
-    if (!el || !text || !ta) return;
-    let at = findBlockOffset(draftText, text);
-    if (at < 0) return;
-    // Paragraphs (the title slide's subtitle included) map the
-    // click point itself, not just the block start: the caret
-    // lands on the subtitle's own Markdown line, at the clicked
-    // character, instead of wherever a previous click left it.
+    if (!ta) return;
+    // First choice: the clicked text node itself. Its text
+    // identifies the block exactly — a subtitle click carries the
+    // subtitle's node, so the caret lands on the subtitle's
+    // Markdown line. Element lookup is the fallback for browsers
+    // without caretRangeFromPoint; a container element's text can
+    // start with the title and misplace the caret there.
+    let at = -1;
     const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
-    if (range && el.contains(range.startContainer) && el.closest("p,.slide-subtitle")) {
-      const before = document.createRange();
-      before.selectNodeContents(el);
-      before.setEnd(range.startContainer, range.startOffset);
-      const prefix = before.toString().replace(/\s+/g, " ").length;
-      at = Math.min(at + prefix, draftText.length);
+    if (range && range.startContainer.nodeType === Node.TEXT_NODE) {
+      at = clickTextOffset(draftText, range.startContainer.textContent ?? "", range.startOffset);
+    }
+    if (at < 0) {
+      const el = (e.target as HTMLElement).closest(
+        "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption,.slide-subtitle",
+      );
+      const text = el?.textContent?.trim().replace(/\s+/g, " ");
+      if (!el || !text) return;
+      at = findBlockOffset(draftText, text);
+      if (at < 0) return;
     }
     ta.focus();
     // Caret only, no selection: typing after a click inserts at
@@ -253,6 +249,10 @@ export function SlideWorkbench({
               {directive && directive !== "auto" ? directive : `auto · ${autoClassified.layout}`}
               {long ? " · too long for 16:9" : ""}
               <span className="hidden sm:inline"> · {proseStats(source).words} words</span>
+              {/* Build stamp: preview validation reads this first,
+                  so a stale deployment can never pass as the
+                  current head again. */}
+              <span> · build wb-2026-12-22-r3</span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:ml-auto">

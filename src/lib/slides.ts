@@ -434,10 +434,34 @@ export function findBlockOffset(raw: string, renderedText: string): number {
   const tries = [needle, needle.split(" ").slice(0, 4).join(" "), needle.split(" ")[0]];
   for (const t of tries) {
     if (!t) continue;
-    const at = flat.indexOf(t);
-    if (at >= 0) return map[at];
+    // Word-boundary match: a bare substring search finds "not"
+    // inside "<!-- note: … -->" and lands the caret in a comment.
+    let from = 0;
+    for (;;) {
+      const at = flat.indexOf(t, from);
+      if (at < 0) break;
+      const before = at === 0 ? " " : flat[at - 1];
+      const after = at + t.length >= flat.length ? " " : flat[at + t.length];
+      if (/[\s#>\-*+|]/.test(before) && /[\s.,;:!?)\]]/.test(after)) return map[at];
+      from = at + 1;
+    }
   }
   return -1;
+}
+
+/** Caret offset for a click inside one rendered text node (from
+ *  caretRangeFromPoint): the node's own text identifies the block
+ *  — a subtitle click carries the subtitle's text node, never the
+ *  title's — and the click offset inside the node carries over.
+ *  Element-based lookup alone can land on a container whose text
+ *  starts with the title, which put subtitle clicks on the title
+ *  line. Returns -1 when the node text is not in the raw slide. */
+export function clickTextOffset(raw: string, nodeText: string, nodeOffset: number): number {
+  const lead = nodeText.length - nodeText.trimStart().length;
+  const at = findBlockOffset(raw, nodeText);
+  if (at < 0) return -1;
+  const within = Math.max(0, Math.min(nodeOffset - lead, nodeText.trim().length));
+  return Math.min(at + within, raw.length);
 }
 
 /** Write or remove the layout directive inside one slide chunk.
