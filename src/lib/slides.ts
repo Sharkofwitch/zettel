@@ -364,6 +364,34 @@ export function replaceSlideChunk(source: string, index: number, nextRaw: string
   return source.slice(0, chunk.start) + raw + source.slice(chunk.end);
 }
 
+/** Should the workbench draft be replaced by the chunk's raw text?
+ *  Only for a genuine outside change (layout, split, undo, slide
+ *  switch). The echo of the user's own typing never replaces the
+ *  draft — in particular not a whitespace-only variant of it: the
+ *  separator guard appends blank lines to the stored chunk, and
+ *  a draft ending in "- " (bullet just started) must keep its
+ *  trailing space, or the next characters glue onto the dash
+ *  ("-Delta"). Exact user text wins over trimmed chunk text. */
+export function chunkDraftSync(
+  draftText: string,
+  chunkRaw: string,
+  emittedRaw: string | null,
+): boolean {
+  if (draftText === chunkRaw) return false;
+  if (emittedRaw !== null && emittedRaw === chunkRaw) return false;
+  // Guard-only difference: stored chunk is the draft plus the
+  // separator guard's blank lines (or the reverse after a sync).
+  if (chunkRaw.startsWith(draftText) && chunkRaw.slice(draftText.length).trim() === "")
+    return false;
+  if (draftText.startsWith(chunkRaw) && draftText.slice(chunkRaw.length).trim() === "")
+    return false;
+  // Whitespace-only difference (trailing space after a bullet
+  // dash, trailing blank lines): never overwrite exact user text
+  // with a trimmed variant.
+  if (draftText.trimEnd() === chunkRaw.trimEnd()) return false;
+  return true;
+}
+
 /** Which slide chunk a character offset falls into — used to open
  *  the workbench on the first slide of a just-inserted starter,
  *  wherever in the note it landed. Offsets inside a separator
