@@ -364,34 +364,6 @@ export function replaceSlideChunk(source: string, index: number, nextRaw: string
   return source.slice(0, chunk.start) + raw + source.slice(chunk.end);
 }
 
-/** Should the workbench draft be replaced by the chunk's raw text?
- *  Only for a genuine outside change (layout, split, undo, slide
- *  switch). The echo of the user's own typing never replaces the
- *  draft — in particular not a whitespace-only variant of it: the
- *  separator guard appends blank lines to the stored chunk, and
- *  a draft ending in "- " (bullet just started) must keep its
- *  trailing space, or the next characters glue onto the dash
- *  ("-Delta"). Exact user text wins over trimmed chunk text. */
-export function chunkDraftSync(
-  draftText: string,
-  chunkRaw: string,
-  emittedRaw: string | null,
-): boolean {
-  if (draftText === chunkRaw) return false;
-  if (emittedRaw !== null && emittedRaw === chunkRaw) return false;
-  // Guard-only difference: stored chunk is the draft plus the
-  // separator guard's blank lines (or the reverse after a sync).
-  if (chunkRaw.startsWith(draftText) && chunkRaw.slice(draftText.length).trim() === "")
-    return false;
-  if (draftText.startsWith(chunkRaw) && draftText.slice(chunkRaw.length).trim() === "")
-    return false;
-  // Whitespace-only difference (trailing space after a bullet
-  // dash, trailing blank lines): never overwrite exact user text
-  // with a trimmed variant.
-  if (draftText.trimEnd() === chunkRaw.trimEnd()) return false;
-  return true;
-}
-
 /** Which slide chunk a character offset falls into — used to open
  *  the workbench on the first slide of a just-inserted starter,
  *  wherever in the note it landed. Offsets inside a separator
@@ -462,6 +434,35 @@ export function clickTextOffset(raw: string, nodeText: string, nodeOffset: numbe
   if (at < 0) return -1;
   const within = Math.max(0, Math.min(nodeOffset - lead, nodeText.trim().length));
   return Math.min(at + within, raw.length);
+}
+
+/** Caret offset for a click on one rendered block element. The
+ *  block's own text identifies the Markdown line — a subtitle
+ *  block maps to the subtitle line even though the title comes
+ *  first in the raw chunk. The clicked text node only refines
+ *  the offset when it actually belongs to that block; a caret
+ *  range pointing at another block (the title, under the slide's
+ *  scale transform) must not move the caret there. Returns -1
+ *  when the block text is not in the raw slide. */
+export function blockClickOffset(
+  raw: string,
+  blockText: string,
+  nodeText: string | null,
+  nodeOffset: number | null,
+): number {
+  const at = findBlockOffset(raw, blockText);
+  if (at < 0) return -1;
+  if (nodeText !== null && nodeOffset !== null && nodeOffset <= nodeText.length) {
+    const flatBlock = blockText.trim().replace(/\s+/g, " ");
+    const flatNode = nodeText.trim().replace(/\s+/g, " ");
+    const nodeAt = flatNode ? flatBlock.indexOf(flatNode) : -1;
+    if (nodeAt >= 0) {
+      const lead = nodeText.length - nodeText.trimStart().length;
+      const within = Math.max(0, Math.min(nodeOffset - lead, flatNode.length));
+      return Math.min(at + nodeAt + within, raw.length);
+    }
+  }
+  return at;
 }
 
 /** Write or remove the layout directive inside one slide chunk.

@@ -8,8 +8,8 @@ import {
   type SlideLayoutName,
 } from "@/lib/slide-layout";
 import {
+  blockClickOffset,
   clickTextOffset,
-  findBlockOffset,
   replaceSlideChunk,
   setChunkLayout,
   slideSourceChunks,
@@ -63,40 +63,50 @@ export function SlideWorkbench({
   const safeIndex = Math.min(Math.max(index, 0), Math.max(chunks.length - 1, 0));
   const chunk = chunks[safeIndex];
 
-  /* Controlled draft, synced from outside only. The textarea used
-     to be uncontrolled (defaultValue + remount key): after a split
-     or an undo the chunk changed under it while the textarea kept
-     showing the old text, and the next keystroke wrote that stale
-     text back over the new chunk. Now the draft is state; edits
-     emit through onChange, and any chunk change that is not the
-     echo of our own last emission (layout, split, undo, slide
-     switch) replaces the draft. */
-  const [draft, setDraft] = useState<{ index: number; text: string } | null>(null);
-  const emittedChunkRef = useRef<string | null>(null);
-  // The typed draft is authoritative for its slide, derived
-  // purely: no sync effect ever writes the chunk's echo back over
-  // it. That echo is a trimmed/guard-padded variant of the exact
-  // user text, and syncing against it ate the newline and the
-  // space after a bullet dash typed at the end of the last line,
-  // gluing "- Gamma point three\n- Delta" into one line. Genuine
-  // outside changes (layout, split, undo, redo) drop the draft to
-  // null explicitly; a slide switch changes the index, so the
-  // fallback below shows that slide's chunk.
-  const draftText = draft && draft.index === safeIndex ? draft.text : (chunk?.raw ?? "");
+  /* The Markdown textarea is uncontrolled: while typing, the DOM
+     value is the single source of truth and every keystroke
+     commits through onChange, but nothing ever echoes back into
+     the textarea. A controlled value made typing depend on the
+     echo round-trip (draft state -> parent source -> chunk ->
+     prop), and in the device browser that round-trip ate exactly
+     the whitespace keystrokes at the end of the last line —
+     Enter, then "- Delta" glued onto "- Gamma point three" as
+     "three-Delta" — even with the draft derived purely and no
+     sync effect. Uncontrolled removes the echo entirely: React
+     never sets the value, so no restore can trim, glue or move
+     the caret. Genuine outside changes (layout, split, undo,
+     redo) remount the textarea via the nonce in its key, with
+     focus and caret restored when it had them; a slide switch
+     remounts via the index in the key. Typed text is already
+     committed to the source on every keystroke, so remounting
+     never loses it. */
+  const [externalNonce, setExternalNonce] = useState(0);
+  const pendingFocusRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const caret = pendingFocusRef.current;
+    if (caret === null) return;
+    pendingFocusRef.current = null;
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.focus();
+    const at = Math.min(caret, ta.value.length);
+    ta.setSelectionRange(at, at);
+  }, [externalNonce]);
 
   /** Emit a whole-source change, recording undo. `burst` coalesces
-   *  typing; discrete actions pass null and always record. */
-  const emit = (next: string, burst: string | null, syncDraft = false) => {
+   *  typing; discrete actions pass null and always record.
+   *  `external` rewrites the chunk itself (layout, split, undo):
+   *  the textarea remounts on the new chunk text. */
+  const emit = (next: string, burst: string | null, external = false) => {
     if (next === sourceRef.current) return;
     setHistory((h) => recordEdit(h, sourceRef.current, burst, Date.now()));
-    if (syncDraft) {
-      // Layout/split rewrite the chunk itself: drop the draft so
-      // the textarea shows the new chunk text, directive included.
-      emittedChunkRef.current = null;
-      setDraft(null);
-    } else {
-      const nextChunk = slideSourceChunks(next)[safeIndex];
-      emittedChunkRef.current = nextChunk?.raw ?? null;
+    if (external) {
+      const ta = textareaRef.current;
+      if (ta && document.activeElement === ta) {
+        pendingFocusRef.current = ta.selectionStart ?? ta.value.length;
+      }
+      setExternalNonce((n) => n + 1);
     }
     onChange(next);
   };
@@ -105,17 +115,66 @@ export function SlideWorkbench({
     const step = undoEdit(historyRef.current, sourceRef.current);
     if (!step) return;
     setHistory(step.history);
-    emittedChunkRef.current = null;
-    setDraft(null);
+    const ta = textareaRef.current;
+    if (ta && document.activeElement === ta) {
+      pendingFocusRef.current = ta.selectionStart ?? ta.value.length;
+    }
+    setExternalNonce((n) => n + 1);
     onChange(step.source);
   };
   const redo = () => {
     const step = redoEdit(historyRef.current, sourceRef.current);
     if (!step) return;
     setHistory(step.history);
-    emittedChunkRef.current = null;
-    setDraft(null);
+    const ta = textareaRef.current;
+    if (ta && document.activeElement === ta) {
+      pendingFocusRef.current = ta.selectionStart ?? ta.value.length;
+    }
+    setExternalNonce((n) => n + 1);
     onChange(step.source);
+  };
+
+  /** Commit the textarea's current value as this slide's chunk. */
+  const commitValue = (value: string) => {
+    emit(replaceSlideChunk(sourceRef.current, safeIndex, value), `type:${safeIndex}`);
+  };
+
+  /* Enter and Space insert deterministically. Their native
+     insertion is the one part of typing that depends on the
+     browser's key-event default action, and in the device
+     browser that default never landed: the newline and the
+     space after a bullet dash vanished while every letter
+     arrived. Handling the keydown here makes both keystrokes
+     plain text insertion — execCommand keeps the native undo
+     stack and fires the input event that commits; the fallback
+     commits directly. IME composition is left alone. */
+  const insertAtCaret = (text: string) => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.focus();
+    let inserted = false;
+    try {
+      inserted = document.execCommand("insertText", false, text);
+    } catch {
+      inserted = false;
+    }
+    if (!inserted) {
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? start;
+      ta.setRangeText(text, start, end, "end");
+      ta.setSelectionRange(start + text.length, start + text.length);
+      commitValue(ta.value);
+    }
+  };
+  const onTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      insertAtCaret("\n");
+    } else if (e.key === " ") {
+      e.preventDefault();
+      insertAtCaret(" ");
+    }
   };
   const slide = slides[Math.min(safeIndex, slides.length - 1)];
   const candidates = useMemo(
@@ -159,8 +218,9 @@ export function SlideWorkbench({
   if (!chunk || !slide || !autoClassified) return null;
 
   const chooseLayout = (layout: SlideLayoutName | "auto") => {
+    const current = textareaRef.current?.value ?? chunk.raw;
     emit(
-      replaceSlideChunk(source, safeIndex, setChunkLayout(chunk.raw, chunk.mode, layout)),
+      replaceSlideChunk(source, safeIndex, setChunkLayout(current, chunk.mode, layout)),
       null,
       true,
     );
@@ -168,10 +228,11 @@ export function SlideWorkbench({
 
   const splitAtCursor = () => {
     const ta = textareaRef.current;
-    const at = ta?.selectionStart ?? draftText.length;
+    const current = ta?.value ?? chunk.raw;
+    const at = ta?.selectionStart ?? current.length;
     const insert = chunk.mode === "titles" ? "\n\n## New slide\n\n" : "\n\n---\n\n## New slide\n\n";
     emit(
-      replaceSlideChunk(source, safeIndex, draftText.slice(0, at) + insert + draftText.slice(at)),
+      replaceSlideChunk(source, safeIndex, current.slice(0, at) + insert + current.slice(at)),
       null,
       true,
     );
@@ -194,26 +255,36 @@ export function SlideWorkbench({
     }
     const ta = textareaRef.current;
     if (!ta) return;
-    // First choice: the clicked text node itself. Its text
-    // identifies the block exactly — a subtitle click carries the
-    // subtitle's node, so the caret lands on the subtitle's
-    // Markdown line. Element lookup is the fallback for browsers
-    // without caretRangeFromPoint; a container element's text can
-    // start with the title and misplace the caret there.
+    // The hit-tested block element identifies what was clicked;
+    // caretRangeFromPoint only refines the offset inside that
+    // block. It used to take precedence, and under the slide's
+    // scale transform it returned the title's text node for a
+    // subtitle click, landing the caret in the title line. The
+    // block element comes from the browser's own hit test, so a
+    // subtitle click carries the subtitle block; a caret range
+    // pointing outside it is ignored.
+    const raw = ta.value;
     let at = -1;
+    const blockEl = (e.target as HTMLElement).closest(
+      "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption,.slide-subtitle",
+    );
     const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
-    if (range && range.startContainer.nodeType === Node.TEXT_NODE) {
-      at = clickTextOffset(draftText, range.startContainer.textContent ?? "", range.startOffset);
-    }
-    if (at < 0) {
-      const el = (e.target as HTMLElement).closest(
-        "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption,.slide-subtitle",
+    const node = range?.startContainer;
+    if (blockEl) {
+      const blockText = blockEl.textContent?.trim().replace(/\s+/g, " ") ?? "";
+      if (!blockText) return;
+      const nodeInBlock =
+        node && node.nodeType === Node.TEXT_NODE && blockEl.contains(node) ? node : null;
+      at = blockClickOffset(
+        raw,
+        blockText,
+        nodeInBlock ? (nodeInBlock.textContent ?? "") : null,
+        nodeInBlock ? (range?.startOffset ?? null) : null,
       );
-      const text = el?.textContent?.trim().replace(/\s+/g, " ");
-      if (!el || !text) return;
-      at = findBlockOffset(draftText, text);
-      if (at < 0) return;
+    } else if (node && node.nodeType === Node.TEXT_NODE) {
+      at = clickTextOffset(raw, node.textContent ?? "", range?.startOffset ?? 0);
     }
+    if (at < 0) return;
     ta.focus();
     // Caret only, no selection: typing after a click inserts at
     // the block instead of replacing the whole line.
@@ -252,7 +323,7 @@ export function SlideWorkbench({
               {/* Build stamp: preview validation reads this first,
                   so a stale deployment can never pass as the
                   current head again. */}
-              <span> · build wb-2026-12-22-r3</span>
+              <span> · build wb-2026-12-22-r4</span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
@@ -372,13 +443,14 @@ export function SlideWorkbench({
           </label>
           <textarea
             id="slide-workbench-markdown"
+            key={`${safeIndex}:${externalNonce}`}
             ref={textareaRef}
-            value={draftText}
-            onChange={(e) => {
-              setDraft({ index: safeIndex, text: e.target.value });
-              emit(replaceSlideChunk(source, safeIndex, e.target.value), `type:${safeIndex}`);
-            }}
+            defaultValue={chunk.raw}
+            onChange={(e) => commitValue(e.target.value)}
+            onKeyDown={onTextareaKeyDown}
             spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
             aria-label={`Markdown of slide ${safeIndex + 1}`}
             style={{ fontVariantLigatures: "none" }}
             className="scroll-clean h-56 w-full resize-y rounded-2xl border border-border bg-surface px-4 py-3 font-mono text-[13px] leading-5 outline-none focus:border-primary/50"

@@ -14,7 +14,7 @@ import {
 } from "./image-syntax";
 import { classifySlide, layoutCandidates } from "./slide-layout";
 import {
-  chunkDraftSync,
+  blockClickOffset,
   clickTextOffset,
   findBlockOffset,
   replaceSlideChunk,
@@ -288,29 +288,22 @@ describe("slide source chunks", () => {
       draft += ch;
       source = replaceSlideChunk(source, 1, draft);
       const chunk = slideSourceChunks(source)[1];
-      // Draft-sync decision at every keystroke: the echo of own
-      // typing (guard blank lines, trailing space) never replaces
-      // the draft.
-      expect(chunkDraftSync(draft, chunk.raw, chunk.raw)).toBe(false);
-      expect(chunkDraftSync(draft, chunk.raw.trimEnd(), null)).toBe(false);
+      // The stored chunk is the exact typed text plus at most
+      // the separator guard's blank lines.
       expect(chunk.raw.startsWith(draft)).toBe(true);
     }
     expect(source).toContain("- Delta appended point");
     expect(source).not.toContain("-Delta");
     expect(slideSourceChunks(source)).toHaveLength(3);
-    // A genuine outside change still syncs.
-    expect(chunkDraftSync(draft, "## Other\n\nChanged.\n\n", null)).toBe(true);
-    expect(chunkDraftSync("- Delta", "- Delta\n\n", null)).toBe(false);
-    expect(chunkDraftSync("- ", "-\n\n", null)).toBe(false);
   });
 
   // Regression: caret at the end of the last existing line,
   // Enter, then a bullet typed char by char. The newline and the
-  // space after the dash were trimmed by draft sync, gluing
-  // "- Gamma point three-Delta appended point" onto one line.
-  // The typed draft is authoritative; neither the guard-padded
-  // chunk nor a trimmed echo of it may replace the draft at any
-  // keystroke of this sequence.
+  // space after the dash were eaten in the device browser,
+  // gluing "- Gamma point three-Delta appended point" onto one
+  // line. The chunk replacement itself must preserve both at
+  // every keystroke; the textarea is uncontrolled and Enter /
+  // Space insert deterministically, so nothing echoes back.
   test("Enter at end of last line then bullet keeps newline and dash space", () => {
     let source =
       "# Title\n\nSub\n\n---\n\n## Key points\n\n- Alpha point one\n- Beta point two\n- Gamma point three\n\n---\n\n## Next\n\nBody.\n";
@@ -321,9 +314,6 @@ describe("slide source chunks", () => {
       caret++;
       source = replaceSlideChunk(source, 1, draft);
       const chunk = slideSourceChunks(source)[1];
-      expect(chunkDraftSync(draft, chunk.raw, chunk.raw)).toBe(false);
-      expect(chunkDraftSync(draft, chunk.raw, null)).toBe(false);
-      expect(chunkDraftSync(draft, chunk.raw.trimEnd(), null)).toBe(false);
     }
     expect(draft).toContain("- Gamma point three\n- Delta appended point");
     expect(source).toContain("- Gamma point three\n- Delta appended point");
@@ -373,33 +363,58 @@ describe("slide source chunks", () => {
   });
 
   // Deterministic simulation of the actual workbench handlers:
-  // textarea onChange sets the draft and emits
-  // replaceSlideChunk(source, index, value); the parent stores
-  // the emitted source verbatim (setText identity); the textarea
-  // value is derived as draft-if-same-index else chunk.raw, with
-  // no sync effect. Typing Enter + a bullet char by char at the
-  // end of the last line must keep both lines, at every keystroke.
+  // the textarea is uncontrolled — its DOM value is the typed
+  // text, onChange commits replaceSlideChunk(source, index,
+  // value), the parent stores the emitted source verbatim
+  // (setText identity), and nothing echoes back into the
+  // textarea. Enter and Space insert through the keydown
+  // handler. Typing Enter + a bullet char by char at the end of
+  // the last line must keep both lines, at every keystroke.
   test("workbench handler simulation keeps Enter + bullet lines", () => {
     let source =
       "# Test Talk Delta\n\nA subtitle for the title slide\n\n---\n\n## Key points\n\n- Alpha point one\n- Beta point two\n- Gamma point three\n\n---\n\n## Next\n\nBody.\n";
     const index = 1;
-    let draft: { index: number; text: string } | null = null;
-    const draftText = () =>
-      draft && draft.index === index ? draft.text : slideSourceChunks(source)[index].raw;
-    let caret = draftText().indexOf("- Gamma point three") + "- Gamma point three".length;
+    // Uncontrolled DOM value, initialised from the chunk once.
+    let domValue = slideSourceChunks(source)[index].raw;
+    let caret = domValue.indexOf("- Gamma point three") + "- Gamma point three".length;
     for (const ch of "\n- Delta appended point") {
-      const value = draftText().slice(0, caret) + ch + draftText().slice(caret);
+      domValue = domValue.slice(0, caret) + ch + domValue.slice(caret);
       caret++;
-      draft = { index, text: value };
-      source = replaceSlideChunk(source, index, value);
-      // The textarea keeps showing the exact typed text.
-      expect(draftText()).toBe(value);
+      source = replaceSlideChunk(source, index, domValue);
+      // The stored chunk starts with the exact typed text; only
+      // the separator guard may add blank lines after it.
+      expect(slideSourceChunks(source)[index].raw.startsWith(domValue)).toBe(true);
     }
-    expect(draftText()).toContain("- Gamma point three\n- Delta appended point");
+    expect(domValue).toContain("- Gamma point three\n- Delta appended point");
     expect(source).toContain("- Gamma point three\n- Delta appended point");
     expect(source).not.toContain("three-Delta");
     expect(slideSourceChunks(source)).toHaveLength(3);
     expect(slideSourceChunks(source)[2].raw).toContain("## Next");
+  });
+
+  // The workbench click handler trusts the hit-tested block
+  // element; the clicked text node only refines the offset when
+  // it belongs to that block. A caret range pointing at the
+  // title must not move a subtitle click into the title line.
+  test("blockClickOffset trusts the block, not a stray caret node", () => {
+    const title =
+      "# Test Talk Epsilon\n\nA subtitle for the title slide\n\n<!-- note: welcome everyone -->\n\n";
+    const sub = blockClickOffset(title, "A subtitle for the title slide", null, null);
+    expect(title.slice(sub)).toStartWith("A subtitle for the title slide");
+    // Stray node from the title block: ignored, subtitle line wins.
+    const stray = blockClickOffset(title, "A subtitle for the title slide", "Test Talk Epsilon", 8);
+    expect(title.slice(stray)).toStartWith("A subtitle for the title slide");
+    // Node inside the subtitle refines the offset within the line.
+    const refined = blockClickOffset(
+      title,
+      "A subtitle for the title slide",
+      "A subtitle for the title slide",
+      2,
+    );
+    expect(title.slice(refined)).toStartWith("subtitle for the title slide");
+    const head = blockClickOffset(title, "Test Talk Epsilon", "Test Talk Epsilon", 0);
+    expect(title.slice(head)).toStartWith("Test Talk Epsilon");
+    expect(blockClickOffset(title, "not on this slide", null, null)).toBe(-1);
   });
 
   test("layout directive writes, replaces and removes cleanly", () => {
