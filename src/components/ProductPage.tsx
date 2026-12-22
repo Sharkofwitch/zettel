@@ -566,9 +566,9 @@ const CSS = `
 .pf-form-layer table{width:100%;border-collapse:collapse;font-size:13px}
 .pf-form-layer td{border-top:1px solid #ddd0b6;padding:6px 2px;color:#574d3d}
 .pf-form-layer td:last-child{text-align:right;font-family:var(--pf-mono);color:#1c1914}
-.pf-learn-card{position:absolute;width:180px;height:272px;border-radius:16px;padding:20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
+.pf-learn-card{position:absolute;width:154px;height:272px;border-radius:16px;padding:44px 16px 16px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
 .pf-learn-card .pf-no{font-family:var(--pf-serif);font-style:italic;color:#a87f24;font-size:17px}
-.pf-learn-card h4{font-family:var(--pf-serif);font-size:23px;line-height:1.12;margin:10px 0 8px}
+.pf-learn-card h4{font-family:var(--pf-serif);font-size:20px;line-height:1.12;margin:10px 0 8px}
 .pf-learn-card p{font-size:12.5px;line-height:1.55;color:#766b59;margin:0}
 .pf-learn-card .pf-mini{margin-top:auto;font-family:var(--pf-mono);font-size:11px;line-height:1.75;color:#574d3d;
   border-top:1px solid #ddd0b6;padding-top:10px;white-space:pre-line}
@@ -953,13 +953,13 @@ export function ProductPage() {
         card.style.top = "50%";
         place(
           card,
-          t * 872 * spread * learnO,
-          (Math.abs(t) * 110 - 18) * learnO + (1 - enter) * 80,
-          (90 - Math.abs(t) * 170) * learnO,
-          -7,
-          t * 30,
-          t * 7,
-          1 - Math.abs(t) * 0.22,
+          t * 1024 * spread * learnO,
+          (Math.abs(t) * 72 - 14) * learnO + (1 - enter) * 80,
+          (46 - Math.abs(t) * 56) * learnO,
+          -6,
+          t * 20,
+          t * 4,
+          1 - Math.abs(t) * 0.14,
           Math.min(learnO, enter),
         );
         card.querySelectorAll<HTMLElement>("p,.pf-mini").forEach((el) => {
