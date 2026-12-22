@@ -112,11 +112,16 @@ export type Slide = {
   /** Raw chunk, metadata included — the classification input. */
   raw: string;
   classified: ClassifiedSlide;
+  /** Exact source range of this slide in the note, when known. */
+  sourceStart?: number;
+  sourceEnd?: number;
+  sourceMode?: SlideSourceMode;
 };
 
 export function splitSlides(source: string, autoLayout = true): Slide[] {
   const titlesChunks = titlesDeckChunks(source);
   if (titlesChunks) {
+    const ranges = slideSourceChunks(source);
     return titlesChunks.map((raw, i) => {
       const classified = classifySlide(raw, autoLayout);
       return {
@@ -128,6 +133,9 @@ export function splitSlides(source: string, autoLayout = true): Slide[] {
         notes: classified.notes,
         raw,
         classified,
+        sourceStart: ranges[i]?.start,
+        sourceEnd: ranges[i]?.end,
+        sourceMode: ranges[i]?.mode,
       };
     });
   }
@@ -181,6 +189,7 @@ export function splitSlides(source: string, autoLayout = true): Slide[] {
   }
   if (!raws.length) raws = [source.trim() || "# Untitled"];
 
+  const ranges = slideSourceChunks(source);
   return raws.map((raw, i) => {
     const classified = classifySlide(raw, autoLayout);
     const title =
@@ -193,8 +202,291 @@ export function splitSlides(source: string, autoLayout = true): Slide[] {
       notes: classified.notes,
       raw,
       classified,
+      sourceStart: ranges[i]?.start,
+      sourceEnd: ranges[i]?.end,
+      sourceMode: ranges[i]?.mode,
     };
   });
+}
+
+export type SlideSourceMode = "breaks" | "headings" | "titles" | "single";
+
+export type SlideSourceChunk = {
+  index: number;
+  /** Character offsets into the full note source. */
+  start: number;
+  end: number;
+  /** Exact Markdown of this slide, directives and notes included. */
+  raw: string;
+  /** Text between the previous chunk and this one (a --- line,
+   *  the titles directive, blank lines) — never edited here. */
+  separatorBefore: string;
+  mode: SlideSourceMode;
+};
+
+function lineOffsets(source: string): { lines: string[]; starts: number[] } {
+  const lines = source.split("\n");
+  const starts: number[] = [];
+  let at = 0;
+  for (const line of lines) {
+    starts.push(at);
+    at += line.length + 1;
+  }
+  return { lines, starts };
+}
+
+function breakLineIndexes(lines: string[]): number[] {
+  const out: number[] = [];
+  let inFence = false;
+  lines.forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const isBreak =
+      !inFence &&
+      /^\s*---\s*$/.test(line) &&
+      !(i > 0 && lines[i - 1].trim() !== "" && !/^\s*(#|>|[-*+]|\d+\.|\|)/.test(lines[i - 1]));
+    if (isBreak) out.push(i);
+  });
+  return out;
+}
+
+function headingLineIndexes(lines: string[], fromLine = 0): number[] {
+  const out: number[] = [];
+  let inFence = false;
+  lines.forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    if (i >= fromLine && !inFence && /^#{1,2}\s+/.test(line)) out.push(i);
+  });
+  return out;
+}
+
+/** Stable source ranges for every slide, in splitSlides order.
+ *  Replacing one chunk's raw text leaves every other byte of the
+ *  note untouched — separators, other slides, trailing blanks. */
+export function slideSourceChunks(source: string): SlideSourceChunk[] {
+  const { lines, starts } = lineOffsets(source);
+  const endOfLine = (i: number) => (i + 1 < lines.length ? starts[i + 1] : source.length);
+  const mk = (
+    ranges: { startLine: number; endLine: number }[],
+    mode: SlideSourceMode,
+  ): SlideSourceChunk[] =>
+    ranges.map((r, index) => {
+      const start = starts[r.startLine] ?? source.length;
+      const end = r.endLine > r.startLine ? endOfLine(r.endLine - 1) : start;
+      const prevEnd =
+        index === 0
+          ? 0
+          : (() => {
+              const prev = ranges[index - 1];
+              return prev.endLine > prev.startLine
+                ? endOfLine(prev.endLine - 1)
+                : starts[prev.startLine];
+            })();
+      return {
+        index,
+        start,
+        end,
+        raw: source.slice(start, end),
+        separatorBefore: source.slice(prevEnd, start),
+        mode,
+      };
+    });
+
+  if (hasTitlesDirective(source)) {
+    const directiveLine = lines.findIndex((l) => /^\s*<!--\s*slides:\s*titles\s*-->\s*$/.test(l));
+    const headings = headingLineIndexes(lines, directiveLine + 1);
+    if (headings.length) {
+      const ranges: { startLine: number; endLine: number }[] = [];
+      const preambleStart = directiveLine + 1;
+      if (lines.slice(preambleStart, headings[0]).join("\n").trim() !== "") {
+        ranges.push({ startLine: preambleStart, endLine: headings[0] });
+      }
+      headings.forEach((h, i) => {
+        ranges.push({ startLine: h, endLine: headings[i + 1] ?? lines.length });
+      });
+      return mk(ranges, "titles");
+    }
+  }
+
+  const breaks = breakLineIndexes(lines);
+  if (breaks.length) {
+    const startsL = [0, ...breaks.map((b) => b + 1)];
+    const endsL = [...breaks, lines.length];
+    const ranges = startsL
+      .map((startLine, i) => ({ startLine, endLine: endsL[i], i }))
+      .filter(
+        (r) =>
+          lines.slice(r.startLine, r.endLine).join("\n").trim() !== "" ||
+          (r.i > 0 && r.i < startsL.length - 1),
+      )
+      .map(({ startLine, endLine }) => ({ startLine, endLine }));
+    return mk(ranges.length ? ranges : [{ startLine: 0, endLine: lines.length }], "breaks");
+  }
+
+  const headings = headingLineIndexes(lines);
+  if (
+    headings.length > 1 ||
+    (headings.length === 1 && lines.slice(0, headings[0]).join("\n").trim() !== "")
+  ) {
+    const ranges: { startLine: number; endLine: number }[] = [];
+    if (headings[0] > 0 && lines.slice(0, headings[0]).join("\n").trim() !== "") {
+      ranges.push({ startLine: 0, endLine: headings[0] });
+    }
+    headings.forEach((h, i) => {
+      ranges.push({ startLine: h, endLine: headings[i + 1] ?? lines.length });
+    });
+    if (ranges.length > 1) return mk(ranges, "headings");
+  }
+
+  return mk([{ startLine: 0, endLine: lines.length }], "single");
+}
+
+/** Replace exactly one slide chunk; everything outside its range
+ *  stays byte-for-byte identical.
+ *
+ *  Separator guard: the chunk range ends where the next separator
+ *  (a --- line, or the next heading) begins, and the chunk's own
+ *  trailing blank line is part of the editable text. Without a
+ *  guard, appending at the end of the chunk — or select-all and
+ *  retype without a trailing newline — glues the last edited line
+ *  onto the separator: "text---" is no break at all, and a text
+ *  line directly above --- turns it into a setext heading underline.
+ *  Either way the following slides silently merge into this one.
+ *  So whenever anything follows the chunk, the replacement is
+ *  terminated with a blank line; the separator and every later
+ *  slide survive any edit of this chunk, paste included. */
+export function replaceSlideChunk(source: string, index: number, nextRaw: string): string {
+  const chunk = slideSourceChunks(source)[index];
+  if (!chunk) return source;
+  let raw = nextRaw;
+  if (chunk.end < source.length && !raw.endsWith("\n\n")) {
+    raw += raw.endsWith("\n") ? "\n" : "\n\n";
+  }
+  return source.slice(0, chunk.start) + raw + source.slice(chunk.end);
+}
+
+/** Which slide chunk a character offset falls into — used to open
+ *  the workbench on the first slide of a just-inserted starter,
+ *  wherever in the note it landed. Offsets inside a separator
+ *  belong to the slide after it. */
+export function slideIndexAtOffset(source: string, offset: number): number {
+  const chunks = slideSourceChunks(source);
+  let found = 0;
+  chunks.forEach((c, i) => {
+    if (offset >= c.start - c.separatorBefore.length) found = i;
+  });
+  return Math.min(found, Math.max(chunks.length - 1, 0));
+}
+
+/** Find where a rendered block's text lives in the slide's raw
+ *  Markdown, for click-to-edit. Rendered text has whitespace
+ *  collapsed and markup stripped, so the search runs on a
+ *  whitespace-collapsed copy with an index map back to raw
+ *  offsets — searching the collapsed string and using its index
+ *  in the raw text lands the caret lines away from the block.
+ *  Returns -1 when nothing matches. */
+export function findBlockOffset(raw: string, renderedText: string): number {
+  const needle = renderedText.trim().replace(/\s+/g, " ").slice(0, 48);
+  if (!needle) return -1;
+  let flat = "";
+  const map: number[] = [];
+  let pendingSpace = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (/\s/.test(raw[i])) {
+      if (flat && pendingSpace < 0) pendingSpace = i;
+    } else {
+      if (pendingSpace >= 0) {
+        flat += " ";
+        map.push(pendingSpace);
+        pendingSpace = -1;
+      }
+      flat += raw[i];
+      map.push(i);
+    }
+  }
+  const tries = [needle, needle.split(" ").slice(0, 4).join(" "), needle.split(" ")[0]];
+  for (const t of tries) {
+    if (!t) continue;
+    // Word-boundary match: a bare substring search finds "not"
+    // inside "<!-- note: … -->" and lands the caret in a comment.
+    let from = 0;
+    for (;;) {
+      const at = flat.indexOf(t, from);
+      if (at < 0) break;
+      const before = at === 0 ? " " : flat[at - 1];
+      const after = at + t.length >= flat.length ? " " : flat[at + t.length];
+      if (/[\s#>\-*+|]/.test(before) && /[\s.,;:!?)\]]/.test(after)) return map[at];
+      from = at + 1;
+    }
+  }
+  return -1;
+}
+
+/** Caret offset for a click inside one rendered text node (from
+ *  caretRangeFromPoint): the node's own text identifies the block
+ *  — a subtitle click carries the subtitle's text node, never the
+ *  title's — and the click offset inside the node carries over.
+ *  Element-based lookup alone can land on a container whose text
+ *  starts with the title, which put subtitle clicks on the title
+ *  line. Returns -1 when the node text is not in the raw slide. */
+export function clickTextOffset(raw: string, nodeText: string, nodeOffset: number): number {
+  const lead = nodeText.length - nodeText.trimStart().length;
+  const at = findBlockOffset(raw, nodeText);
+  if (at < 0) return -1;
+  const within = Math.max(0, Math.min(nodeOffset - lead, nodeText.trim().length));
+  return Math.min(at + within, raw.length);
+}
+
+/** Caret offset for a click on one rendered block element. The
+ *  block's own text identifies the Markdown line — a subtitle
+ *  block maps to the subtitle line even though the title comes
+ *  first in the raw chunk. The clicked text node only refines
+ *  the offset when it actually belongs to that block; a caret
+ *  range pointing at another block (the title, under the slide's
+ *  scale transform) must not move the caret there. Returns -1
+ *  when the block text is not in the raw slide. */
+export function blockClickOffset(
+  raw: string,
+  blockText: string,
+  nodeText: string | null,
+  nodeOffset: number | null,
+): number {
+  const at = findBlockOffset(raw, blockText);
+  if (at < 0) return -1;
+  if (nodeText !== null && nodeOffset !== null && nodeOffset <= nodeText.length) {
+    const flatBlock = blockText.trim().replace(/\s+/g, " ");
+    const flatNode = nodeText.trim().replace(/\s+/g, " ");
+    const nodeAt = flatNode ? flatBlock.indexOf(flatNode) : -1;
+    if (nodeAt >= 0) {
+      const lead = nodeText.length - nodeText.trimStart().length;
+      const within = Math.max(0, Math.min(nodeOffset - lead, flatNode.length));
+      return Math.min(at + nodeAt + within, raw.length);
+    }
+  }
+  return at;
+}
+
+/** Write or remove the layout directive inside one slide chunk.
+ *  Auto removes the directive; a named layout writes it where the
+ *  classifier for this mode will read it (under the heading in a
+ *  titles deck, at the top otherwise). */
+export function setChunkLayout(
+  raw: string,
+  mode: SlideSourceMode,
+  layout: SlideLayoutName | "auto",
+): string {
+  const without = raw.replace(/^[ \t]*<!--\s*layout:\s*[a-z-]+\s*-->[ \t]*\n?/gim, "");
+  if (layout === "auto") return without;
+  const directive = `<!-- layout: ${layout} -->`;
+  if (mode === "titles") {
+    const lines = without.split("\n");
+    const headingAt = lines.findIndex((l) => /^#{1,2}\s+/.test(l));
+    if (headingAt >= 0) {
+      return [...lines.slice(0, headingAt + 1), directive, ...lines.slice(headingAt + 1)].join(
+        "\n",
+      );
+    }
+  }
+  return `${directive}\n${without.replace(/^\n+/, "")}`;
 }
 
 /** Append an image to one slide's chunk of the source text,
@@ -683,59 +975,15 @@ export async function exportPptx(
   return { warnings: [...new Set(warnings)] };
 }
 
-/** Write (or replace) the layout directive of one slide chunk.
- *  Chunk order matches splitSlides with explicit breaks. */
+/** Write (or remove) the layout directive of one slide.
+ *  Auto removes the directive so the text stays clean; the
+ *  classifier treats a missing directive as automatic. */
 export function setSlideLayout(
   source: string,
   slideIndex: number,
   layout: SlideLayoutName | "auto",
 ): string {
-  if (hasTitlesDirective(source)) {
-    // The directive goes right under the slide's heading, where
-    // the classifier for that chunk will find it.
-    const lines = source.split("\n");
-    let seen = -1;
-    let inFence = false;
-    for (let i = 0; i < lines.length; i++) {
-      if (/^\s*(```|~~~)/.test(lines[i])) inFence = !inFence;
-      if (!inFence && /^#{1,2}\s+/.test(lines[i].trim())) {
-        seen++;
-        if (seen === slideIndex) {
-          const rest = lines
-            .slice(i + 1)
-            .join("\n")
-            .replace(/^[ \t]*<!--\s*layout:\s*[a-z-]+\s*-->[ \t]*\n?/m, "");
-          return [...lines.slice(0, i + 1), `<!-- layout: ${layout} -->`, rest].join("\n");
-        }
-      }
-    }
-    return source;
-  }
-  const lines = source.split("\n");
-  const breakAt: number[] = [];
-  let inFence = false;
-  lines.forEach((line, i) => {
-    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
-    const isBreak =
-      !inFence &&
-      /^\s*---\s*$/.test(line) &&
-      !(i > 0 && lines[i - 1].trim() !== "" && !/^\s*(#|>|[-*+]|\d+\.|\|)/.test(lines[i - 1]));
-    if (isBreak) breakAt.push(i);
-  });
-  const starts = [0, ...breakAt.map((b) => b + 1)];
-  const ends = [...breakAt, lines.length];
-  const kept = starts
-    .map((start, i) => ({ start, end: ends[i], i }))
-    .filter(
-      (c) =>
-        lines.slice(c.start, c.end).join("\n").trim() !== "" ||
-        (breakAt.length > 0 && c.i > 0 && c.i < starts.length - 1),
-    );
-  const chunk = kept[Math.min(slideIndex, kept.length - 1)];
+  const chunk = slideSourceChunks(source)[slideIndex];
   if (!chunk) return source;
-  const chunkText = lines.slice(chunk.start, chunk.end).join("\n");
-  const next = withLayoutDirective(chunkText, layout);
-  return [...lines.slice(0, chunk.start), ...next.split("\n"), ...lines.slice(chunk.end)].join(
-    "\n",
-  );
+  return replaceSlideChunk(source, slideIndex, setChunkLayout(chunk.raw, chunk.mode, layout));
 }

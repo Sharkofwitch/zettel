@@ -39,6 +39,7 @@ import { PresentationMode } from "@/components/PresentationMode";
 import { prerenderMermaid } from "@/lib/mermaid-render";
 import { prerenderHighlight } from "@/lib/highlight";
 import { LearnMode } from "@/components/LearnMode";
+import { SlideWorkbench } from "@/components/SlideWorkbench";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { ExportPanel } from "@/components/ExportPanel";
 import { DocumentPanel } from "@/components/DocumentPanel";
@@ -63,6 +64,7 @@ import {
   exportPptx,
   hasTitlesDirective,
   setSlideLayout,
+  slideIndexAtOffset,
   splitSlides,
   withTitlesDirective,
   type SlideTheme,
@@ -390,6 +392,7 @@ function Index() {
   const [liveEditing, setLiveEditing] = useState(false);
   const [liveConfig, setLiveConfig] = useState<LiveConfig>(DEFAULT_LIVE);
   const [presentation, setPresentation] = useState(false);
+  const [workbenchIndex, setWorkbenchIndex] = useState<number | null>(null);
   const [learn, setLearn] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -1044,6 +1047,7 @@ function Index() {
   }, [userName, hydrated]);
 
   const stats = useMemo(() => proseStats(text), [text]);
+  const slideCount = useMemo(() => splitSlides(text, autoLayout).length, [text, autoLayout]);
   const selectionWords = useMemo(() => {
     const [s, e] = selection;
     return e > s ? proseStats(text.slice(s, e)).words : 0;
@@ -2203,11 +2207,16 @@ ${EXPORT_HEAD}
     applyEdit(ta, start, end, out, start + next.length, start + next.length);
   };
 
-  const insertBlock = (snippet: string) => {
+  /** Insert a block; returns the new source and where the snippet
+   *  starts in it, so callers can land on the inserted content
+   *  (the Talk starter opens the workbench on its first slide,
+   *  not on slide 1 of whatever was already in the note). */
+  const insertBlock = (snippet: string): { source: string; at: number } => {
     const ta = editorRef.current;
     if (!ta || document.activeElement !== ta) {
-      setText(text + "\n\n" + snippet + "\n");
-      return;
+      const source = text + "\n\n" + snippet + "\n";
+      setText(source);
+      return { source, at: text.length + 2 };
     }
     const s = ta.selectionStart;
     const before = ta.value.slice(0, s);
@@ -2215,6 +2224,7 @@ ${EXPORT_HEAD}
       before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
     const insert = needsNL + snippet + "\n\n";
     applyEdit(ta, s, s, insert, s + insert.length, s + insert.length);
+    return { source: ta.value, at: s + needsNL.length };
   };
 
   const insertLink = () => {
@@ -3095,6 +3105,15 @@ ${EXPORT_HEAD}
                 ? `${selectionWords} selected`
                 : `${stats.words} words${goalPct !== null ? ` · ${goalPct}%` : ""} · ${stats.minutes} min`}
             </span>
+            {slideCount > 1 && (
+              <button
+                onClick={() => setWorkbenchIndex(0)}
+                title="Slide workbench — one slide, its Markdown, fitting layouts"
+                className="hidden h-8 shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-foreground/85 zet-trans hover:bg-muted sm:inline-flex"
+              >
+                Slides
+              </button>
+            )}
             <button
               onClick={() => setPresentation(true)}
               title="Present as slides (F5)"
@@ -3333,6 +3352,17 @@ ${EXPORT_HEAD}
             </MenuItem>
             <Sep />
             <MenuGroup>App</MenuGroup>
+            {slideCount > 1 && (
+              <MenuItem
+                onClick={() => {
+                  setWorkbenchIndex(0);
+                  setMenu(null);
+                }}
+                hint={`${slideCount} slides`}
+              >
+                Slide workbench…
+              </MenuItem>
+            )}
             <MenuItem
               onClick={() => {
                 setLearn(true);
@@ -4064,6 +4094,29 @@ ${EXPORT_HEAD}
             setText(withTitlesDirective(currentText(), !hasTitlesDirective(currentText())))
           }
           subtitles={presentSubtitles}
+          onEditSlide={(slideIndex) => {
+            setPresentation(false);
+            setWorkbenchIndex(slideIndex);
+          }}
+        />
+      )}
+
+      {workbenchIndex !== null && (
+        <SlideWorkbench
+          source={text}
+          title={noteTitle({ name: filename, text })}
+          features={features}
+          autoLayout={autoLayout}
+          initialIndex={workbenchIndex}
+          onChange={setText}
+          onClose={() => {
+            setWorkbenchIndex(null);
+            focusEditor();
+          }}
+          onPresent={() => {
+            setWorkbenchIndex(null);
+            setPresentation(true);
+          }}
         />
       )}
 
@@ -4078,6 +4131,17 @@ ${EXPORT_HEAD}
             insertBlock(snippet);
             setLearn(false);
             flash("Inserted example");
+          }}
+          onInsertTalkStarter={(starter) => {
+            // The starter is a deck of its own: without a break
+            // before it, its title slide merges into the note's
+            // last slide instead of starting a new one.
+            const snippet =
+              text.trim() && !/---\s*$/.test(text.trimEnd()) ? `---\n\n${starter}` : starter;
+            const { source, at } = insertBlock(snippet);
+            setLearn(false);
+            setWorkbenchIndex(slideIndexAtOffset(source, at));
+            flash("Talk starter inserted — shape each slide in the workbench");
           }}
         />
       )}

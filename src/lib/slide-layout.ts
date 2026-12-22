@@ -555,7 +555,7 @@ function classifyAuto(blocks: SlideBlock[]): {
   return done("stack", visible);
 }
 
-function layoutPossible(layout: SlideLayoutName, blocks: SlideBlock[]): boolean {
+export function layoutPossible(layout: SlideLayoutName, blocks: SlideBlock[]): boolean {
   const images = blocks.filter((b) => b.kind === "image").length;
   switch (layout) {
     case "split-left":
@@ -613,39 +613,12 @@ function forcedLayout(
   }
 }
 
-/** Classify one slide's raw source (notes/directives included). */
-export function classifySlide(raw: string, autoLayout = true): ClassifiedSlide {
-  const meta = extractSlideMeta(raw);
-  const blocks = slideBlocks(meta.body);
-  const warnings: string[] = [];
-  if (meta.directiveIgnored) {
-    warnings.push(
-      `Unknown layout "${meta.directiveIgnored}" — automatic layout used. Valid: ${LAYOUT_NAMES.join(", ")}, auto.`,
-    );
-  }
-
-  let result: ReturnType<typeof classifyAuto>;
-  if (!autoLayout) {
-    const visible = blocks.filter((b) => b.kind !== "column-break");
-    result = {
-      layout: "stack",
-      title: visible.find((b) => b.kind === "heading"),
-      main: visible,
-      overlay: [],
-    };
-  } else if (meta.directive && meta.directive !== "auto") {
-    if (layoutPossible(meta.directive, blocks)) {
-      result = forcedLayout(meta.directive, blocks);
-    } else {
-      warnings.push(
-        `Layout "${meta.directive}" does not fit this slide's content — automatic layout used.`,
-      );
-      result = classifyAuto(blocks);
-    }
-  } else {
-    result = classifyAuto(blocks);
-  }
-
+function finishClassification(
+  meta: ReturnType<typeof extractSlideMeta>,
+  blocks: SlideBlock[],
+  result: ReturnType<typeof classifyAuto>,
+  warnings: string[],
+): ClassifiedSlide {
   // Type scale + long-slide detection per layout zone.
   let scale = 1;
   let long = false;
@@ -732,9 +705,166 @@ export function classifySlide(raw: string, autoLayout = true): ClassifiedSlide {
   };
 }
 
+/** Classify one slide's raw source (notes/directives included). */
+export function classifySlide(raw: string, autoLayout = true): ClassifiedSlide {
+  const meta = extractSlideMeta(raw);
+  const blocks = slideBlocks(meta.body);
+  const warnings: string[] = [];
+  if (meta.directiveIgnored) {
+    warnings.push(
+      `Unknown layout "${meta.directiveIgnored}" — automatic layout used. Valid: ${LAYOUT_NAMES.join(", ")}, auto.`,
+    );
+  }
+  let result: ReturnType<typeof classifyAuto>;
+  if (!autoLayout) {
+    const visible = blocks.filter((b) => b.kind !== "column-break");
+    result = {
+      layout: "stack",
+      title: visible.find((b) => b.kind === "heading"),
+      main: visible,
+      overlay: [],
+    };
+  } else if (meta.directive && meta.directive !== "auto") {
+    if (layoutPossible(meta.directive, blocks)) {
+      result = forcedLayout(meta.directive, blocks);
+    } else {
+      warnings.push(
+        `Layout "${meta.directive}" does not fit this slide's content — automatic layout used.`,
+      );
+      result = classifyAuto(blocks);
+    }
+  } else {
+    result = classifyAuto(blocks);
+  }
+  return finishClassification(meta, blocks, result, warnings);
+}
+
+export type LayoutCandidate = {
+  layout: SlideLayoutName;
+  possible: boolean;
+  reason: string;
+  warnings: string[];
+  estimatedLines: number;
+  classified: ClassifiedSlide;
+};
+
+/** Every layout judged against this slide's actual blocks. The
+ *  workbench shows possible candidates as miniatures and keeps
+ *  the rest under "All layouts" with the reason they do not fit,
+ *  instead of offering names that would silently fall back. */
+export function layoutCandidates(raw: string): LayoutCandidate[] {
+  const meta = extractSlideMeta(raw);
+  const blocks = slideBlocks(meta.body);
+  const visible = blocks.filter((b) => b.kind !== "column-break");
+  const title = visible.find((b) => b.kind === "heading" && (b.level ?? 9) <= 3);
+  const rest = visible.filter((b) => b !== title);
+  const images = visible.filter((b) => b.kind === "image");
+  const has = (kinds: SlideBlock["kind"][]) => visible.some((b) => kinds.includes(b.kind));
+  const textChars = visible
+    .filter((b) => b.kind !== "image")
+    .reduce((n, b) => n + b.text.length, 0);
+
+  const judge = (layout: SlideLayoutName): { possible: boolean; reason: string } => {
+    switch (layout) {
+      case "blank":
+        return visible.length === 0
+          ? { possible: true, reason: "The slide is empty — a deliberate pause." }
+          : { possible: false, reason: "The slide has content; blank would hide it." };
+      case "title":
+        if (!title) return { possible: false, reason: "Needs a heading to carry the slide." };
+        return rest.length <= 2 && textChars <= 220
+          ? { possible: true, reason: "A heading with at most a short subtitle." }
+          : { possible: false, reason: "Too much body text for a title slide." };
+      case "title-text":
+        if (!title) return { possible: false, reason: "Needs a heading above the text." };
+        return rest.length > 0
+          ? { possible: true, reason: "Heading above, body below." }
+          : { possible: false, reason: "No body text under the heading yet." };
+      case "split-left":
+      case "split-right":
+        if (images.length === 0)
+          return { possible: false, reason: "Needs one image beside the text." };
+        if (images.length > 1)
+          return { possible: false, reason: "More than one image — split shows exactly one." };
+        return rest.length > 0 || title
+          ? {
+              possible: true,
+              reason:
+                layout === "split-left" ? "Image left, text right." : "Text left, image right.",
+            }
+          : { possible: false, reason: "Needs text beside the image." };
+      case "image-full":
+        if (images.length === 0)
+          return { possible: false, reason: "Needs one image to fill the slide." };
+        if (images.length > 1)
+          return { possible: false, reason: "More than one image — full-bleed shows exactly one." };
+        return visible.length <= 3
+          ? { possible: true, reason: "One image edge to edge, short overlay text." }
+          : { possible: false, reason: "Too much text to overlay on one image." };
+      case "two-column": {
+        const listItems = visible.find((b) => b.kind === "list")?.items?.length ?? 0;
+        return visible.length >= 2 || listItems >= 4
+          ? { possible: true, reason: "Content divides into two balanced columns." }
+          : { possible: false, reason: "Needs at least two blocks or a longer list." };
+      }
+      case "quote":
+        return has(["quote"])
+          ? { possible: true, reason: "The quote carries the slide." }
+          : { possible: false, reason: "Needs a quote block (> …)." };
+      case "code":
+        return has(["code", "diagram", "math"])
+          ? { possible: true, reason: "Code, diagram or maths gets the wide zone." }
+          : { possible: false, reason: "Needs a code, diagram or maths block." };
+      case "table":
+        return has(["table"])
+          ? { possible: true, reason: "The table gets the wide zone." }
+          : { possible: false, reason: "Needs a table." };
+      case "chart":
+        return has(["chart", "table"])
+          ? { possible: true, reason: "Rows become bars." }
+          : { possible: false, reason: "Needs chart rows or a table." };
+      case "list":
+        return has(["list"])
+          ? { possible: true, reason: "The list is the slide." }
+          : { possible: false, reason: "Needs a list." };
+      case "stack":
+        return visible.length > 0
+          ? { possible: true, reason: "Centred flow — always fits, never surprises." }
+          : { possible: false, reason: "The slide is empty; blank says that honestly." };
+    }
+  };
+
+  return LAYOUT_NAMES.map((layout) => {
+    const judged = judge(layout);
+    const classified = finishClassification(meta, blocks, forcedLayout(layout, blocks), []);
+    const warnings = [...classified.warnings];
+    if (classified.long && !warnings.some((w) => /long/i.test(w))) {
+      warnings.push("Too long for 16:9 at readable size — split it with ---.");
+    }
+    // "Fitting" means fitting: a layout the content overflows at
+    // readable size is not offered as fitting, however well its
+    // shape matches. It stays listed with the reason, so the
+    // picker never contradicts the too-long warning.
+    const possible = judged.possible && !classified.long;
+    const reason =
+      judged.possible && classified.long
+        ? "Shape fits, but the content is too long for 16:9 at readable size — split the slide first."
+        : judged.reason;
+    return {
+      layout,
+      possible,
+      reason,
+      warnings,
+      estimatedLines: Math.round(estLines(classified.main, 52) * 10) / 10,
+      classified,
+    };
+  });
+}
+
 /** Set or replace the layout directive at the top of a slide chunk. */
 export function withLayoutDirective(chunk: string, layout: SlideLayoutName | "auto"): string {
-  const without = chunk.replace(/^[ \t]*<!--\s*layout:\s*[a-z-]+\s*-->[ \t]*\n?/im, "");
+  const without = chunk.replace(/^[ \t]*<!--\s*layout:\s*[a-z-]+\s*-->[ \t]*\n?/gim, "");
+  if (layout === "auto") return without;
   return `<!-- layout: ${layout} -->\n${without.replace(/^\n+/, "")}`;
 }
 

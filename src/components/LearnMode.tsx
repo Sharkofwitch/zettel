@@ -502,9 +502,11 @@ type Props = {
   onClose: () => void;
   onInsert: (snippet: string) => void;
   onOpenGuide: (kind: GuideKind) => void;
+  /** Insert the talk starter and open it in the slide workbench. */
+  onInsertTalkStarter?: (snippet: string) => void;
 };
 
-export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
+export function LearnMode({ onClose, onInsert, onOpenGuide, onInsertTalkStarter }: Props) {
   const [group, setGroup] = useState<Group | "all">("basics");
   const [q, setQ] = useState("");
   const [learned, setLearned] = useState<Set<string>>(() => {
@@ -706,6 +708,14 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
                     >
                       Insert starter
                     </button>
+                    {useCase.id === "talk-slides" && onInsertTalkStarter && (
+                      <button
+                        className="mt-2 w-full rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+                        onClick={() => onInsertTalkStarter(useCase.starter)}
+                      >
+                        Insert + slide workbench
+                      </button>
+                    )}
                     <button
                       className="mt-2 w-full rounded-md px-3 py-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
                       onClick={() => onOpenGuide(useCase.guide)}

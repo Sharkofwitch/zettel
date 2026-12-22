@@ -67,6 +67,45 @@ the normal insert path, and a paired guide.
 Search finds the use cases as well as the guides. Inserting a starter never
 overwrites an existing note.
 
+## Slide workbench
+
+Between writing and presenting sits the **slide workbench**: one slide at
+a fixed 16:9 with letterboxing, the complete Markdown of exactly that
+slide below it (directives and speaker notes included), a filmstrip for
+navigation, and a layout picker.
+
+- Editing the Markdown rewrites only that slide's source chunk; every
+  other byte of the note — separators, other slides, trailing blanks —
+  stays identical. Chunk ranges exist for all three split modes (`---`
+  breaks, heading fallback, titles deck) and are unit-tested roundtrips.
+  A separator guard terminates the edited chunk with a blank line
+  whenever another slide follows, so appending or pasting at the end
+  of a slide can never glue its last line onto the `---` separator
+  and merge the following slides. Undo/redo (Ctrl/⌘ Z, header buttons)
+  covers typing, layout directives and splits inside the workbench.
+- The picker shows **Auto** first with its detected result, then only
+  layouts that fit the content, each as a real miniature, mirrored split
+  variants included. Layouts that do not fit — including ones whose
+  shape matches but whose content is too long for 16:9 — stay under
+  “All layouts” with the reason. Choosing one writes
+  `<!-- layout: … -->`; Auto removes the directive, so the text stays
+  clean and travels in share links, bundles and Markdown exports.
+- A slide that is too long for 16:9 at readable size is marked as such
+  with a split suggestion instead of being silently shrunk or clipped.
+  On the stage it still scrolls at reading size as an honest fallback.
+- Clicking a block on the slide places the caret at its Markdown
+  below — caret only, no selection, and links do not navigate. The
+  slide itself is not editable, and there is no drag reorder or
+  video in this slice.
+- Entry points: **Slides** in the editor top bar when slides are
+  detected (also in the More menu), **Edit slide** in the Present
+  overview, and **Insert + slide workbench** on the Learn Talk starter.
+
+Limitations: no bullet reveal or hidden slides yet, no per-slide
+background/header/footer/transition directives, and no image focal
+point. Mobile rendering still needs a real Safari check on a phone;
+test views have taller viewports than Safari with browser chrome.
+
 ## App controls: done and still open
 
 The controls cleanup so far, in `src/routes/index.tsx` and the panels:

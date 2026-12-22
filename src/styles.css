@@ -560,6 +560,24 @@
 .present-slide .prose-zet a:hover {
   text-decoration: underline;
 }
+/* Workbench slide preview: blocks are click-to-edit targets, not
+   links. Heading anchors and internal links never navigate and
+   never underline — the click only places the Markdown caret.
+   The selectors must outrank the heading-anchor hover rule
+   (.prose-zet h1 a:hover, gold + underline) and the present-stage
+   hover rule, or headings still light up as links here. */
+.zet-workbench-slide a,
+.zet-workbench-slide a:hover,
+.zet-workbench-slide .prose-zet a,
+.zet-workbench-slide .prose-zet a:hover,
+.zet-workbench-slide .prose-zet h1 a:hover,
+.zet-workbench-slide .prose-zet h2 a:hover,
+.zet-workbench-slide .prose-zet h3 a:hover,
+.zet-workbench-slide .prose-zet h4 a:hover {
+  text-decoration: none;
+  color: inherit;
+  cursor: text;
+}
 .present-slide {
   width: 1120px;
   height: 100%;
@@ -1370,6 +1388,11 @@
    and overview geometry; the .pptx export mirrors the same boxes
    in inches. Type scales by --slide-scale (the classifier's step),
    never below readable size — overflow scrolls instead. */
+.present-frame > .slide-layout {
+  /* Fill the frame: 630 on stage, the measured content height in
+     thumbnails of long slides, so zones stretch instead of clip. */
+  height: 100%;
+}
 .slide-layout {
   width: 1120px;
   height: 630px;
@@ -1384,6 +1407,14 @@
   line-height: 1.45;
   max-width: none;
   text-align: left;
+  /* Long words/URLs wrap inside the zone instead of pushing past
+     the slide's right edge (visible as clipped text in filmstrip
+     thumbnails of long slides). */
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.present-slide .prose-zet {
+  overflow-wrap: break-word;
 }
 .slide-layout .prose-zet > *:first-child {
   margin-top: 0;

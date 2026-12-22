@@ -40,6 +40,8 @@ type Props = {
   onToggleTitlesDeck?: () => void;
   /** Show speaker notes as subtitles on the stage. */
   subtitles?: boolean;
+  /** Open one slide in the workbench. */
+  onEditSlide?: (slideIndex: number) => void;
 };
 
 type Tool = "cursor" | "laser" | "pen";
@@ -59,6 +61,7 @@ export function PresentationMode({
   titlesDeck,
   onToggleTitlesDeck,
   subtitles: subtitlesProp = false,
+  onEditSlide,
 }: Props) {
   const [subtitles, setSubtitles] = useState(subtitlesProp);
   const slides = useMemo(() => splitSlides(source, autoLayout), [source, autoLayout]);
@@ -599,49 +602,58 @@ export function PresentationMode({
                 </div>
                 <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
                   {slides.map((slide, i) => (
-                    <button
-                      key={`${slide.title}-${i}`}
-                      onClick={() => {
-                        setIndex(i);
-                        setOverview(false);
-                      }}
-                      className="group block w-full p-0 text-left"
-                    >
-                      {/* The thumbnail itself is exactly 16:9 and the
+                    <div key={`${slide.title}-${i}`} className="group block w-full">
+                      <button
+                        onClick={() => {
+                          setIndex(i);
+                          setOverview(false);
+                        }}
+                        className="block w-full p-0 text-left"
+                      >
+                        {/* The thumbnail itself is exactly 16:9 and the
                           slide fills it edge to edge. The caption sits
                           below the card like a filmstrip label — as an
                           overlay pill it covered the quote on dense
                           slides. Selection is an inset shadow, not an
                           outline, so the measured card stays 16:9. */}
-                      <div
-                        style={{ aspectRatio: "16 / 9" }}
-                        className={`sheet relative w-full overflow-hidden rounded-2xl ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
-                      >
                         <div
-                          className="pointer-events-none absolute inset-0 bg-surface"
-                          aria-hidden="true"
+                          style={{ aspectRatio: "16 / 9" }}
+                          className={`sheet relative w-full overflow-hidden rounded-2xl ${i === index ? "shadow-[inset_0_0_0_2px_var(--primary)]" : ""}`}
                         >
-                          <ScaledSlide
-                            body={slide.body}
-                            classified={slide.classified}
-                            features={features}
-                            thumb
-                          />
+                          <div
+                            className="pointer-events-none absolute inset-0 bg-surface"
+                            aria-hidden="true"
+                          >
+                            <ScaledSlide
+                              body={slide.body}
+                              classified={slide.classified}
+                              features={features}
+                              thumb
+                            />
+                          </div>
                         </div>
-                      </div>
-                      <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                        <span className="shrink-0 tabular-nums">
-                          {String(i + 1).padStart(2, "0")} / {slides.length}
-                        </span>
-                        <span className="truncate normal-case tracking-normal text-foreground/75">
-                          {slide.title}
-                        </span>
-                        <span className="ml-auto shrink-0 normal-case tracking-normal">
-                          {slide.classified.layout}
-                          {slide.classified.long ? " · long" : ""}
-                        </span>
-                      </div>
-                    </button>
+                        <div className="mt-1.5 flex items-baseline gap-1.5 px-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                          <span className="shrink-0 tabular-nums">
+                            {String(i + 1).padStart(2, "0")} / {slides.length}
+                          </span>
+                          <span className="truncate normal-case tracking-normal text-foreground/75">
+                            {slide.title}
+                          </span>
+                          <span className="ml-auto shrink-0 normal-case tracking-normal">
+                            {slide.classified.layout}
+                            {slide.classified.long ? " · long" : ""}
+                          </span>
+                        </div>
+                      </button>
+                      {onEditSlide && (
+                        <button
+                          onClick={() => onEditSlide(i)}
+                          className="mt-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground/80 hover:bg-accent"
+                        >
+                          Edit slide
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1058,6 +1070,11 @@ export function ScaledSlide({
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
+  // Thumbnails of layout slides measure their real content height:
+  // a long quote/code/image slide is taller than the 630 design
+  // height, and fitting by 630 alone clipped it in miniatures.
+  const [thumbH, setThumbH] = useState<{ key: string; h: number } | null>(null);
+  const thumbKey = `${slide.layout}:${body}`;
   // The measured height is keyed to its body and never revised
   // downwards for that body. The old unkeyed state plus a
   // ResizeObserver that kept running after the dense branch
@@ -1066,7 +1083,13 @@ export function ScaledSlide({
   // off, remounted the scroller and snapped a long slide blank
   // to its top on wheel/keyboard/scrollbar input.
   const [measured, setMeasured] = useState<{ body: string; h: number } | null>(null);
-  const contentH = layoutSlide ? 630 : measured?.body === body ? measured.h : 630;
+  const contentH = layoutSlide
+    ? thumb && thumbH?.key === thumbKey
+      ? thumbH.h
+      : 630
+    : measured?.body === body
+      ? measured.h
+      : 630;
   const dense = !thumb && (layoutSlide ? slide.long : contentH > 630 * 1.55);
 
   useEffect(() => {
@@ -1082,8 +1105,29 @@ export function ScaledSlide({
       const bh = box.clientHeight;
       if (!bw || !bh) return;
       if (layoutSlide) {
-        // Zones are exactly the design size; fit the whole stage.
-        setScale(Math.min(bw / 1120, bh / 630));
+        // Zones are the design size; fit the whole stage. In a
+        // thumbnail, content taller than the design height (long
+        // quote/code/image) scales down whole instead of clipping
+        // — and the fit reruns when the layout changes under the
+        // same body, which a body-only dependency missed, leaving
+        // a stale tiny scale (a narrow cropped strip).
+        let h = 630;
+        let w = 1120;
+        if (thumb && inner.isConnected) {
+          const child = inner.firstElementChild as HTMLElement | null;
+          if (child) {
+            h = Math.max(630, child.scrollHeight);
+            // Content wider than the design width (long unbroken
+            // lines, wide tables) scales down whole too — fitting
+            // by 1120 alone clipped it at the thumbnail's right
+            // edge.
+            w = Math.max(1120, child.scrollWidth);
+          }
+          setThumbH((prev) =>
+            prev?.key === thumbKey && prev.h >= h ? prev : { key: thumbKey, h },
+          );
+        }
+        setScale(Math.min(bw / w, bh / h));
         return;
       }
       // One rule for stage and thumbnails: scale the whole
@@ -1100,8 +1144,11 @@ export function ScaledSlide({
       const child = inner.firstElementChild as HTMLElement | null;
       const natural = child ? child.offsetHeight + 128 : inner.offsetHeight;
       const ch = Math.max(630, natural);
+      // Same width guard as layout thumbnails: wider-than-design
+      // content scales down whole, never clips at the right edge.
+      const cw = thumb && child ? Math.max(1120, child.scrollWidth + 152) : 1120;
       setMeasured((prev) => (prev?.body === body && prev.h >= ch ? prev : { body, h: ch }));
-      setScale(Math.min(bw / 1120, bh / ch));
+      setScale(Math.min(bw / cw, bh / ch));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -1117,7 +1164,7 @@ export function ScaledSlide({
       cancelled = true;
       ro.disconnect();
     };
-  }, [body, thumb, dense, layoutSlide]);
+  }, [body, thumb, dense, layoutSlide, slide.layout, slide.scale, thumbKey]);
 
   // Honest handling of an overlong slide: past roughly 1.55x the
   // design height (or when the classifier estimates overflow),
@@ -1190,7 +1237,7 @@ export function ScaledSlide({
                   animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""
                 }`
           }
-          style={layoutSlide ? { width: 1120, height: 630 } : undefined}
+          style={layoutSlide ? { width: 1120, height: contentH } : undefined}
         >
           {layoutSlide ? (
             <SlideLayout slide={slide} features={features} />
