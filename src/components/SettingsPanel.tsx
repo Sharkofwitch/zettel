@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { DEFAULT_FEATURES, type MdFeatures } from "./MarkdownPreview";
+import { DEFAULT_FEATURES, type MdFeatures } from "@/lib/md-features";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
 type LiveConfig = {

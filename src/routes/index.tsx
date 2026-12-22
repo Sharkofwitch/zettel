@@ -1,13 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  MarkdownPreview,
-  DEFAULT_FEATURES,
-  type MdFeatures,
-  type ImageSelection,
-} from "@/components/MarkdownPreview";
-import { Editor, applyEdit } from "@/components/Editor";
+import { MarkdownPreview, type ImageSelection } from "@/components/MarkdownPreview";
+import { DEFAULT_FEATURES, type MdFeatures } from "@/lib/md-features";
+import { Editor } from "@/components/Editor";
+import { applyEdit } from "@/lib/apply-edit";
 import { LibraryPanel } from "@/components/LibraryPanel";
 import { RemoteCursors } from "@/components/RemoteCursors";
 import { useCollab } from "@/lib/use-collab";
@@ -39,8 +36,8 @@ import { pdfToMarkdownRich } from "@/lib/pdf-import";
 import { ImageEditor } from "@/components/ImageEditor";
 import { GUIDE_BEGINNER, GUIDE_ADVANCED, GUIDE_CHEATSHEET } from "@/lib/docs";
 import { PresentationMode } from "@/components/PresentationMode";
-import { prerenderMermaid } from "@/components/Mermaid";
-import { prerenderHighlight } from "@/components/CodeBlock";
+import { prerenderMermaid } from "@/lib/mermaid-render";
+import { prerenderHighlight } from "@/lib/highlight";
 import { LearnMode } from "@/components/LearnMode";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { ExportPanel } from "@/components/ExportPanel";
@@ -354,6 +351,15 @@ function readJson<T>(key: string): T | null {
   }
 }
 
+// Thrown values are not always Errors; keep the message when there is one.
+function errorText(e: unknown): string {
+  if ((typeof e === "object" || typeof e === "function") && e !== null && "message" in e) {
+    const message = (e as { message: unknown }).message;
+    if (message !== null && message !== undefined) return String(message);
+  }
+  return String(e);
+}
+
 function Index() {
   const navigate = useNavigate();
   const [notes, setNotes] = useState<Note[]>(() => [makeNote("zettel.md", SAMPLE)]);
@@ -483,7 +489,10 @@ function Index() {
       const max = ta.value.length;
       try {
         ta.setSelectionRange(Math.min(s, max), Math.min(e, max));
-      } catch {}
+      } catch {
+        // Selection restore is best-effort; focus already landed.
+        return;
+      }
     };
     attempt(true);
     requestAnimationFrame(() => attempt(true));
@@ -563,7 +572,10 @@ function Index() {
       setToast((t) => (t === message ? null : t));
       try {
         window.focus();
-      } catch {}
+      } catch {
+        // Refocus is best-effort; cleanup is already done.
+        return;
+      }
     };
     const onInteract = () => {
       if (armed) cleanup();
@@ -580,8 +592,11 @@ function Index() {
     document.addEventListener("visibilitychange", onVisible);
     flash(message);
     try {
-      await (doc as any).fonts?.ready;
-    } catch {}
+      await doc.fonts?.ready;
+    } catch {
+      // Font loading is best-effort; print with what is ready.
+      void 0;
+    }
     if (done) return;
     timers.push(
       window.setTimeout(() => {
@@ -660,7 +675,10 @@ function Index() {
       requestAnimationFrame(() => {
         try {
           ta.setSelectionRange(adjust(s), adjust(e));
-        } catch {}
+        } catch {
+          // Caret restore is best-effort after a remote edit.
+          return;
+        }
       });
     } else {
       setText(value);
@@ -718,7 +736,10 @@ function Index() {
       history.replaceState(null, "", window.location.pathname + hash);
       try {
         localStorage.setItem(LS.welcomed, "1");
-      } catch {}
+      } catch {
+        // Storage blocked: the intent is still consumed for this visit.
+        void 0;
+      }
     }
     const lib = readJson<Library>(LS.library);
     let initial: Note[] = [];
@@ -740,7 +761,10 @@ function Index() {
       try {
         savedDoc = localStorage.getItem(LS.doc);
         savedName = localStorage.getItem(LS.name);
-      } catch {}
+      } catch {
+        // Unreadable storage: fall through with whatever was read.
+        void 0;
+      }
       const first = makeNote(savedName || "zettel.md", savedDoc ?? SAMPLE);
       initial = [first];
       initialActive = first.id;
@@ -802,7 +826,10 @@ function Index() {
       try {
         draft = sessionStorage.getItem("zet.tel:product-draft") ?? "";
         sessionStorage.removeItem("zet.tel:product-draft");
-      } catch {}
+      } catch {
+        // Unreadable storage: keep whatever draft was read.
+        void 0;
+      }
       // Draft verbatim, line breaks included.
       const body = draft.trim() ? draft : "# Untitled\n\n";
       const note = makeNote(uniqueNoteName("untitled.md", body, initial.map((n) => n.name)), body);
@@ -987,7 +1014,10 @@ function Index() {
     else
       try {
         localStorage.removeItem(LS.user);
-      } catch {}
+      } catch {
+        // Storage blocked: the in-memory name is already cleared.
+        void 0;
+      }
     if (userName) collab.setName(userName);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userName, hydrated]);
@@ -1090,7 +1120,7 @@ function Index() {
             `PDF imported as a new note — ${res.pages} pages, ${res.images} image${res.images === 1 ? "" : "s"}`,
           );
         })
-        .catch((e: any) => flash(`PDF failed: ${e?.message ?? e}`));
+        .catch((e: unknown) => flash(`PDF failed: ${errorText(e)}`));
       return;
     }
     if (name.endsWith(".json")) {
@@ -1101,13 +1131,19 @@ function Index() {
           if (data?.version === 2 && Array.isArray(data.notes)) {
             if (data.images && typeof data.images === "object") {
               for (const dataUrl of Object.values(data.images) as string[]) {
-                await storeDataUrl(dataUrl).catch(() => {});
+                await storeDataUrl(dataUrl).catch(() => undefined);
               }
             }
             const taken = stateRef.current.notes.map((n) => n.name);
             const imported: Note[] = data.notes
-              .filter((n: any) => n && typeof n.text === "string")
-              .map((n: any) => {
+              .filter(
+                (n: unknown): n is { name?: unknown; text: string } =>
+                  typeof n === "object" &&
+                  n !== null &&
+                  "text" in n &&
+                  typeof (n as { text: unknown }).text === "string",
+              )
+              .map((n: { name?: unknown; text: string }) => {
                 const name = uniqueNoteName(
                   typeof n.name === "string" ? n.name : "imported.md",
                   n.text,
@@ -1705,8 +1741,8 @@ function Index() {
           ? `PowerPoint exported. ${warnings.join(" ")}`
           : "PowerPoint exported — notes are in the notes field",
       );
-    } catch (e: any) {
-      flash(`PPTX failed: ${e?.message ?? e}`);
+    } catch (e: unknown) {
+      flash(`PPTX failed: ${errorText(e)}`);
     }
   };
 
@@ -1951,8 +1987,8 @@ ${EXPORT_HEAD}
       });
       await navigator.clipboard.write([item]);
       flash("Rich text copied — paste into email or a document");
-    } catch (e: any) {
-      flash(`Couldn't copy: ${e?.message ?? e}`);
+    } catch (e: unknown) {
+      flash(`Couldn't copy: ${errorText(e)}`);
     }
   };
 
@@ -2040,7 +2076,10 @@ ${EXPORT_HEAD}
       setShareUrl(url);
       try {
         await navigator.clipboard.writeText(url);
-      } catch {}
+      } catch {
+        // Clipboard is best-effort; the URL is shown for manual copying.
+        void 0;
+      }
       return url;
     } catch {
       flash("Could not create link");
@@ -4111,7 +4150,7 @@ ${EXPORT_HEAD}
           setFeatures={setFeatures}
           liveConfig={liveConfig}
           setLiveConfig={(c) => {
-            const next = typeof c === "function" ? (c as any)(liveConfig) : c;
+            const next = typeof c === "function" ? c(liveConfig) : c;
             setLiveConfig(next);
             if (next.alwaysEditing) setLiveEditing(true);
           }}
@@ -4139,7 +4178,7 @@ ${EXPORT_HEAD}
             return orphans;
           }}
           onDeleteImages={async (hashes: string[]) => {
-            for (const hash of hashes) await deleteImage(hash).catch(() => {});
+            for (const hash of hashes) await deleteImage(hash).catch(() => undefined);
             flash(
               hashes.length
                 ? `${hashes.length} unused image${hashes.length === 1 ? "" : "s"} deleted from this device`

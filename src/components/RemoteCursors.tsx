@@ -19,8 +19,8 @@ function measure(ta: HTMLTextAreaElement, mirror: HTMLDivElement, index: number)
     "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "fontFamily",
     "fontSize", "fontWeight", "fontStyle", "letterSpacing", "lineHeight", "textTransform",
     "wordSpacing", "textIndent", "whiteSpace", "wordWrap",
-  ];
-  for (const p of props) (mirror.style as any)[p] = (cs as any)[p];
+  ] as const;
+  for (const p of props) mirror.style[p] = cs[p];
   mirror.style.position = "absolute";
   mirror.style.visibility = "hidden";
   mirror.style.top = "0";
@@ -60,7 +60,10 @@ export function RemoteCursors({ textareaRef, text, peers, fontSize, fontFamily }
       try {
         const idx = Math.min(Math.max(0, p.head), text.length);
         next[p.clientId] = measure(ta, mirror, idx);
-      } catch {}
+      } catch {
+        // Skip a peer whose caret cannot be measured this frame.
+        continue;
+      }
     }
     setPositions(next);
   }, [text, peers, fontSize, fontFamily, tick, textareaRef]);

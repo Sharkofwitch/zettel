@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { MarkdownPreview, DEFAULT_FEATURES } from "./MarkdownPreview";
+import { MarkdownPreview } from "./MarkdownPreview";
+import { DEFAULT_FEATURES } from "@/lib/md-features";
 
 type Version = { id: string; at: number; text: string; name: string; label?: string };
 type Template = { id: string; name: string; hint: string; body: string };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
+import { MarkdownPreview } from "./MarkdownPreview";
+import type { MdFeatures } from "@/lib/md-features";
 import { SlideLayout } from "./SlideLayout";
 import { findImages } from "@/lib/image-syntax";
 import { preloadImageSrc, preloadZettelImage } from "@/lib/image-store";
@@ -170,8 +171,8 @@ export function PresentationMode({
   const toggleFullscreen = useCallback(() => {
     const el = rootRef.current;
     if (!el) return;
-    if (!document.fullscreenElement) el.requestFullscreen?.().catch(() => {});
-    else document.exitFullscreen?.().catch(() => {});
+    if (!document.fullscreenElement) el.requestFullscreen?.().catch(() => undefined);
+    else document.exitFullscreen?.().catch(() => undefined);
   }, []);
   useEffect(() => {
     const on = () => setFullscreen(!!document.fullscreenElement);
@@ -399,7 +400,17 @@ export function PresentationMode({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [slides.length, onClose, toggleFullscreen, clearInk, overview, more, helpOpen, toggleTimer]);
+  }, [
+    slides.length,
+    onClose,
+    toggleFullscreen,
+    clearInk,
+    overview,
+    more,
+    helpOpen,
+    notesOpen,
+    toggleTimer,
+  ]);
 
   // ── PPTX export: the one shared implementation ──────────
   const exportPptxLocal = useCallback(async () => {
@@ -411,8 +422,12 @@ export function PresentationMode({
           ? `PowerPoint exported. ${warnings.join(" ")}`
           : "PowerPoint exported — notes are in the notes field.",
       });
-    } catch (e: any) {
-      setNotice({ message: `PPTX failed: ${e?.message ?? e}` });
+    } catch (e: unknown) {
+      const detail =
+        typeof e === "object" && e !== null && "message" in e && e.message != null
+          ? e.message
+          : e;
+      setNotice({ message: `PPTX failed: ${String(detail)}` });
     } finally {
       setExporting(null);
     }
@@ -1094,7 +1109,7 @@ export function ScaledSlide({
       .then(() => {
         if (!cancelled) fit();
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
       ro.disconnect();

@@ -1,5 +1,20 @@
-import { createContext, memo, useContext, useMemo, useRef } from "react";
-import ReactMarkdown from "react-markdown";
+import {
+  createContext,
+  createElement,
+  isValidElement,
+  memo,
+  useContext,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type JSX,
+  type MouseEventHandler,
+} from "react";
+import ReactMarkdown, {
+  type Components,
+  type ExtraProps,
+  type Options,
+} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkBreaks from "remark-breaks";
@@ -11,6 +26,7 @@ import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import { CodeBlock } from "./CodeBlock";
 import { ZettelImage } from "./ZettelImage";
 import { parseAttrs, widthCss, type ImageAlign } from "@/lib/image-syntax";
+import { DEFAULT_FEATURES, type MdFeatures } from "@/lib/md-features";
 
 export type ImageSelection = {
   src: string;
@@ -21,35 +37,6 @@ export type ImageSelection = {
   ratio?: string;
   /** 1-based source line of the image. */
   line?: number;
-};
-
-export type MdFeatures = {
-  gfm: boolean;
-  math: boolean;
-  breaks: boolean;
-  emoji: boolean;
-  slugs: boolean;
-  autolink: boolean;
-  runnable: boolean;
-  /** Kept for stored-settings compatibility. Raw HTML is always
-   *  shown as text now: a shared link must never run script in the
-   *  reader's browser, so there is no switch that re-enables it. */
-  html: boolean;
-  highlight: boolean;
-  mermaid: boolean;
-};
-
-export const DEFAULT_FEATURES: MdFeatures = {
-  gfm: true,
-  math: true,
-  breaks: true,
-  emoji: true,
-  slugs: true,
-  autolink: true,
-  runnable: true,
-  html: false,
-  highlight: true,
-  mermaid: true,
 };
 
 // Only safe schemes survive. javascript:, vbscript:, file: and every
@@ -130,15 +117,28 @@ function linkifySource(source: string): string {
     .join("");
 }
 
+/** The slice of an mdast node these transforms touch. `data.hName`
+ *  and `data.hProperties` are the mdast-util-to-hast contract: they
+ *  rename the emitted element and add attributes to it. */
+type MdNode = {
+  type: string;
+  value?: string;
+  children?: MdNode[];
+  data?: {
+    hName?: string;
+    hProperties?: Record<string, string>;
+  };
+};
+
 /** ==highlight== as a real <mark>, via a tiny remark transform. */
 function remarkMark() {
-  return (tree: any) => {
-    const walk = (node: any) => {
+  return (tree: MdNode) => {
+    const walk = (node: MdNode) => {
       if (!node || !Array.isArray(node.children)) return;
       if (node.type === "code" || node.type === "inlineCode") return;
-      const out: any[] = [];
+      const out: MdNode[] = [];
       for (const child of node.children) {
-        if (child.type === "text" && child.value.includes("==")) {
+        if (child.type === "text" && typeof child.value === "string" && child.value.includes("==")) {
           const pieces = child.value.split(/==([^=\n]+)==/g);
           pieces.forEach((piece: string, i: number) => {
             if (!piece) return;
@@ -168,14 +168,19 @@ function remarkMark() {
  *  image and remove it from the flow. Unknown attributes are
  *  dropped quietly, exactly as the syntax promises. */
 function remarkImageAttrs() {
-  return (tree: any) => {
-    const walk = (node: any) => {
+  return (tree: MdNode) => {
+    const walk = (node: MdNode) => {
       if (!node || !Array.isArray(node.children)) return;
       if (node.type === "code" || node.type === "inlineCode") return;
-      const out: any[] = [];
+      const out: MdNode[] = [];
       for (const child of node.children) {
         const prev = out[out.length - 1];
-        if (child.type === "text" && prev?.type === "image" && /^\{[^}\n]*\}/.test(child.value)) {
+        if (
+          child.type === "text" &&
+          typeof child.value === "string" &&
+          prev?.type === "image" &&
+          /^\{[^}\n]*\}/.test(child.value)
+        ) {
           const m = child.value.match(/^\{([^}\n]*)\}/);
           const attrs = parseAttrs(m?.[1]);
           prev.data = prev.data ?? {};
@@ -198,21 +203,35 @@ function remarkImageAttrs() {
   };
 }
 
-function readPreNode(node: any): { lang?: string; code: string } {
-  const codeNode = node?.children?.find((c: any) => c?.tagName === "code");
+/** Props react-markdown hands a component for `Tag`: the element's
+ *  own attributes plus the hast node it came from. */
+type MdProps<Tag extends keyof JSX.IntrinsicElements> = JSX.IntrinsicElements[Tag] &
+  ExtraProps;
+
+type PluginList = NonNullable<Options["remarkPlugins"]>;
+
+type HastElement = NonNullable<ExtraProps["node"]>;
+type HastNode = HastElement["children"][number];
+
+function readPreNode(node: ExtraProps["node"]): { lang?: string; code: string } {
+  const codeNode = node?.children.find(
+    (c): c is HastElement => c.type === "element" && c.tagName === "code",
+  );
   if (!codeNode) return { code: "" };
-  const classes: string[] = codeNode.properties?.className ?? [];
+  const rawClasses = codeNode.properties.className;
+  const classes = Array.isArray(rawClasses)
+    ? rawClasses.filter((c): c is string => typeof c === "string")
+    : [];
   const lang = classes.find((c) => c.startsWith("language-"))?.slice("language-".length);
-  const collect = (n: any): string => {
-    if (!n) return "";
-    if (n.type === "text") return n.value ?? "";
-    if (Array.isArray(n.children)) return n.children.map(collect).join("");
+  const collect = (n: HastNode): string => {
+    if (n.type === "text") return n.value;
+    if (n.type === "element") return n.children.map(collect).join("");
     return "";
   };
   return { lang, code: collect(codeNode) };
 }
 
-function InlineCode({ children, className }: any) {
+function InlineCode({ children, className }: MdProps<"code">) {
   return (
     <code className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
       {children}
@@ -238,25 +257,35 @@ const CallbacksContext = createContext<{ current: PreviewCallbacks }>({
   current: { features: DEFAULT_FEATURES },
 });
 
-const lineOf = (node: any) => node?.position?.start?.line as number | undefined;
+const lineOf = (node: ExtraProps["node"]) => node?.position?.start.line;
 
-function makeBlock(Tag: string) {
-  return function Block(props: any) {
+type BlockTag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "blockquote";
+
+function makeBlock(Tag: BlockTag) {
+  return function Block(props: MdProps<BlockTag>) {
     const { node, ...rest } = props;
-    const El = Tag as any;
-    return <El data-line={lineOf(node)} {...rest} />;
+    return createElement(Tag, { "data-line": lineOf(node), ...rest });
   };
 }
 
-function Paragraph(props: any) {
+/** The props Paragraph reads off a lone image child (the element
+ *  PreviewImage will render, before it runs). */
+type LoneImageProps = {
+  src?: string;
+  title?: string;
+  "data-zet-width"?: string;
+  "data-zet-align"?: ImageAlign;
+};
+
+function Paragraph(props: MdProps<"p">) {
   const kids = (Array.isArray(props.children) ? props.children : [props.children]).filter(
-    (c: any) => c !== null && c !== undefined && c !== "",
+    (c) => c !== null && c !== undefined && c !== "",
   );
   const only = kids.length === 1 ? kids[0] : null;
-  const imgProps = only?.props;
+  const imgProps = isValidElement<LoneImageProps>(only) ? only.props : undefined;
   if (imgProps && typeof imgProps.src === "string" && imgProps.title) {
-    const width = imgProps["data-zet-width"] as string | undefined;
-    const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
+    const width = imgProps["data-zet-width"];
+    const align = imgProps["data-zet-align"] ?? "center";
     return (
       <figure
         data-line={lineOf(props.node)}
@@ -273,7 +302,7 @@ function Paragraph(props: any) {
     );
   }
   if (imgProps && typeof imgProps.src === "string" && imgProps["data-zet-width"]) {
-    const align = (imgProps["data-zet-align"] as ImageAlign | undefined) ?? "center";
+    const align = imgProps["data-zet-align"] ?? "center";
     return (
       <p
         data-line={lineOf(props.node)}
@@ -290,7 +319,7 @@ function Paragraph(props: any) {
   return <p data-line={lineOf(props.node)}>{props.children}</p>;
 }
 
-function PreviewTable(props: any) {
+function PreviewTable(props: MdProps<"table">) {
   return (
     <div className="zet-table-wrap" data-line={lineOf(props.node)}>
       <table>{props.children}</table>
@@ -304,7 +333,7 @@ function PreviewTable(props: any) {
 // because rendering is synchronous and single-threaded.
 let taskCounter = -1;
 
-function PreviewInput(props: any) {
+function PreviewInput(props: MdProps<"input">) {
   const cb = useContext(CallbacksContext);
   if (props.type === "checkbox") {
     taskCounter++;
@@ -321,10 +350,11 @@ function PreviewInput(props: any) {
       />
     );
   }
-  return <input {...props} />;
+  const { node: _node, ...rest } = props;
+  return <input {...rest} />;
 }
 
-function PreviewLink(props: any) {
+function PreviewLink(props: MdProps<"a">) {
   const cb = useContext(CallbacksContext);
   const href: string = props.href ?? "";
   if (href.startsWith("#wiki:")) {
@@ -371,7 +401,7 @@ function PreviewLink(props: any) {
   );
 }
 
-function PreviewPre(props: any) {
+function PreviewPre(props: MdProps<"pre">) {
   const cb = useContext(CallbacksContext);
   const { lang, code } = readPreNode(props.node);
   const features = cb.current.features;
@@ -389,13 +419,19 @@ function PreviewPre(props: any) {
   );
 }
 
-function PreviewImage(props: any) {
+function PreviewImage(
+  props: MdProps<"img"> & {
+    "data-zet-width"?: string;
+    "data-zet-align"?: ImageAlign;
+    "data-zet-ratio"?: string;
+  },
+) {
   const cb = useContext(CallbacksContext);
   const { node, title, ...rest } = props;
-  const width = props["data-zet-width"] as string | undefined;
-  const align = props["data-zet-align"] as ImageAlign | undefined;
-  const ratio = props["data-zet-ratio"] as string | undefined;
-  const style: React.CSSProperties = {
+  const width = props["data-zet-width"];
+  const align = props["data-zet-align"];
+  const ratio = props["data-zet-ratio"];
+  const style: CSSProperties = {
     ...(rest.style ?? {}),
     ...(width
       ? {
@@ -408,9 +444,13 @@ function PreviewImage(props: any) {
       : {}),
   };
   const onImageSelect = cb.current.onImageSelect;
-  const clickable: any = onImageSelect
+  const clickable: {
+    onClick?: MouseEventHandler<HTMLImageElement>;
+    className?: string;
+    title?: string;
+  } = onImageSelect
     ? {
-        onClick: (e: React.MouseEvent) => {
+        onClick: (e) => {
           e.preventDefault();
           e.stopPropagation();
           cb.current.onImageSelect?.({
@@ -439,7 +479,7 @@ function PreviewImage(props: any) {
 }
 
 // Created once. Stable identity = no remounts, ever.
-const COMPONENTS: any = {
+const COMPONENTS: Components = {
   code: InlineCode,
   p: Paragraph,
   h1: makeBlock("h1"),
@@ -475,8 +515,8 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   const callbacks = useRef<PreviewCallbacks>({ features });
   callbacks.current = { onWikiLink, onTag, onToggleTask, onImageSelect, features };
 
-  const remarkPlugins: any[] = useMemo(() => {
-    const plugins: any[] = [remarkMark, remarkImageAttrs];
+  const remarkPlugins: PluginList = useMemo(() => {
+    const plugins: PluginList = [remarkMark, remarkImageAttrs];
     if (features.gfm) plugins.push(remarkGfm);
     if (features.math) plugins.push(remarkMath);
     if (features.breaks) plugins.push(remarkBreaks);
@@ -484,8 +524,8 @@ export const MarkdownPreview = memo(function MarkdownPreview({
     return plugins;
   }, [features.gfm, features.math, features.breaks, features.emoji]);
 
-  const rehypePlugins: any[] = useMemo(() => {
-    const plugins: any[] = [];
+  const rehypePlugins: PluginList = useMemo(() => {
+    const plugins: PluginList = [];
     if (features.math)
       plugins.push([
         rehypeKatex,

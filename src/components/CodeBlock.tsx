@@ -1,5 +1,12 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { isValidElement, memo, useEffect, useMemo, useState } from "react";
 import { runPython } from "@/lib/pyodide-runner";
+import {
+  getHljs,
+  highlightCache,
+  highlightCacheKey,
+  hljsSync,
+  LANG_ALIAS,
+} from "@/lib/highlight";
 import { Mermaid } from "./Mermaid";
 import { ChartBlock } from "./Chart";
 
@@ -11,64 +18,15 @@ type Props = {
   highlight?: boolean;
 };
 
-function nodeToText(node: any): string {
+function nodeToText(node: React.ReactNode): string {
   if (node == null) return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(nodeToText).join("");
-  if (node.props?.children) return nodeToText(node.props.children);
+  if (isValidElement(node)) {
+    const { children } = node.props as { children?: React.ReactNode };
+    if (children) return nodeToText(children);
+  }
   return "";
-}
-
-// Lazy-loaded singleton highlight.js instance.
-let hljsPromise: Promise<any> | null = null;
-let hljsSync: any = null;
-function getHljs() {
-  if (!hljsPromise) {
-    hljsPromise = import("highlight.js").then((m) => {
-      hljsSync = m.default ?? m;
-      return hljsSync;
-    });
-  }
-  return hljsPromise;
-}
-
-// Map of friendly aliases -> hljs language names where they differ.
-const LANG_ALIAS: Record<string, string> = {
-  js: "javascript",
-  jsx: "javascript",
-  ts: "typescript",
-  tsx: "typescript",
-  sh: "bash",
-  shell: "bash",
-  zsh: "bash",
-  py: "python",
-  yml: "yaml",
-  md: "markdown",
-};
-
-const highlightCache = new Map<string, string>();
-const cacheKey = (lang: string, code: string) => `${lang}\n${code}`;
-
-/** Warm the highlight cache so static export markup (no effects)
- *  contains coloured code, like the diagram prerender. */
-export async function prerenderHighlight(source: string): Promise<void> {
-  const blocks = [...source.matchAll(/```([\w+-]*)\n([\s\S]*?)```/g)];
-  if (!blocks.length) return;
-  const hljs = await getHljs().catch(() => null);
-  if (!hljs) return;
-  for (const [, rawLang, rawCode] of blocks) {
-    const lang = rawLang.toLowerCase();
-    const code = rawCode.replace(/\n$/, "");
-    const target = LANG_ALIAS[lang] ?? lang;
-    if (target && hljs.getLanguage(target)) {
-      try {
-        highlightCache.set(
-          cacheKey(lang, code),
-          hljs.highlight(code, { language: target, ignoreIllegals: true }).value,
-        );
-      } catch {}
-    }
-  }
 }
 
 export const CodeBlock = memo(function CodeBlock({
@@ -94,14 +52,14 @@ export const CodeBlock = memo(function CodeBlock({
       .then(() => {
         if (!cancelled) setHljsReady(true);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, [highlight]);
   const highlighted = useMemo<string | null>(() => {
     if (!highlight || !code) return highlight ? "" : null;
-    const cached = highlightCache.get(cacheKey(lang, code));
+    const cached = highlightCache.get(highlightCacheKey(lang, code));
     if (cached !== undefined) return cached;
     if (!hljsSync) return null;
     const target = LANG_ALIAS[lang] ?? lang;
@@ -115,7 +73,7 @@ export const CodeBlock = memo(function CodeBlock({
     }
     // Unknown or missing language stays plain: guessing a
     // language coloured ordinary prose as code.
-    highlightCache.set(cacheKey(lang, code), html);
+    highlightCache.set(highlightCacheKey(lang, code), html);
     return html;
     // hljsReady flips once when the library lands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,7 +101,10 @@ export const CodeBlock = memo(function CodeBlock({
       await navigator.clipboard.writeText(code);
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
-    } catch {}
+    } catch {
+      // Clipboard unavailable: leave the label as it is.
+      return;
+    }
   };
 
   // One quiet chip in the paper palette, whatever the language.

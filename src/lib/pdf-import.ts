@@ -8,11 +8,46 @@ import { storeImage } from "./image-store";
 const VERSION = "4.7.76";
 const BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${VERSION}/build/`;
 
-let loaderPromise: Promise<any> | null = null;
-function loadPdfJs(): Promise<any> {
+// pdf.js is lazy-loaded from a CDN rather than bundled, so the
+// pdfjs-dist types are not available here; these are the minimal
+// structural shapes of the module surface actually used below.
+type PdfImageObject = {
+  width?: number;
+  height?: number;
+  bitmap?: unknown;
+  data?: Uint8ClampedArray | Uint8Array;
+  kind?: number;
+};
+type PdfObjectStore = {
+  has?: (name: string) => boolean;
+  get: (name: string, callback: (data: PdfImageObject | null) => void) => void;
+};
+// Text items carry a string and a transform; marked-content items
+// carry neither, and are skipped by the `str` check.
+type PdfTextItem = { str: string; transform: number[]; height?: number } | { str?: undefined };
+type PdfPage = {
+  getOperatorList: () => Promise<{ fnArray: number[]; argsArray: unknown[] }>;
+  getTextContent: () => Promise<{ items: PdfTextItem[] }>;
+  objs: PdfObjectStore;
+  commonObjs?: PdfObjectStore;
+};
+type PdfDocument = {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<PdfPage>;
+  getMetadata: () => Promise<{ info?: { Title?: string } } | null>;
+};
+type PdfJsModule = {
+  GlobalWorkerOptions: { workerSrc: string };
+  getDocument: (options: { data: ArrayBuffer }) => { promise: Promise<PdfDocument> };
+};
+
+let loaderPromise: Promise<PdfJsModule> | null = null;
+function loadPdfJs(): Promise<PdfJsModule> {
   if (loaderPromise) return loaderPromise;
   loaderPromise = (async () => {
-    const mod: any = await import(/* @vite-ignore */ `${BASE}pdf.mjs`);
+    const mod = (await import(
+      /* @vite-ignore */ `${BASE}pdf.mjs`
+    )) as unknown as PdfJsModule;
     mod.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.mjs`;
     return mod;
   })();
@@ -43,23 +78,23 @@ function reinjectMath(text: string): string {
   return text;
 }
 
-async function extractPageImages(page: any): Promise<{ ref: string; w: number; h: number }[]> {
+async function extractPageImages(page: PdfPage): Promise<{ ref: string; w: number; h: number }[]> {
   const out: { ref: string; w: number; h: number }[] = [];
   try {
     const ops = await page.getOperatorList();
-    const fns = ops.fnArray as number[];
-    const args = ops.argsArray as any[];
+    const fns = ops.fnArray;
+    const args = ops.argsArray;
     // Find paintImageXObject / paintJpegXObject calls (op codes vary by version).
     const objs = page.objs;
     const commonObjs = page.commonObjs;
     for (let i = 0; i < fns.length; i++) {
       const a = args[i];
-      const name = Array.isArray(a) ? a[0] : null;
+      const name: unknown = Array.isArray(a) ? a[0] : null;
       if (typeof name !== "string" || !/^img_|^Im\d/.test(name)) continue;
-      const img = await new Promise<any>((resolve) => {
-        const get = (src: any) => {
+      const img = await new Promise<PdfImageObject | null>((resolve) => {
+        const get = (src: PdfObjectStore) => {
           try {
-            src.get(name, (data: any) => resolve(data));
+            src.get(name, (data) => resolve(data));
           } catch {
             resolve(null);
           }
@@ -74,14 +109,18 @@ async function extractPageImages(page: any): Promise<{ ref: string; w: number; h
       const stored = await storeImage(blob);
       out.push({ ref: stored.url, w: img.width ?? 0, h: img.height ?? 0 });
     }
-  } catch {}
+  } catch {
+    // Best-effort extraction: keep whatever images were gathered
+    // before the failure and let the text conversion continue.
+    return out;
+  }
   return out;
 }
 
-async function imageToPngBlob(img: any): Promise<Blob | null> {
+async function imageToPngBlob(img: PdfImageObject): Promise<Blob | null> {
   try {
-    const w = img.width as number;
-    const h = img.height as number;
+    const w = img.width;
+    const h = img.height;
     if (!w || !h) return null;
     const canvas = document.createElement("canvas");
     canvas.width = w;
@@ -93,8 +132,8 @@ async function imageToPngBlob(img: any): Promise<Blob | null> {
       ctx.drawImage(src, 0, 0);
     } else if (img.data) {
       // Raw pixel data. kind 1=grayscale 1bpp, 2=RGB 24bpp, 3=RGBA 32bpp.
+      const data = img.data;
       const id = ctx.createImageData(w, h);
-      const data = img.data as Uint8ClampedArray | Uint8Array;
       const kind = img.kind;
       if (kind === 3 && data.length === w * h * 4) {
         id.data.set(data);
@@ -137,13 +176,13 @@ export async function pdfToMarkdownRich(file: File | ArrayBuffer): Promise<PdfIm
   const out: string[] = [];
   let imageCount = 0;
   const meta = await doc.getMetadata().catch(() => null);
-  const title = (meta?.info?.Title as string | undefined)?.trim();
+  const title = meta?.info?.Title?.trim();
   if (title) out.push(`# ${title}`, "");
 
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const tc = await page.getTextContent();
-    const items = tc.items as any[];
+    const items = tc.items;
     const lines = new Map<number, { x: number; str: string; h: number }[]>();
     for (const it of items) {
       if (!it.str) continue;

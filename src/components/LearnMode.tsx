@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { MarkdownPreview, DEFAULT_FEATURES } from "./MarkdownPreview";
+import { MarkdownPreview } from "./MarkdownPreview";
+import { DEFAULT_FEATURES } from "@/lib/md-features";
 
 type Group = "basics" | "structure" | "advanced" | "media" | "presenting";
 
@@ -516,7 +517,10 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
   useEffect(() => {
     try {
       localStorage.setItem("zet.tel:learned", JSON.stringify([...learned]));
-    } catch {}
+    } catch {
+      // Storage blocked: learned state still applies for this visit.
+      void 0;
+    }
   }, [learned]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {

@@ -1,8 +1,16 @@
 // Lazy-loads Pyodide from CDN in the browser and runs Python code.
+// Pyodide ships no bundled types for this CDN load, so this is the
+// minimal structural shape of the runtime surface actually used.
+export interface PyodideInterface {
+  setStdout: (options: { batched: (s: string) => void }) => void;
+  setStderr: (options: { batched: (s: string) => void }) => void;
+  runPythonAsync: (code: string) => Promise<unknown>;
+}
+
 declare global {
   interface Window {
-    loadPyodide?: (opts?: { indexURL?: string }) => Promise<any>;
-    __pyodidePromise?: Promise<any>;
+    loadPyodide?: (opts?: { indexURL?: string }) => Promise<PyodideInterface>;
+    __pyodidePromise?: Promise<PyodideInterface>;
   }
 }
 
@@ -22,7 +30,7 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-export async function getPyodide(): Promise<any> {
+export async function getPyodide(): Promise<PyodideInterface> {
   if (typeof window === "undefined") throw new Error("Pyodide is browser-only");
   if (window.__pyodidePromise) return window.__pyodidePromise;
   window.__pyodidePromise = (async () => {
@@ -51,7 +59,11 @@ export async function runPython(
     });
     const result = await pyodide.runPythonAsync(code);
     return { stdout, result: result === undefined || result === null ? "" : String(result) };
-  } catch (e: any) {
-    return { stdout: "", result: "", error: e?.message ?? String(e) };
+  } catch (e) {
+    const message =
+      e !== null && typeof e === "object" && "message" in e
+        ? (e as { message: unknown }).message
+        : undefined;
+    return { stdout: "", result: "", error: (message ?? String(e)) as string };
   }
 }

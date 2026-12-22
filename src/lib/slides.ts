@@ -19,6 +19,10 @@ import {
   type SlideLayoutName,
 } from "./slide-layout";
 import { chartFromTable, parseChartData } from "./chart";
+import type PptxGenJS from "pptxgenjs";
+
+type PptxTextOptions = PptxGenJS.TextPropsOptions;
+type PptxHAlign = PptxGenJS.HAlign;
 
 export type SlideTheme = "paper" | "evening" | "gold" | "sage";
 export const SLIDE_THEMES: { id: SlideTheme; label: string }[] = [
@@ -300,7 +304,9 @@ export async function exportPptx(
   const themeColors = THEME_COLORS[theme];
   const warnings: string[] = [];
   const mod = await import("pptxgenjs");
-  const PptxGenJS = (mod as any).default ?? mod;
+  // The ESM build exposes the constructor as the default export;
+  // the fallback keeps the CJS-interop shape working.
+  const PptxGenJS = mod.default ?? (mod as unknown as typeof mod.default);
   const pptx = new PptxGenJS();
   pptx.title = filename.replace(/\.md$/i, "");
   pptx.author = "zettel";
@@ -315,7 +321,7 @@ export async function exportPptx(
     const n = index + 1;
     if (c.long) warnings.push(`Slide ${n} is long — its text may overflow the slide.`);
 
-    const addText = (text: string, opts: Record<string, unknown>) => {
+    const addText = (text: string, opts: PptxTextOptions) => {
       if (!text.trim()) return;
       slide.addText(text, { fontFace: "Georgia", color: themeColors.ink, valign: "top", ...opts });
     };
@@ -335,7 +341,7 @@ export async function exportPptx(
       blocks: SlideBlock[],
       zone: { x: number; y: number; w: number; h: number },
       baseSize: number,
-      opts: { color?: string; align?: string } = {},
+      opts: { color?: string; align?: PptxHAlign } = {},
     ): number => {
       let y = zone.y;
       for (const b of blocks) {
@@ -508,7 +514,7 @@ export async function exportPptx(
     };
 
     const titleZone = { x: 0.9, y: 0.65, w: 11.5, h: 1.1 };
-    const addTitle = (align = "left") => {
+    const addTitle = (align: PptxHAlign = "left") => {
       if (c.title) {
         addText(c.title.text, {
           ...titleZone,

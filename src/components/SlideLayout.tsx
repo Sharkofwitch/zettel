@@ -1,4 +1,5 @@
-import { MarkdownPreview, type MdFeatures } from "./MarkdownPreview";
+import { MarkdownPreview } from "./MarkdownPreview";
+import type { MdFeatures } from "@/lib/md-features";
 import { Chart } from "./Chart";
 import { chartFromTable, parseChartData } from "@/lib/chart";
 import type { ClassifiedSlide, SlideBlock } from "@/lib/slide-layout";

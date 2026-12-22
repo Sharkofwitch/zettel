@@ -19,6 +19,23 @@ export type CollabState = {
   me: { name: string; color: string };
 };
 
+// Broadcast payloads as sent by the publish/presence/cursor calls
+// below; the handlers still guard the fields they rely on, since
+// anyone with the room link can send anything.
+type DocUpdatePayload = { clientId: number; revision?: number; text?: string };
+type DocRequestPayload = { clientId: number };
+type PresencePayload = {
+  clientId: number;
+  user?: { name?: string; color?: string };
+  cursor?: { anchor?: number; head?: number };
+};
+type CursorPayload = {
+  clientId: number;
+  user?: { name?: string; color?: string };
+  anchor?: number;
+  head?: number;
+};
+
 const COLORS = [
   "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899", "#14b8a6", "#f97316",
 ];
@@ -120,7 +137,7 @@ export function useCollab(text: string, setText: (v: string) => void) {
     setState((s) => ({ ...s, enabled: true, room, peers: 1, status: "connecting" }));
 
     channel
-      .on("broadcast", { event: "doc:update" }, ({ payload }: any) => {
+      .on<DocUpdatePayload>("broadcast", { event: "doc:update" }, ({ payload }) => {
         if (!payload || payload.clientId === clientIdRef.current) return;
         lastSeenRef.current[payload.clientId] = Date.now();
         if (typeof payload.revision === "number" && payload.revision < revisionRef.current) return;
@@ -134,13 +151,13 @@ export function useCollab(text: string, setText: (v: string) => void) {
         }
         refreshRemotes();
       })
-      .on("broadcast", { event: "doc:request" }, ({ payload }: any) => {
+      .on<DocRequestPayload>("broadcast", { event: "doc:request" }, ({ payload }) => {
         if (!payload || payload.clientId === clientIdRef.current) return;
         lastSeenRef.current[payload.clientId] = Date.now();
         publishText(textRef.current);
         refreshRemotes();
       })
-      .on("broadcast", { event: "presence" }, ({ payload }: any) => {
+      .on<PresencePayload>("broadcast", { event: "presence" }, ({ payload }) => {
         if (!payload || payload.clientId === clientIdRef.current) return;
         lastSeenRef.current[payload.clientId] = Date.now();
         cursorsRef.current[payload.clientId] = {
@@ -152,7 +169,7 @@ export function useCollab(text: string, setText: (v: string) => void) {
         };
         refreshRemotes();
       })
-      .on("broadcast", { event: "cursor" }, ({ payload }: any) => {
+      .on<CursorPayload>("broadcast", { event: "cursor" }, ({ payload }) => {
         if (!payload || payload.clientId === clientIdRef.current) return;
         lastSeenRef.current[payload.clientId] = Date.now();
         cursorsRef.current[payload.clientId] = {
