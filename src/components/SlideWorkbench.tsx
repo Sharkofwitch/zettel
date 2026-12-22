@@ -8,6 +8,7 @@ import {
   type SlideLayoutName,
 } from "@/lib/slide-layout";
 import {
+  chunkDraftSync,
   findBlockOffset,
   replaceSlideChunk,
   setChunkLayout,
@@ -75,9 +76,14 @@ export function SlideWorkbench({
   const draftText = draft && draft.index === safeIndex ? draft.text : (chunk?.raw ?? "");
   useEffect(() => {
     if (!chunk) return;
+    // Replace the draft only for a genuine outside change. The
+    // echo of own typing — guard blank lines, a trailing space
+    // after a bullet dash — never overwrites exact user text
+    // with a trimmed chunk variant (that glued "- Delta" into
+    // "-Delta").
     if (
       draft?.index === safeIndex &&
-      (draft.text === chunk.raw || emittedChunkRef.current === chunk.raw)
+      !chunkDraftSync(draft.text, chunk.raw, emittedChunkRef.current)
     )
       return;
     setDraft({ index: safeIndex, text: chunk.raw });
@@ -183,7 +189,15 @@ export function SlideWorkbench({
   const onSlideClick = (e: React.MouseEvent) => {
     // A click places the caret; it never navigates. Links on the
     // slide are content to edit here, not doors to walk through.
-    if ((e.target as HTMLElement).closest("a")) e.preventDefault();
+    // This runs in the capture phase: PreviewLink stops click
+    // propagation in the bubble phase, so a bubble handler here
+    // never saw heading-anchor clicks and the browser followed
+    // the #slug hash (URL change + underlined heading). Capture
+    // first, swallow every anchor, then place the caret.
+    if ((e.target as HTMLElement).closest("a")) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     const el = (e.target as HTMLElement).closest(
       "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption",
     );
@@ -213,18 +227,23 @@ export function SlideWorkbench({
       aria-label="Slide workbench"
     >
       <header className="sticky top-0 z-10 border-b border-border bg-surface px-4 py-3">
-        <div className="mx-auto flex max-w-7xl items-center gap-3">
+        {/* Mobile: title/meta get the full width on their own rows
+            and the controls sit below — sharing one row truncated
+            the title to "Slide workb…" and wrapped the meta over
+            four lines at 402px. */}
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold tracking-tight">
+            <div className="break-words text-sm font-semibold tracking-tight">
               Slide workbench · {title}
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-[11px] leading-4 text-muted-foreground">
               Fixed 16:9 · slide {safeIndex + 1} of {chunks.length} · layout{" "}
               {directive && directive !== "auto" ? directive : `auto · ${autoClassified.layout}`}
-              {long ? " · too long for 16:9" : ""} · {proseStats(source).words} words
+              {long ? " · too long for 16:9" : ""}
+              <span className="hidden sm:inline"> · {proseStats(source).words} words</span>
             </div>
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
             <button
               onClick={undo}
               disabled={history.past.length === 0}
@@ -249,7 +268,7 @@ export function SlideWorkbench({
             </button>
             <button
               onClick={onClose}
-              className="rounded-full bg-foreground px-3.5 py-1.5 text-xs font-medium text-background hover:opacity-90"
+              className="ml-auto rounded-full bg-foreground px-3.5 py-1.5 text-xs font-medium text-background hover:opacity-90 sm:ml-0"
             >
               Done
             </button>
@@ -295,9 +314,9 @@ export function SlideWorkbench({
         <div className="min-w-0">
           <div className="rounded-3xl bg-muted/60 p-3 sm:p-5">
             <div
-              className="sheet relative mx-auto w-full overflow-hidden rounded-2xl bg-surface shadow-soft"
+              className="sheet zet-workbench-slide relative mx-auto w-full overflow-hidden rounded-2xl bg-surface shadow-soft"
               style={{ aspectRatio: "16 / 9", maxHeight: "min(56dvh, 630px)" }}
-              onClick={onSlideClick}
+              onClickCapture={onSlideClick}
               title="Click a block to find its Markdown below"
             >
               <ScaledSlide
