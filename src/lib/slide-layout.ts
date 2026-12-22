@@ -835,12 +835,21 @@ export function layoutCandidates(raw: string): LayoutCandidate[] {
   };
 
   return LAYOUT_NAMES.map((layout) => {
-    const { possible, reason } = judge(layout);
+    const judged = judge(layout);
     const classified = finishClassification(meta, blocks, forcedLayout(layout, blocks), []);
     const warnings = [...classified.warnings];
     if (classified.long && !warnings.some((w) => /long/i.test(w))) {
       warnings.push("Too long for 16:9 at readable size — split it with ---.");
     }
+    // "Fitting" means fitting: a layout the content overflows at
+    // readable size is not offered as fitting, however well its
+    // shape matches. It stays listed with the reason, so the
+    // picker never contradicts the too-long warning.
+    const possible = judged.possible && !classified.long;
+    const reason =
+      judged.possible && classified.long
+        ? "Shape fits, but the content is too long for 16:9 at readable size — split the slide first."
+        : judged.reason;
     return {
       layout,
       possible,

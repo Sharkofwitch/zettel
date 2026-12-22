@@ -1370,6 +1370,11 @@
    and overview geometry; the .pptx export mirrors the same boxes
    in inches. Type scales by --slide-scale (the classifier's step),
    never below readable size — overflow scrolls instead. */
+.present-frame > .slide-layout {
+  /* Fill the frame: 630 on stage, the measured content height in
+     thumbnails of long slides, so zones stretch instead of clip. */
+  height: 100%;
+}
 .slide-layout {
   width: 1120px;
   height: 630px;

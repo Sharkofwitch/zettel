@@ -14,12 +14,15 @@ import {
 } from "./image-syntax";
 import { classifySlide, layoutCandidates } from "./slide-layout";
 import {
+  findBlockOffset,
   replaceSlideChunk,
   setChunkLayout,
   setSlideLayout,
+  slideIndexAtOffset,
   slideSourceChunks,
   splitSlides,
 } from "./slides";
+import { emptyHistory, recordEdit, redoEdit, undoEdit } from "./workbench-history";
 import { parseChartData } from "./chart";
 import { outlineOf, searchNotes, tagsOf, wikiLinksOf } from "./notes";
 
@@ -209,6 +212,81 @@ describe("slide source chunks", () => {
     expect(replaceSlideChunk(next, 1, chunks[1].raw)).toBe(source);
   });
 
+  // Regression: exercised validation lost slides 3-4 by appending
+  // to slide 2's Markdown. The chunk's trailing blank line is
+  // editable text; consuming it glued the last line onto the ---
+  // separator (no break, or a setext underline) and merged the
+  // following slides. Every edit shape must keep all other
+  // slides byte-identical.
+  test("paste/append/select-all edits never merge or delete other slides", () => {
+    const source =
+      "# One\n\nFirst.\n\n---\n\n## Two\n\n- alpha\n- beta\n\n---\n\n## Three\n\nThird.\n\n---\n\n## Four\n\nFourth.\n";
+    const before = slideSourceChunks(source);
+    const others = (next: string) => {
+      const chunks = slideSourceChunks(next);
+      expect(chunks).toHaveLength(4);
+      expect(chunks[0].raw).toBe(before[0].raw);
+      expect(chunks[2].raw).toBe(before[2].raw);
+      expect(chunks[3].raw).toBe(before[3].raw);
+      expect(splitSlides(next).map((s) => s.title)).toEqual([
+        "One",
+        expect.any(String),
+        "Three",
+        "Four",
+      ]);
+    };
+    // Paste-style multi-char append at the very end of the chunk
+    // (after its trailing blank line): the appended line sat
+    // directly above --- and turned it into a setext underline.
+    others(replaceSlideChunk(source, 1, before[1].raw + "Pasted sentence here."));
+    // Append without the trailing blank line at all.
+    others(replaceSlideChunk(source, 1, before[1].raw.trimEnd() + " more words"));
+    // Select-all replace, no trailing newline: glued to ---.
+    const replaced = replaceSlideChunk(source, 1, "## Two, rewritten\n\n- only point");
+    others(replaced);
+    // …and a further append after that replace.
+    const chunkAfter = slideSourceChunks(replaced)[1];
+    others(replaceSlideChunk(replaced, 1, chunkAfter.raw + "Appended again."));
+    // Paste that itself contains a break: one more slide, the
+    // rest still byte-identical.
+    const pasted = replaceSlideChunk(
+      source,
+      1,
+      before[1].raw + "Extra.\n\n---\n\n## Inserted\n\nNew.\n",
+    );
+    const pastedChunks = slideSourceChunks(pasted);
+    expect(pastedChunks).toHaveLength(5);
+    expect(pastedChunks[3].raw).toBe(before[2].raw);
+    expect(pastedChunks[4].raw).toBe(before[3].raw);
+    // Headings fallback: replacing chunk 1 must not glue the
+    // next heading onto its last line.
+    const headings = "# One\n\nAlpha.\n\n## Two\n\nBeta.\n\n## Three\n\nGamma.\n";
+    const hNext = replaceSlideChunk(headings, 1, "## Two, edited\n\nBeta, edited.");
+    expect(slideSourceChunks(hNext)).toHaveLength(3);
+    expect(hNext.endsWith("## Three\n\nGamma.\n")).toBe(true);
+    // Titles deck: same guard before the next heading.
+    const titles = "<!-- slides: titles -->\n# Opening\n\nSay it.\n\n## Second\n\nAnd this.\n";
+    const tNext = replaceSlideChunk(titles, 0, "# Opening\n\nSay it louder.");
+    expect(slideSourceChunks(tNext)).toHaveLength(2);
+    expect(tNext.endsWith("## Second\n\nAnd this.\n")).toBe(true);
+  });
+
+  test("slideIndexAtOffset finds the first inserted starter slide", () => {
+    const note = "# Existing\n\nOld.\n\n---\n\n## Also old\n\nOlder.\n";
+    const starter = "---\n\n# Talk title\n\nName\n\n---\n\n## Problem\n";
+    const source = note + "\n\n" + starter + "\n";
+    expect(slideIndexAtOffset(source, note.length + 2)).toBe(2);
+    expect(slideIndexAtOffset(source, 0)).toBe(0);
+  });
+
+  test("findBlockOffset maps rendered text back to raw offsets", () => {
+    const raw =
+      "## Harbour\n\n- alpha point\n- beta   point\n\nA [link](https://example.com) here.\n";
+    expect(raw.slice(findBlockOffset(raw, "beta point"))).toStartWith("beta");
+    expect(raw.slice(findBlockOffset(raw, "Harbour"))).toStartWith("Harbour");
+    expect(findBlockOffset(raw, "not present at all")).toBe(-1);
+  });
+
   test("layout directive writes, replaces and removes cleanly", () => {
     const source = "## Harbour\n\nText.\n\n---\n\n## Two\n\nMore.\n";
     const forced = setSlideLayout(source, 0, "stack");
@@ -271,5 +349,38 @@ describe("layout candidates", () => {
     const list = layoutCandidates(`## Many\n\n${items}`).find((c) => c.layout === "list");
     expect(list?.classified.long).toBe(true);
     expect(list?.warnings.join(" ")).toMatch(/long/i);
+    // Not offered as "fitting": the picker must not contradict
+    // its own too-long warning.
+    expect(list?.possible).toBe(false);
+    expect(list?.reason).toMatch(/too long/i);
+  });
+});
+
+describe("workbench history", () => {
+  test("typing bursts coalesce, discrete edits always record", () => {
+    let h = emptyHistory;
+    h = recordEdit(h, "v0", "type:1", 1000);
+    h = recordEdit(h, "v1", "type:1", 1200);
+    h = recordEdit(h, "v2", "type:1", 1500);
+    expect(h.past).toEqual(["v0"]);
+    // A layout directive after the burst is its own step.
+    h = recordEdit(h, "v3", null, 1600);
+    expect(h.past).toEqual(["v0", "v3"]);
+    // A later burst is a new step again.
+    h = recordEdit(h, "v4", "type:1", 5000);
+    expect(h.past).toEqual(["v0", "v3", "v4"]);
+  });
+
+  test("undo/redo round-trip and new edits clear redo", () => {
+    let h = recordEdit(emptyHistory, "before", null, 0);
+    const undone = undoEdit(h, "after");
+    expect(undone?.source).toBe("before");
+    h = undone!.history;
+    const redone = redoEdit(h, "before");
+    expect(redone?.source).toBe("after");
+    h = recordEdit(undone!.history, "before", null, 10);
+    expect(h.future).toEqual([]);
+    expect(undoEdit(emptyHistory, "x")).toBeNull();
+    expect(redoEdit(emptyHistory, "x")).toBeNull();
   });
 });

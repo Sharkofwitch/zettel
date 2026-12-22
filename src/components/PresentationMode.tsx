@@ -1070,6 +1070,11 @@ export function ScaledSlide({
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
+  // Thumbnails of layout slides measure their real content height:
+  // a long quote/code/image slide is taller than the 630 design
+  // height, and fitting by 630 alone clipped it in miniatures.
+  const [thumbH, setThumbH] = useState<{ key: string; h: number } | null>(null);
+  const thumbKey = `${slide.layout}:${body}`;
   // The measured height is keyed to its body and never revised
   // downwards for that body. The old unkeyed state plus a
   // ResizeObserver that kept running after the dense branch
@@ -1078,7 +1083,13 @@ export function ScaledSlide({
   // off, remounted the scroller and snapped a long slide blank
   // to its top on wheel/keyboard/scrollbar input.
   const [measured, setMeasured] = useState<{ body: string; h: number } | null>(null);
-  const contentH = layoutSlide ? 630 : measured?.body === body ? measured.h : 630;
+  const contentH = layoutSlide
+    ? thumb && thumbH?.key === thumbKey
+      ? thumbH.h
+      : 630
+    : measured?.body === body
+      ? measured.h
+      : 630;
   const dense = !thumb && (layoutSlide ? slide.long : contentH > 630 * 1.55);
 
   useEffect(() => {
@@ -1094,8 +1105,21 @@ export function ScaledSlide({
       const bh = box.clientHeight;
       if (!bw || !bh) return;
       if (layoutSlide) {
-        // Zones are exactly the design size; fit the whole stage.
-        setScale(Math.min(bw / 1120, bh / 630));
+        // Zones are the design size; fit the whole stage. In a
+        // thumbnail, content taller than the design height (long
+        // quote/code/image) scales down whole instead of clipping
+        // — and the fit reruns when the layout changes under the
+        // same body, which a body-only dependency missed, leaving
+        // a stale tiny scale (a narrow cropped strip).
+        let h = 630;
+        if (thumb && inner.isConnected) {
+          const child = inner.firstElementChild as HTMLElement | null;
+          if (child) h = Math.max(630, child.scrollHeight);
+          setThumbH((prev) =>
+            prev?.key === thumbKey && prev.h >= h ? prev : { key: thumbKey, h },
+          );
+        }
+        setScale(Math.min(bw / 1120, bh / h));
         return;
       }
       // One rule for stage and thumbnails: scale the whole
@@ -1129,7 +1153,7 @@ export function ScaledSlide({
       cancelled = true;
       ro.disconnect();
     };
-  }, [body, thumb, dense, layoutSlide]);
+  }, [body, thumb, dense, layoutSlide, slide.layout, slide.scale, thumbKey]);
 
   // Honest handling of an overlong slide: past roughly 1.55x the
   // design height (or when the classifier estimates overflow),
@@ -1202,7 +1226,7 @@ export function ScaledSlide({
                   animate ? (dir < 0 ? "zet-slide-in-back" : "zet-slide-in") : ""
                 }`
           }
-          style={layoutSlide ? { width: 1120, height: 630 } : undefined}
+          style={layoutSlide ? { width: 1120, height: contentH } : undefined}
         >
           {layoutSlide ? (
             <SlideLayout slide={slide} features={features} />

@@ -341,11 +341,75 @@ export function slideSourceChunks(source: string): SlideSourceChunk[] {
 }
 
 /** Replace exactly one slide chunk; everything outside its range
- *  stays byte-for-byte identical. */
+ *  stays byte-for-byte identical.
+ *
+ *  Separator guard: the chunk range ends where the next separator
+ *  (a --- line, or the next heading) begins, and the chunk's own
+ *  trailing blank line is part of the editable text. Without a
+ *  guard, appending at the end of the chunk — or select-all and
+ *  retype without a trailing newline — glues the last edited line
+ *  onto the separator: "text---" is no break at all, and a text
+ *  line directly above --- turns it into a setext heading underline.
+ *  Either way the following slides silently merge into this one.
+ *  So whenever anything follows the chunk, the replacement is
+ *  terminated with a blank line; the separator and every later
+ *  slide survive any edit of this chunk, paste included. */
 export function replaceSlideChunk(source: string, index: number, nextRaw: string): string {
   const chunk = slideSourceChunks(source)[index];
   if (!chunk) return source;
-  return source.slice(0, chunk.start) + nextRaw + source.slice(chunk.end);
+  let raw = nextRaw;
+  if (chunk.end < source.length && !raw.endsWith("\n\n")) {
+    raw += raw.endsWith("\n") ? "\n" : "\n\n";
+  }
+  return source.slice(0, chunk.start) + raw + source.slice(chunk.end);
+}
+
+/** Which slide chunk a character offset falls into — used to open
+ *  the workbench on the first slide of a just-inserted starter,
+ *  wherever in the note it landed. Offsets inside a separator
+ *  belong to the slide after it. */
+export function slideIndexAtOffset(source: string, offset: number): number {
+  const chunks = slideSourceChunks(source);
+  let found = 0;
+  chunks.forEach((c, i) => {
+    if (offset >= c.start - c.separatorBefore.length) found = i;
+  });
+  return Math.min(found, Math.max(chunks.length - 1, 0));
+}
+
+/** Find where a rendered block's text lives in the slide's raw
+ *  Markdown, for click-to-edit. Rendered text has whitespace
+ *  collapsed and markup stripped, so the search runs on a
+ *  whitespace-collapsed copy with an index map back to raw
+ *  offsets — searching the collapsed string and using its index
+ *  in the raw text lands the caret lines away from the block.
+ *  Returns -1 when nothing matches. */
+export function findBlockOffset(raw: string, renderedText: string): number {
+  const needle = renderedText.trim().replace(/\s+/g, " ").slice(0, 48);
+  if (!needle) return -1;
+  let flat = "";
+  const map: number[] = [];
+  let pendingSpace = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (/\s/.test(raw[i])) {
+      if (flat && pendingSpace < 0) pendingSpace = i;
+    } else {
+      if (pendingSpace >= 0) {
+        flat += " ";
+        map.push(pendingSpace);
+        pendingSpace = -1;
+      }
+      flat += raw[i];
+      map.push(i);
+    }
+  }
+  const tries = [needle, needle.split(" ").slice(0, 4).join(" "), needle.split(" ")[0]];
+  for (const t of tries) {
+    if (!t) continue;
+    const at = flat.indexOf(t);
+    if (at >= 0) return map[at];
+  }
+  return -1;
 }
 
 /** Write or remove the layout directive inside one slide chunk.

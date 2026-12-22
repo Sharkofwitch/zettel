@@ -64,6 +64,7 @@ import {
   exportPptx,
   hasTitlesDirective,
   setSlideLayout,
+  slideIndexAtOffset,
   splitSlides,
   withTitlesDirective,
   type SlideTheme,
@@ -2206,11 +2207,16 @@ ${EXPORT_HEAD}
     applyEdit(ta, start, end, out, start + next.length, start + next.length);
   };
 
-  const insertBlock = (snippet: string) => {
+  /** Insert a block; returns the new source and where the snippet
+   *  starts in it, so callers can land on the inserted content
+   *  (the Talk starter opens the workbench on its first slide,
+   *  not on slide 1 of whatever was already in the note). */
+  const insertBlock = (snippet: string): { source: string; at: number } => {
     const ta = editorRef.current;
     if (!ta || document.activeElement !== ta) {
-      setText(text + "\n\n" + snippet + "\n");
-      return;
+      const source = text + "\n\n" + snippet + "\n";
+      setText(source);
+      return { source, at: text.length + 2 };
     }
     const s = ta.selectionStart;
     const before = ta.value.slice(0, s);
@@ -2218,6 +2224,7 @@ ${EXPORT_HEAD}
       before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
     const insert = needsNL + snippet + "\n\n";
     applyEdit(ta, s, s, insert, s + insert.length, s + insert.length);
+    return { source: ta.value, at: s + needsNL.length };
   };
 
   const insertLink = () => {
@@ -4125,10 +4132,15 @@ ${EXPORT_HEAD}
             setLearn(false);
             flash("Inserted example");
           }}
-          onInsertTalkStarter={(snippet) => {
-            insertBlock(snippet);
+          onInsertTalkStarter={(starter) => {
+            // The starter is a deck of its own: without a break
+            // before it, its title slide merges into the note's
+            // last slide instead of starting a new one.
+            const snippet =
+              text.trim() && !/---\s*$/.test(text.trimEnd()) ? `---\n\n${starter}` : starter;
+            const { source, at } = insertBlock(snippet);
             setLearn(false);
-            setWorkbenchIndex(0);
+            setWorkbenchIndex(slideIndexAtOffset(source, at));
             flash("Talk starter inserted — shape each slide in the workbench");
           }}
         />

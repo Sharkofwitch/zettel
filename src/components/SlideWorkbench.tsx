@@ -7,7 +7,21 @@ import {
   type ClassifiedSlide,
   type SlideLayoutName,
 } from "@/lib/slide-layout";
-import { replaceSlideChunk, setChunkLayout, slideSourceChunks, splitSlides } from "@/lib/slides";
+import {
+  findBlockOffset,
+  replaceSlideChunk,
+  setChunkLayout,
+  slideSourceChunks,
+  splitSlides,
+} from "@/lib/slides";
+import { proseStats } from "@/lib/notes";
+import {
+  emptyHistory,
+  recordEdit,
+  redoEdit,
+  undoEdit,
+  type WorkbenchHistory,
+} from "@/lib/workbench-history";
 
 type Props = {
   source: string;
@@ -39,9 +53,70 @@ export function SlideWorkbench({
   const [index, setIndex] = useState(initialIndex);
   const [showAll, setShowAll] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [history, setHistory] = useState<WorkbenchHistory>(emptyHistory);
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
 
   const safeIndex = Math.min(Math.max(index, 0), Math.max(chunks.length - 1, 0));
   const chunk = chunks[safeIndex];
+
+  /* Controlled draft, synced from outside only. The textarea used
+     to be uncontrolled (defaultValue + remount key): after a split
+     or an undo the chunk changed under it while the textarea kept
+     showing the old text, and the next keystroke wrote that stale
+     text back over the new chunk. Now the draft is state; edits
+     emit through onChange, and any chunk change that is not the
+     echo of our own last emission (layout, split, undo, slide
+     switch) replaces the draft. */
+  const [draft, setDraft] = useState<{ index: number; text: string } | null>(null);
+  const emittedChunkRef = useRef<string | null>(null);
+  const draftText = draft && draft.index === safeIndex ? draft.text : (chunk?.raw ?? "");
+  useEffect(() => {
+    if (!chunk) return;
+    if (
+      draft?.index === safeIndex &&
+      (draft.text === chunk.raw || emittedChunkRef.current === chunk.raw)
+    )
+      return;
+    setDraft({ index: safeIndex, text: chunk.raw });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chunk?.raw, safeIndex]);
+
+  /** Emit a whole-source change, recording undo. `burst` coalesces
+   *  typing; discrete actions pass null and always record. */
+  const emit = (next: string, burst: string | null, syncDraft = false) => {
+    if (next === sourceRef.current) return;
+    setHistory((h) => recordEdit(h, sourceRef.current, burst, Date.now()));
+    if (syncDraft) {
+      // Layout/split rewrite the chunk itself: drop the draft so
+      // the textarea shows the new chunk text, directive included.
+      emittedChunkRef.current = null;
+      setDraft(null);
+    } else {
+      const nextChunk = slideSourceChunks(next)[safeIndex];
+      emittedChunkRef.current = nextChunk?.raw ?? null;
+    }
+    onChange(next);
+  };
+
+  const undo = () => {
+    const step = undoEdit(historyRef.current, sourceRef.current);
+    if (!step) return;
+    setHistory(step.history);
+    emittedChunkRef.current = null;
+    setDraft(null);
+    onChange(step.source);
+  };
+  const redo = () => {
+    const step = redoEdit(historyRef.current, sourceRef.current);
+    if (!step) return;
+    setHistory(step.history);
+    emittedChunkRef.current = null;
+    setDraft(null);
+    onChange(step.source);
+  };
   const slide = slides[Math.min(safeIndex, slides.length - 1)];
   const candidates = useMemo(
     () => (chunk ? layoutCandidates(chunk.raw) : []),
@@ -64,23 +139,41 @@ export function SlideWorkbench({
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      // Workbench undo covers typing, layout directives and
+      // splits alike; the main editor keeps its native stack,
+      // untouched, for when the workbench closes.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose]);
 
   if (!chunk || !slide || !autoClassified) return null;
 
   const chooseLayout = (layout: SlideLayoutName | "auto") => {
-    onChange(replaceSlideChunk(source, safeIndex, setChunkLayout(chunk.raw, chunk.mode, layout)));
+    emit(
+      replaceSlideChunk(source, safeIndex, setChunkLayout(chunk.raw, chunk.mode, layout)),
+      null,
+      true,
+    );
   };
 
   const splitAtCursor = () => {
     const ta = textareaRef.current;
-    const at = ta?.selectionStart ?? chunk.raw.length;
+    const at = ta?.selectionStart ?? draftText.length;
     const insert = chunk.mode === "titles" ? "\n\n## New slide\n\n" : "\n\n---\n\n## New slide\n\n";
-    onChange(
-      replaceSlideChunk(source, safeIndex, chunk.raw.slice(0, at) + insert + chunk.raw.slice(at)),
+    emit(
+      replaceSlideChunk(source, safeIndex, draftText.slice(0, at) + insert + draftText.slice(at)),
+      null,
+      true,
     );
   };
 
@@ -88,33 +181,38 @@ export function SlideWorkbench({
      slide itself is never contenteditable — the text stays the
      single source of truth. */
   const onSlideClick = (e: React.MouseEvent) => {
+    // A click places the caret; it never navigates. Links on the
+    // slide are content to edit here, not doors to walk through.
+    if ((e.target as HTMLElement).closest("a")) e.preventDefault();
     const el = (e.target as HTMLElement).closest(
       "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption",
     );
     const text = el?.textContent?.trim().replace(/\s+/g, " ");
     const ta = textareaRef.current;
     if (!text || !ta) return;
-    const needle = text.slice(0, 48);
-    const rawFlat = chunk.raw.replace(/\s+/g, " ");
-    let at = rawFlat.indexOf(needle);
-    if (at < 0) at = rawFlat.indexOf(needle.split(" ").slice(0, 4).join(" "));
+    const at = findBlockOffset(draftText, text);
     if (at < 0) return;
     ta.focus();
-    ta.setSelectionRange(at, Math.min(at + needle.length, ta.value.length));
+    // Caret only, no selection: typing after a click inserts at
+    // the block instead of replacing the whole line.
+    ta.setSelectionRange(at, at);
     const lineHeight = 20;
     const linesBefore = ta.value.slice(0, at).split("\n").length - 1;
     ta.scrollTop = Math.max(0, linesBefore * lineHeight - 60);
   };
 
-  const fitting = candidates.filter((c) => c.possible);
-  const unfitting = candidates.filter((c) => !c.possible);
+  // Long layouts are not "fitting" (see layoutCandidates); the one
+  // currently in force stays visible with its warning so the
+  // selection never silently disappears from the picker.
+  const fitting = candidates.filter((c) => c.possible || directive === c.layout);
+  const unfitting = candidates.filter((c) => !c.possible && directive !== c.layout);
 
   return (
     <section
       className="fixed inset-0 z-[70] overflow-y-auto bg-background text-foreground"
       aria-label="Slide workbench"
     >
-      <header className="sticky top-0 z-10 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-border bg-surface px-4 py-3">
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold tracking-tight">
@@ -123,10 +221,26 @@ export function SlideWorkbench({
             <div className="text-[11px] text-muted-foreground">
               Fixed 16:9 · slide {safeIndex + 1} of {chunks.length} · layout{" "}
               {directive && directive !== "auto" ? directive : `auto · ${autoClassified.layout}`}
-              {long ? " · too long for 16:9" : ""}
+              {long ? " · too long for 16:9" : ""} · {proseStats(source).words} words
             </div>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <button
+              onClick={undo}
+              disabled={history.past.length === 0}
+              title="Undo (Ctrl/⌘ Z)"
+              className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-40"
+            >
+              Undo
+            </button>
+            <button
+              onClick={redo}
+              disabled={history.future.length === 0}
+              title="Redo (Ctrl/⌘ Shift Z)"
+              className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-40"
+            >
+              Redo
+            </button>
             <button
               onClick={onPresent}
               className="rounded-full bg-muted px-3.5 py-1.5 text-xs font-medium hover:bg-accent"
@@ -228,11 +342,14 @@ export function SlideWorkbench({
           <textarea
             id="slide-workbench-markdown"
             ref={textareaRef}
-            key={`${safeIndex}-${directive ?? "auto"}`}
-            defaultValue={chunk.raw}
-            onChange={(e) => onChange(replaceSlideChunk(source, safeIndex, e.target.value))}
+            value={draftText}
+            onChange={(e) => {
+              setDraft({ index: safeIndex, text: e.target.value });
+              emit(replaceSlideChunk(source, safeIndex, e.target.value), `type:${safeIndex}`);
+            }}
             spellCheck={false}
             aria-label={`Markdown of slide ${safeIndex + 1}`}
+            style={{ fontVariantLigatures: "none" }}
             className="scroll-clean h-56 w-full resize-y rounded-2xl border border-border bg-surface px-4 py-3 font-mono text-[13px] leading-5 outline-none focus:border-primary/50"
           />
           <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
