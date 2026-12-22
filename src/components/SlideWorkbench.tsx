@@ -8,7 +8,6 @@ import {
   type SlideLayoutName,
 } from "@/lib/slide-layout";
 import {
-  chunkDraftSync,
   findBlockOffset,
   replaceSlideChunk,
   setChunkLayout,
@@ -76,16 +75,17 @@ export function SlideWorkbench({
   const draftText = draft && draft.index === safeIndex ? draft.text : (chunk?.raw ?? "");
   useEffect(() => {
     if (!chunk) return;
-    // Replace the draft only for a genuine outside change. The
-    // echo of own typing — guard blank lines, a trailing space
-    // after a bullet dash — never overwrites exact user text
-    // with a trimmed chunk variant (that glued "- Delta" into
-    // "-Delta").
-    if (
-      draft?.index === safeIndex &&
-      !chunkDraftSync(draft.text, chunk.raw, emittedChunkRef.current)
-    )
-      return;
+    // The typed draft is authoritative for its slide. While the
+    // workbench is open the source only changes through this
+    // component, and every genuine outside change (layout, split,
+    // undo, redo) explicitly drops the draft to null; a slide
+    // switch changes the index. So a draft for the current slide
+    // is never replaced by the chunk's echo — that echo is a
+    // trimmed/guard-padded variant of the exact user text, and
+    // syncing against it ate the newline and the space after a
+    // bullet dash typed at the end of the last line, gluing
+    // "- Gamma point three\n- Delta" into one line.
+    if (draft?.index === safeIndex) return;
     setDraft({ index: safeIndex, text: chunk.raw });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chunk?.raw, safeIndex]);
@@ -199,13 +199,25 @@ export function SlideWorkbench({
       e.stopPropagation();
     }
     const el = (e.target as HTMLElement).closest(
-      "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption",
+      "h1,h2,h3,h4,p,li,blockquote,pre,td,th,figcaption,.slide-subtitle",
     );
     const text = el?.textContent?.trim().replace(/\s+/g, " ");
     const ta = textareaRef.current;
-    if (!text || !ta) return;
-    const at = findBlockOffset(draftText, text);
+    if (!el || !text || !ta) return;
+    let at = findBlockOffset(draftText, text);
     if (at < 0) return;
+    // Paragraphs (the title slide's subtitle included) map the
+    // click point itself, not just the block start: the caret
+    // lands on the subtitle's own Markdown line, at the clicked
+    // character, instead of wherever a previous click left it.
+    const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    if (range && el.contains(range.startContainer) && el.closest("p,.slide-subtitle")) {
+      const before = document.createRange();
+      before.selectNodeContents(el);
+      before.setEnd(range.startContainer, range.startOffset);
+      const prefix = before.toString().replace(/\s+/g, " ").length;
+      at = Math.min(at + prefix, draftText.length);
+    }
     ta.focus();
     // Caret only, no selection: typing after a click inserts at
     // the block instead of replacing the whole line.

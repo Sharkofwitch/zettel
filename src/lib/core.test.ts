@@ -303,6 +303,35 @@ describe("slide source chunks", () => {
     expect(chunkDraftSync("- ", "-\n\n", null)).toBe(false);
   });
 
+  // Regression: caret at the end of the last existing line,
+  // Enter, then a bullet typed char by char. The newline and the
+  // space after the dash were trimmed by draft sync, gluing
+  // "- Gamma point three-Delta appended point" onto one line.
+  // The typed draft is authoritative; neither the guard-padded
+  // chunk nor a trimmed echo of it may replace the draft at any
+  // keystroke of this sequence.
+  test("Enter at end of last line then bullet keeps newline and dash space", () => {
+    let source =
+      "# Title\n\nSub\n\n---\n\n## Key points\n\n- Alpha point one\n- Beta point two\n- Gamma point three\n\n---\n\n## Next\n\nBody.\n";
+    let draft = slideSourceChunks(source)[1].raw;
+    let caret = draft.indexOf("- Gamma point three") + "- Gamma point three".length;
+    for (const ch of "\n- Delta appended point") {
+      draft = draft.slice(0, caret) + ch + draft.slice(caret);
+      caret++;
+      source = replaceSlideChunk(source, 1, draft);
+      const chunk = slideSourceChunks(source)[1];
+      expect(chunkDraftSync(draft, chunk.raw, chunk.raw)).toBe(false);
+      expect(chunkDraftSync(draft, chunk.raw, null)).toBe(false);
+      expect(chunkDraftSync(draft, chunk.raw.trimEnd(), null)).toBe(false);
+    }
+    expect(draft).toContain("- Gamma point three\n- Delta appended point");
+    expect(source).toContain("- Gamma point three\n- Delta appended point");
+    expect(source).not.toContain("three-Delta");
+    expect(source).not.toContain("-Delta");
+    expect(slideSourceChunks(source)).toHaveLength(3);
+    expect(slideSourceChunks(source)[2].raw).toContain("## Next");
+  });
+
   test("slideIndexAtOffset finds the first inserted starter slide", () => {
     const note = "# Existing\n\nOld.\n\n---\n\n## Also old\n\nOlder.\n";
     const starter = "---\n\n# Talk title\n\nName\n\n---\n\n## Problem\n";
@@ -317,6 +346,13 @@ describe("slide source chunks", () => {
     expect(raw.slice(findBlockOffset(raw, "beta point"))).toStartWith("beta");
     expect(raw.slice(findBlockOffset(raw, "Harbour"))).toStartWith("Harbour");
     expect(findBlockOffset(raw, "not present at all")).toBe(-1);
+    // Title slide: clicking the subtitle lands on the subtitle's
+    // own Markdown line, not at the title block's start.
+    const title =
+      "# Test Talk Gamma\n\nA subtitle for the title slide\n\n<!-- note: welcome everyone -->\n\n";
+    const at = findBlockOffset(title, "A subtitle for the title slide");
+    expect(title.slice(at)).toStartWith("A subtitle for the title slide");
+    expect(at).toBeGreaterThan(title.indexOf("\n\n"));
   });
 
   test("layout directive writes, replaces and removes cleanly", () => {

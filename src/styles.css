@@ -562,9 +562,18 @@
 }
 /* Workbench slide preview: blocks are click-to-edit targets, not
    links. Heading anchors and internal links never navigate and
-   never underline — the click only places the Markdown caret. */
+   never underline — the click only places the Markdown caret.
+   The selectors must outrank the heading-anchor hover rule
+   (.prose-zet h1 a:hover, gold + underline) and the present-stage
+   hover rule, or headings still light up as links here. */
 .zet-workbench-slide a,
-.zet-workbench-slide a:hover {
+.zet-workbench-slide a:hover,
+.zet-workbench-slide .prose-zet a,
+.zet-workbench-slide .prose-zet a:hover,
+.zet-workbench-slide .prose-zet h1 a:hover,
+.zet-workbench-slide .prose-zet h2 a:hover,
+.zet-workbench-slide .prose-zet h3 a:hover,
+.zet-workbench-slide .prose-zet h4 a:hover {
   text-decoration: none;
   color: inherit;
   cursor: text;
