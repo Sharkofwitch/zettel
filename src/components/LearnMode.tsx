@@ -690,7 +690,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
                     <summary className="cursor-pointer text-xs font-medium text-primary">
                       Preview starter
                     </summary>
-                    <pre className="scroll-clean mt-2 max-h-56 overflow-auto rounded-lg bg-muted p-3 text-[11px] leading-relaxed">
+                    <pre className="scroll-clean mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-[11px] leading-relaxed">
                       <code>{useCase.starter}</code>
                     </pre>
                   </details>

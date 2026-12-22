@@ -505,7 +505,7 @@ const CSS = `
 .pf-thumb ul{margin:6px 0 0;padding-left:18px}
 .pf-thumb .pf-note{margin-top:12px;font-size:12px;color:#a87f24;font-family:var(--pf-mono)}
 .pf-thumb.pf-small{padding:14px 18px}.pf-thumb.pf-small h3{font-size:17px}
-.pf-plane-label{position:absolute;top:-15px;left:18px;z-index:8;display:inline-flex;align-items:center;gap:8px;
+.pf-plane-label{position:absolute;top:-36px;left:18px;z-index:8;display:inline-flex;align-items:center;gap:8px;
   font-family:var(--pf-mono);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:#1c1914;
   background:rgba(255,250,240,.96);border:1px solid rgba(168,127,36,.55);border-radius:999px;padding:6px 12px;
   box-shadow:0 12px 28px rgba(74,58,28,.14);white-space:nowrap}
@@ -530,6 +530,7 @@ const CSS = `
 .pf-mode-layer p{font-size:15px;line-height:1.65;color:#574d3d}
 .pf-lit{background:linear-gradient(transparent 62%,rgba(201,162,74,.35) 62%);color:#1c1914}
 .pf-faded{opacity:.28}
+.pf-orbit-card .pf-plane-label,.pf-learn-card .pf-plane-label,.pf-export-plane .pf-plane-label,.pf-form-layer .pf-plane-label,.pf-mode-layer .pf-plane-label,.pf-palette .pf-plane-label{top:10px;left:14px}
 .pf-orbit-card{position:absolute;width:214px;border-radius:14px;padding:18px 20px;opacity:0;will-change:transform,opacity;z-index:24}
 .pf-orbit-card h4{font-family:var(--pf-serif);font-size:19px;margin:0 0 6px;line-height:1.2}
 .pf-orbit-card p{font-size:12.5px;line-height:1.5;color:#766b59;margin:0}
@@ -565,13 +566,13 @@ const CSS = `
 .pf-form-layer table{width:100%;border-collapse:collapse;font-size:13px}
 .pf-form-layer td{border-top:1px solid #ddd0b6;padding:6px 2px;color:#574d3d}
 .pf-form-layer td:last-child{text-align:right;font-family:var(--pf-mono);color:#1c1914}
-.pf-learn-card{position:absolute;width:196px;height:272px;border-radius:16px;padding:20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
+.pf-learn-card{position:absolute;width:180px;height:272px;border-radius:16px;padding:20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
 .pf-learn-card .pf-no{font-family:var(--pf-serif);font-style:italic;color:#a87f24;font-size:17px}
 .pf-learn-card h4{font-family:var(--pf-serif);font-size:23px;line-height:1.12;margin:10px 0 8px}
 .pf-learn-card p{font-size:12.5px;line-height:1.55;color:#766b59;margin:0}
 .pf-learn-card .pf-mini{margin-top:auto;font-family:var(--pf-mono);font-size:11px;line-height:1.75;color:#574d3d;
   border-top:1px solid #ddd0b6;padding-top:10px;white-space:pre-line}
-.pf-export-plane{position:absolute;width:188px;height:248px;border-radius:14px;padding:20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
+.pf-export-plane{position:absolute;width:176px;height:248px;border-radius:14px;padding:20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
 .pf-export-plane .pf-fmt{font-family:var(--pf-serif);font-size:31px;font-weight:700}
 .pf-export-plane .pf-fmt i{color:#a87f24;font-style:italic}
 .pf-export-plane p{font-size:12.5px;line-height:1.55;color:#766b59}
@@ -579,10 +580,10 @@ const CSS = `
 .pf-export-plane.pf-dark-plane{background:linear-gradient(160deg,#2b241b,#171410);color:#f3ead8;border:1px solid #453a2a}
 .pf-export-plane.pf-dark-plane p{color:#cbbd9d}
 .pf-export-plane.pf-dark-plane .pf-caveat{color:#9d8f71;border-color:#453a2a}
-.pf-counters{position:absolute;left:50%;bottom:-80px;transform:translateX(-50%);display:flex;gap:72px;opacity:0;z-index:30;text-align:center;will-change:opacity,transform}
+.pf-counters{position:absolute;left:50%;bottom:-118px;transform:translateX(-50%);display:flex;gap:72px;opacity:0;z-index:30;text-align:center;will-change:opacity,transform}
 .pf-counters div b{font-family:var(--pf-serif);font-size:58px;color:var(--pf-gold);display:block;line-height:1}
 .pf-counters div span{font-family:var(--pf-mono);font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--pf-muted)}
-.pf-lockglow{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:120px;height:120px;border-radius:50%;
+.pf-lockglow{position:absolute;left:50%;top:-72px;transform:translate(-50%,-50%);width:120px;height:120px;border-radius:50%;
   border:1px solid rgba(168,127,36,.6);display:grid;place-items:center;font-size:38px;color:var(--pf-gold);
   background:radial-gradient(circle,rgba(201,162,74,.20),transparent 68%);opacity:0;z-index:28}
 .pf-scrubber{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:65;display:flex;align-items:center;gap:10px;
@@ -784,7 +785,7 @@ export function ProductPage() {
       if (hint) hint.style.opacity = String(clamp(1 - s * 2.2, 0, 1));
       if (barFill) barFill.style.width = `${p * 100}%`;
       if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(p * 1000));
-      const act = Math.round(clamp(s, 0, 9));
+      const act = Math.round(clamp(rawS, 0, 9));
       if (act !== activeRef.current) {
         activeRef.current = act;
         setActive(act);
@@ -856,10 +857,10 @@ export function ProductPage() {
       if (palette) {
         palette.style.left = "50%";
         palette.style.top = "50%";
-        place(palette, 478 * spread, 158, 150, -4, -14, 1, 0.8, smoothBell(s, 2, 0.55));
+        place(palette, 402 * spread, 196, 150, -4, -14, 1, 0.72, smoothBell(s, 2, 0.55));
       }
 
-      const modeX = [-430, -195, 40, 275];
+      const modeX = [-392, -168, 56, 280];
       const modeY = [-58, 42, -38, 58];
       modes.forEach((m, i) => {
         const o = smoothBell(s, 2, 0.64);
@@ -882,8 +883,8 @@ export function ProductPage() {
         card.style.top = "50%";
         place(
           card,
-          Math.cos(ang) * 500 * spread * orbO,
-          Math.sin(ang) * 268 * orbO,
+          Math.cos(ang) * 428 * spread * orbO,
+          Math.sin(ang) * 238 * orbO,
           Math.sin(ang) * 90,
           -5,
           Math.cos(ang) * -15,
@@ -896,7 +897,7 @@ export function ProductPage() {
         const ang = (i / links.length) * Math.PI * 2 + s * 0.28 - 0.6;
         ln.style.left = "50%";
         ln.style.top = "50%";
-        ln.style.width = `${500 * spread}px`;
+        ln.style.width = `${428 * spread}px`;
         ln.style.transform = `rotate(${(ang * 180) / Math.PI}deg) scaleX(${orbO})`;
         ln.style.opacity = String(orbO * 0.34);
       });
@@ -952,7 +953,7 @@ export function ProductPage() {
         card.style.top = "50%";
         place(
           card,
-          t * 1000 * spread * learnO,
+          t * 872 * spread * learnO,
           (Math.abs(t) * 110 - 18) * learnO + (1 - enter) * 80,
           (90 - Math.abs(t) * 170) * learnO,
           -7,
@@ -962,7 +963,7 @@ export function ProductPage() {
           Math.min(learnO, enter),
         );
         card.querySelectorAll<HTMLElement>("p,.pf-mini").forEach((el) => {
-          el.style.opacity = Math.abs(t) < 0.24 ? "1" : "0.18";
+          el.style.opacity = Math.abs(t) < 0.24 ? "1" : "0.5";
         });
       });
 
@@ -974,7 +975,7 @@ export function ProductPage() {
         pl.style.top = "50%";
         place(
           pl,
-          t * 1020 * spread * ease(fly),
+          t * 884 * spread * ease(fly),
           (-Math.cos(t * Math.PI) * 105 + 52) * ease(fly),
           (90 - Math.abs(t) * 150) * ease(fly),
           -8,
@@ -1086,7 +1087,32 @@ export function ProductPage() {
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
               title={dark ? "Switch to light mode" : "Switch to dark mode"}
             >
-              {dark ? "☀" : "☾"}
+              {dark ? (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              ) : (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" />
+                </svg>
+              )}
             </button>
             <a className="pf-cta" href="/?intent=new" onClick={markWelcomed}>
               Start writing
@@ -1176,7 +1202,7 @@ export function ProductPage() {
                   <div className="pf-out">
                     <span
                       className="pf-plane-label pf-dark"
-                      style={{ top: 12, left: "auto", right: 16 }}
+                      style={{ top: "auto", bottom: 12, left: "auto", right: 16 }}
                     >
                       Preview · Slides
                     </span>
@@ -1464,7 +1490,7 @@ export function ProductPage() {
           </a>
           <a href="/">Open the app</a>
         </div>
-        <div className="pf-build">build {BUILD}</div>
+        <div className="pf-build">build · {BUILD}</div>
       </footer>
     </main>
   );
