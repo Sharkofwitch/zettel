@@ -1,12 +1,18 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-v2-dark.svg"><img src="assets/readme/hero-v2-light.svg" width="100%" alt="zettel — a calm Markdown studio in the browser"></picture>
 
-<p align="center"><sub><a href="https://zettel.jsz1.me">OPEN ZETTEL</a> &nbsp;·&nbsp; <a href="https://zettel.jsz1.me/product">PRODUCT PAGE</a> &nbsp;·&nbsp; <a href="#01--features">FEATURES</a> &nbsp;·&nbsp; <a href="#04--getting-started">GETTING STARTED</a> &nbsp;·&nbsp; <a href="LICENSE">MIT LICENSE</a></sub></p>
+<p align="center"><sub><a href="https://zettel.jsz1.me">OPEN ZETTEL</a> &nbsp;·&nbsp; <a href="https://zettel.jsz1.me/product">PRODUCT PAGE</a> &nbsp;·&nbsp; <a href="#01--features">FEATURES</a> &nbsp;·&nbsp; <a href="#04--getting-started">GETTING STARTED</a> &nbsp;·&nbsp; <a href="docs/README.md">DOCS</a> &nbsp;·&nbsp; <a href="LICENSE">MIT LICENSE</a></sub></p>
 
 **zettel** is a calm Markdown studio that lives in your browser. Write a
 note like a document, present the same note as slides — `---` starts a new
 slide — and export it as print/PDF, HTML, a slide deck or plain Markdown.
 Free for everyone, no account, no learning curve: five minutes of reading
-in, then it gets out of your way.
+in, then it gets out of your way. The
+[product page](https://zettel.jsz1.me/product) shows the whole studio as a
+scroll-driven 3D product film — typing, presenting and exporting simulated
+in ten scenes — while trying things out belongs in the app itself. Inside,
+**Learn Markdown** starts from a purpose (lecture notes, an essay, a talk,
+research, a meeting, a poem, a portfolio, exam prep) with a starter you can
+insert and a guide paired to it.
 
 Your notes stay on your device. They live in the browser's localStorage
 (the original single-document keys are still mirrored from the active note,
@@ -30,13 +36,19 @@ never overwrites their own notes.
 | **Share**           | A link carries the text itself (`#s=`, gzipped `#s2=` when shorter) and always opens as a new note. Rooms (`#room=<id>`) relay one note live to everyone with the link                                                                                                                                                                                                                      |
 | **Safe by default** | Raw HTML in a note is shown as text, never executed. Link schemes are allowlisted; maths and diagrams render without script trust. Opening a share link, room, template or file always creates a new note                                                                                                                                                                                   |
 | **Look**            | Warm ivory, ink, one gold accent, a serif page, quiet chrome that hides while you write — light and dark as equals                                                                                                                                                                                                                                                                          |
+| **Learn**           | “Start with a purpose”: eight use cases — lecture, essay, talk, research, meeting, poem, portfolio, exam prep — each with an outcome, three steps, a starter preview you can insert as a new note, and a paired guide                                                                                                                                                                       |
+| **Product page**    | A 3D scroll product film in ten scenes: simulated typing, the four views, the library, a simulated presentation, maths/code/tables, the Learn deck, the export arc, privacy counters and a quiet finale. It shows; the app is where you try                                                                                                                                                 |
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/header-how-it-works-v2-dark.svg"><img src="assets/readme/header-how-it-works-v2-light.svg" width="100%" alt="02 — How it works"></picture>
 
 ## 02 · How it works
 
-- The [product page](https://zettel.jsz1.me/product) is the front door;
-  the editor is `/`. Share and room links land in the editor.
+- The [product page](https://zettel.jsz1.me/product) is the front door: a
+  scroll-driven 3D product film that presents the studio scene by scene
+  (simulated typing, presentation and export) instead of offering a
+  try-it editor — trying belongs in the app. The editor is `/`; share and
+  room links land in the editor. On narrow portrait screens the film uses
+  its own choreography so captions, cards and controls stay separated.
 - Notes and settings live in **localStorage**, images in **IndexedDB**.
   Nothing is uploaded unless you share a link or open a room. If the
   browser refuses to save, zettel says so and offers a bundle export.
@@ -61,9 +73,11 @@ never overwrites their own notes.
 - Supabase Realtime broadcast for rooms (see above — no merge)
 - [Bun](https://bun.sh/) as package manager (`bun.lock`), deployed on Vercel
 
-Some scaffold dependencies from the original template are still in
-`package.json` although the app no longer uses them; removing them needs a
-lockfile regeneration and is tracked separately.
+The original template's scaffold leftovers are being removed in audit
+rounds: unused collaboration, form and highlighting packages and dead
+example server code are already gone, and the lockfile shrank from 990 to
+895 entries. Some template UI dependencies remain in `package.json`; see
+[Security and audit](docs/security-and-audit.md) for the current state.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/header-getting-started-v2-dark.svg"><img src="assets/readme/header-getting-started-v2-light.svg" width="100%" alt="04 — Getting started"></picture>
 
@@ -108,9 +122,21 @@ bun install --frozen-lockfile
 bun run typecheck && bun run lint && bun run test && bun run build
 ```
 
-Lint is a ratchet: legacy findings and Prettier formatting findings are
-warnings, capped by `--max-warnings 722` in the lint script. That number
-may only shrink — new warnings fail CI. Correctness rules stay hard errors.
+Lint is at zero: the legacy warning ratchet (684 warnings, once capped at 722) was cleared completely, the cap is gone, and every rule — including
+Prettier formatting — is an error again. `bun run lint` must stay at
+0 errors and 0 warnings. See [Development](docs/development.md).
+
+### Documentation
+
+- [Docs index](docs/README.md) — where everything lives
+- [Product and Learn](docs/product-and-learn.md) — the product film, Learn
+  Markdown, controls state and open audit items
+- [Architecture](docs/architecture.md) — routes, storage, share links,
+  rooms, rendering safety
+- [Development](docs/development.md) — scripts, CI gate, lint-zero policy,
+  validation discipline
+- [Security and audit](docs/security-and-audit.md) — rendering safety,
+  dependency-audit state and the accepted residual finding
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/header-limits-honestly-v2-dark.svg"><img src="assets/readme/header-limits-honestly-v2-light.svg" width="100%" alt="05 — Limits, honestly"></picture>
 
@@ -123,8 +149,15 @@ may only shrink — new warnings fail CI. Correctness rules stay hard errors.
 - Images do not travel inside share links or rooms; a shared note shows
   labelled placeholders where embedded images were.
 - Runnable Python loads from a CDN; an infinite loop hangs the tab.
-- The dependency audit in CI is informational: findings are mostly
-  transitive scaffold dependencies until the lockfile is regenerated.
+- Hand-typed images without a stored aspect ratio can show plate
+  whitespace instead of their natural proportion; images inserted through
+  the app carry their ratio.
+- The dependency audit in CI is non-blocking and currently red: after two
+  cleanup rounds the likely remaining finding is a low-severity,
+  unreviewed advisory in a transitive PPTX-export dependency with no
+  published fix, on a code path zettel does not call. It is accepted and
+  documented, not ignored — see
+  [Security and audit](docs/security-and-audit.md).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/divider-v2-dark.svg"><img src="assets/readme/divider-v2-light.svg" width="100%" alt=""></picture>
 
