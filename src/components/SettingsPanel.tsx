@@ -384,9 +384,9 @@ function Live({ p }: { p: Props }) {
 }
 
 function Present({ p }: { p: Props }) {
-  const [orphans, setOrphans] = useState<
-    { hash: string; size: number; type: string }[] | null
-  >(null);
+  const [orphans, setOrphans] = useState<{ hash: string; size: number; type: string }[] | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   return (
     <Group

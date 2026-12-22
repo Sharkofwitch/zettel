@@ -1,12 +1,6 @@
 import { isValidElement, memo, useEffect, useMemo, useState } from "react";
 import { runPython } from "@/lib/pyodide-runner";
-import {
-  getHljs,
-  highlightCache,
-  highlightCacheKey,
-  hljsSync,
-  LANG_ALIAS,
-} from "@/lib/highlight";
+import { getHljs, highlightCache, highlightCacheKey, hljsSync, LANG_ALIAS } from "@/lib/highlight";
 import { Mermaid } from "./Mermaid";
 import { ChartBlock } from "./Chart";
 

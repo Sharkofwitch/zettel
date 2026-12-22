@@ -648,49 +648,52 @@ function Index() {
 
   // Remote room text: keep the local caret where it was, shifted by
   // whatever changed before it, instead of losing the selection.
-  const applyRemoteText = useCallback((value: string) => {
-    const ta = editorRef.current;
-    const current =
-      stateRef.current.notes.find((n) => n.id === stateRef.current.activeId)?.text ?? "";
-    if (ta && document.activeElement === ta && current !== value) {
-      const s = ta.selectionStart;
-      const e = ta.selectionEnd;
-      let prefix = 0;
-      while (prefix < Math.min(current.length, value.length) && current[prefix] === value[prefix])
-        prefix++;
-      let suffix = 0;
-      while (
-        suffix < Math.min(current.length, value.length) - prefix &&
-        current[current.length - 1 - suffix] === value[value.length - 1 - suffix]
-      )
-        suffix++;
-      const delta = value.length - current.length;
-      const adjust = (pos: number) =>
-        pos <= prefix
-          ? pos
-          : pos >= current.length - suffix
-            ? pos + delta
-            : prefix;
-      setText(value);
-      requestAnimationFrame(() => {
-        try {
-          ta.setSelectionRange(adjust(s), adjust(e));
-        } catch {
-          // Caret restore is best-effort after a remote edit.
-          return;
-        }
-      });
-    } else {
-      setText(value);
-    }
-  }, [setText]);
+  const applyRemoteText = useCallback(
+    (value: string) => {
+      const ta = editorRef.current;
+      const current =
+        stateRef.current.notes.find((n) => n.id === stateRef.current.activeId)?.text ?? "";
+      if (ta && document.activeElement === ta && current !== value) {
+        const s = ta.selectionStart;
+        const e = ta.selectionEnd;
+        let prefix = 0;
+        while (prefix < Math.min(current.length, value.length) && current[prefix] === value[prefix])
+          prefix++;
+        let suffix = 0;
+        while (
+          suffix < Math.min(current.length, value.length) - prefix &&
+          current[current.length - 1 - suffix] === value[value.length - 1 - suffix]
+        )
+          suffix++;
+        const delta = value.length - current.length;
+        const adjust = (pos: number) =>
+          pos <= prefix ? pos : pos >= current.length - suffix ? pos + delta : prefix;
+        setText(value);
+        requestAnimationFrame(() => {
+          try {
+            ta.setSelectionRange(adjust(s), adjust(e));
+          } catch {
+            // Caret restore is best-effort after a remote edit.
+            return;
+          }
+        });
+      } else {
+        setText(value);
+      }
+    },
+    [setText],
+  );
 
   const collab = useCollab(text, applyRemoteText);
 
   const createNote = useCallback((name: string, body: string, activate = true): Note => {
     // Names are unique across the library (heading-derived for
     // generic names, counter on collision) so exports never clash.
-    const unique = uniqueNoteName(name, body, stateRef.current.notes.map((n) => n.name));
+    const unique = uniqueNoteName(
+      name,
+      body,
+      stateRef.current.notes.map((n) => n.name),
+    );
     const note = makeNote(unique, body);
     setNotes((prev) => [note, ...prev]);
     stateRef.current = { ...stateRef.current, notes: [note, ...stateRef.current.notes] };
@@ -705,24 +708,27 @@ function Index() {
     return note;
   }, []);
 
-  const openNote = useCallback((id: string) => {
-    if (collab.state.enabled && id !== stateRef.current.activeId) {
-      collab.stop();
-      flash("Room closed — it belonged to the previous note");
-    }
-    setNotes((prev) =>
-      prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, updatedAt: Date.now() } : n)),
-    );
-    setActiveId(id);
-    stateRef.current = { ...stateRef.current, activeId: id };
-    setLiveEditing(false);
-    // A leftover tag filter must not hide the note just opened.
-    setLibraryTag(null);
-    paneScroll.current = { editor: 0, preview: 0, line: 1, source: "editor" };
-    setTopLine(1);
-    setOutlinePin(null);
-    if (window.innerWidth < 1024) setLibraryOpen(false);
-  }, [collab, flash]);
+  const openNote = useCallback(
+    (id: string) => {
+      if (collab.state.enabled && id !== stateRef.current.activeId) {
+        collab.stop();
+        flash("Room closed — it belonged to the previous note");
+      }
+      setNotes((prev) =>
+        prev.map((n) => (n.id === stateRef.current.activeId ? { ...n, updatedAt: Date.now() } : n)),
+      );
+      setActiveId(id);
+      stateRef.current = { ...stateRef.current, activeId: id };
+      setLiveEditing(false);
+      // A leftover tag filter must not hide the note just opened.
+      setLibraryTag(null);
+      paneScroll.current = { editor: 0, preview: 0, line: 1, source: "editor" };
+      setTopLine(1);
+      setOutlinePin(null);
+      if (window.innerWidth < 1024) setLibraryOpen(false);
+    },
+    [collab, flash],
+  );
 
   // ── Hydration: each key independently, so one corrupt value can
   // never take the rest (or the text) down with it. ──────────────
@@ -832,7 +838,14 @@ function Index() {
       }
       // Draft verbatim, line breaks included.
       const body = draft.trim() ? draft : "# Untitled\n\n";
-      const note = makeNote(uniqueNoteName("untitled.md", body, initial.map((n) => n.name)), body);
+      const note = makeNote(
+        uniqueNoteName(
+          "untitled.md",
+          body,
+          initial.map((n) => n.name),
+        ),
+        body,
+      );
       setNotes((prev) => [note, ...prev]);
       setActiveId(note.id);
       stateRef.current = { ...stateRef.current, activeId: note.id };
@@ -862,7 +875,11 @@ function Index() {
       const payload = viewMatch ? hash.slice(0, viewMatch.index) : hash;
       const open = (decoded: string) => {
         const note = makeNote(
-          uniqueNoteName("shared.md", decoded, stateRef.current.notes.map((n) => n.name)),
+          uniqueNoteName(
+            "shared.md",
+            decoded,
+            stateRef.current.notes.map((n) => n.name),
+          ),
           decoded,
         );
         setNotes((prev) => [note, ...prev]);
@@ -893,7 +910,11 @@ function Index() {
     } else if (hash.startsWith("#room=")) {
       const room = decodeURIComponent(hash.slice(6));
       const note = makeNote(
-        uniqueNoteName(`room-${room}.md`, "", stateRef.current.notes.map((n) => n.name)),
+        uniqueNoteName(
+          `room-${room}.md`,
+          "",
+          stateRef.current.notes.map((n) => n.name),
+        ),
         "",
       );
       setNotes((prev) => [note, ...prev]);
@@ -1235,11 +1256,7 @@ function Index() {
       const at = target.offset ?? ta.selectionStart;
       const before = ta.value.slice(0, at);
       const lead =
-        before && !before.endsWith("\n\n")
-          ? before.endsWith("\n")
-            ? "\n"
-            : "\n\n"
-          : "";
+        before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
       const insert = `${lead}${joined}\n\n`;
       applyEdit(ta, at, at, insert, at + insert.length, at + insert.length);
       return {
@@ -1313,9 +1330,10 @@ function Index() {
       try {
         const stored = await storeImage(file);
         const ref = stored.url;
-        const dims2 = stored.meta.width && stored.meta.height
-          ? { width: stored.meta.width, height: stored.meta.height }
-          : dims;
+        const dims2 =
+          stored.meta.width && stored.meta.height
+            ? { width: stored.meta.width, height: stored.meta.height }
+            : dims;
         blocks.push(
           serializeImage({
             alt: altFromFilename(file.name),
@@ -1605,11 +1623,12 @@ function Index() {
         rewriteImage(ref, {
           src: stored.url,
           alt: isGenericAlt(ref.alt) ? altFromFilename(file.name) : ref.alt,
-          ratio: stored.meta.width && stored.meta.height
-            ? `${stored.meta.width}x${stored.meta.height}`
-            : dims
-              ? `${dims.width}x${dims.height}`
-              : undefined,
+          ratio:
+            stored.meta.width && stored.meta.height
+              ? `${stored.meta.width}x${stored.meta.height}`
+              : dims
+                ? `${dims.width}x${dims.height}`
+                : undefined,
         });
         flash("Image replaced — size and caption kept");
       })();
@@ -1819,13 +1838,10 @@ function Index() {
     }
     // Any zettel:// reference left is a missing image: a named
     // placeholder, never a broken src in the exported file.
-    body = body.replace(
-      /<img[^>]*src="zettel:\/\/[^"]*"[^>]*>/g,
-      (tag) => {
-        const alt = tag.match(/alt="([^"]*)"/)?.[1] ?? "";
-        return `<span>[image missing${alt ? `: ${alt}` : ""}]</span>`;
-      },
-    );
+    body = body.replace(/<img[^>]*src="zettel:\/\/[^"]*"[^>]*>/g, (tag) => {
+      const alt = tag.match(/alt="([^"]*)"/)?.[1] ?? "";
+      return `<span>[image missing${alt ? `: ${alt}` : ""}]</span>`;
+    });
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(baseName())}</title>\n${EXPORT_HEAD}\n<style>${EXPORT_CSS(opts.theme === "dark")}</style>\n</head><body>${body}</body></html>`;
     triggerDownload(html, "text/html;charset=utf-8", `${baseName()}.html`);
     flash(
@@ -2061,8 +2077,7 @@ ${EXPORT_HEAD}
       if (compressed) {
         url = `${window.location.origin}${window.location.pathname}#s2=${compressed}`;
       }
-      const plain =
-        `${window.location.origin}${window.location.pathname}#s=${encodeURIComponent(btoa(unescape(encodeURIComponent(text))))}`;
+      const plain = `${window.location.origin}${window.location.pathname}#s=${encodeURIComponent(btoa(unescape(encodeURIComponent(text))))}`;
       if (!url || plain.length < url.length) url = plain;
       if (url.length > 7500) {
         flash("Note too large for a share link — export a bundle instead");
@@ -2095,8 +2110,7 @@ ${EXPORT_HEAD}
     let room = collab.state.room;
     if (!collab.state.enabled) room = await collab.start();
     if (room) {
-      const url =
-        `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
+      const url = `${window.location.origin}${window.location.pathname}#room=${encodeURIComponent(room)}`;
       try {
         await navigator.clipboard.writeText(url);
         flash("Room link copied — anyone with it can write, last writer wins");
@@ -2132,7 +2146,8 @@ ${EXPORT_HEAD}
   const wrap = (before: string, after = before) => {
     const ta = editorRef.current;
     if (!ta) return;
-    const s = ta.selectionStart, e = ta.selectionEnd;
+    const s = ta.selectionStart,
+      e = ta.selectionEnd;
     const value = ta.value;
     // Toggle: already wrapped → unwrap.
     if (
@@ -2156,7 +2171,8 @@ ${EXPORT_HEAD}
   const linePrefix = (prefix: string | ((i: number) => string)) => {
     const ta = editorRef.current;
     if (!ta) return;
-    const s = ta.selectionStart, e = ta.selectionEnd;
+    const s = ta.selectionStart,
+      e = ta.selectionEnd;
     const value = ta.value;
     const start = value.lastIndexOf("\n", s - 1) + 1;
     const endIdx = value.indexOf("\n", e);
@@ -2164,8 +2180,7 @@ ${EXPORT_HEAD}
     const lines = value.slice(start, end).split("\n");
     const first = typeof prefix === "string" ? prefix : prefix(0);
     const allHave =
-      typeof prefix === "string" &&
-      lines.every((l) => l.startsWith(first) || l.trim() === "");
+      typeof prefix === "string" && lines.every((l) => l.startsWith(first) || l.trim() === "");
     const out = allHave
       ? lines.map((l) => (l.startsWith(first) ? l.slice(first.length) : l)).join("\n")
       : lines.map((l, i) => (typeof prefix === "string" ? prefix : prefix(i)) + l).join("\n");
@@ -2197,11 +2212,7 @@ ${EXPORT_HEAD}
     const s = ta.selectionStart;
     const before = ta.value.slice(0, s);
     const needsNL =
-      before && !before.endsWith("\n\n")
-        ? before.endsWith("\n")
-          ? "\n"
-          : "\n\n"
-        : "";
+      before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
     const insert = needsNL + snippet + "\n\n";
     applyEdit(ta, s, s, insert, s + insert.length, s + insert.length);
   };
@@ -2213,7 +2224,8 @@ ${EXPORT_HEAD}
     if (!url) return;
     const label = sel || window.prompt("Link text", "link") || "link";
     if (ta && document.activeElement === ta) {
-      const s = ta.selectionStart, e = ta.selectionEnd;
+      const s = ta.selectionStart,
+        e = ta.selectionEnd;
       const md = `[${label}](${url})`;
       applyEdit(ta, s, e, md, s + md.length, s + md.length);
     } else {
@@ -2244,47 +2256,52 @@ ${EXPORT_HEAD}
     if (next !== text) setText(next);
   };
 
-  const jumpToOffset = useCallback((at: number, len = 0) => {
-    if (mode === "read") setMode("write");
-    if (mode === "live") setLiveEditing(true);
-    const line = text.slice(0, at).split("\n").length;
-    setTopLine(line);
-    paneScroll.current.line = line;
-    // Two frames: the editor may mount on the mode switch first.
-    // The editor itself then keeps the caret paragraph visible
-    // (focus/typewriter) via its caret effect.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const ta = editorRef.current;
-        if (ta) {
-          ta.focus();
-          ta.setSelectionRange(at, at + len);
-          const lineHeight = fontSize * 1.75;
-          // Measured on the backdrop's wrapped line boxes when
-          // available; (line - 1) * lineHeight ignores wrapping
-          // and landed short in long documents.
-          const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
-          const els = backdrop ? Array.from(backdrop.children) as HTMLElement[] : [];
-          const el = els[line - 1];
-          const y = el && els[0]
-            ? el.offsetTop - els[0].offsetTop + (typewriter ? ta.clientHeight * 0.42 : 8)
-            : (typewriter ? ta.clientHeight * 0.42 : 8) + (line - 1) * lineHeight;
-          if (y < ta.scrollTop || y > ta.scrollTop + ta.clientHeight - lineHeight * 2) {
-            syncGuard.current.editor = Date.now();
-            ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
-            paneScroll.current.editor = ta.scrollTop;
+  const jumpToOffset = useCallback(
+    (at: number, len = 0) => {
+      if (mode === "read") setMode("write");
+      if (mode === "live") setLiveEditing(true);
+      const line = text.slice(0, at).split("\n").length;
+      setTopLine(line);
+      paneScroll.current.line = line;
+      // Two frames: the editor may mount on the mode switch first.
+      // The editor itself then keeps the caret paragraph visible
+      // (focus/typewriter) via its caret effect.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const ta = editorRef.current;
+          if (ta) {
+            ta.focus();
+            ta.setSelectionRange(at, at + len);
+            const lineHeight = fontSize * 1.75;
+            // Measured on the backdrop's wrapped line boxes when
+            // available; (line - 1) * lineHeight ignores wrapping
+            // and landed short in long documents.
+            const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
+            const els = backdrop ? (Array.from(backdrop.children) as HTMLElement[]) : [];
+            const el = els[line - 1];
+            const y =
+              el && els[0]
+                ? el.offsetTop - els[0].offsetTop + (typewriter ? ta.clientHeight * 0.42 : 8)
+                : (typewriter ? ta.clientHeight * 0.42 : 8) + (line - 1) * lineHeight;
+            if (y < ta.scrollTop || y > ta.scrollTop + ta.clientHeight - lineHeight * 2) {
+              syncGuard.current.editor = Date.now();
+              ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
+              paneScroll.current.editor = ta.scrollTop;
+            }
           }
-        }
-      }),
-    );
-  }, [mode, fontSize, text, typewriter]);
+        }),
+      );
+    },
+    [mode, fontSize, text, typewriter],
+  );
 
   // Rendered blocks at the top level only: nested data-line
   // elements (a paragraph inside a list item) double-counted
   // lines and pulled split sync off by a paragraph or two.
   const topBlocks = (preview: HTMLElement) =>
-    Array.from(preview.querySelectorAll<HTMLElement>("[data-line]"))
-      .filter((el) => !el.parentElement?.closest("[data-line]"));
+    Array.from(preview.querySelectorAll<HTMLElement>("[data-line]")).filter(
+      (el) => !el.parentElement?.closest("[data-line]"),
+    );
 
   // Visible-height weight per source line. Blank lines, hidden
   // comments (speaker notes) and slide breaks render as nothing,
@@ -2337,116 +2354,128 @@ ${EXPORT_HEAD}
 
   // Fraction through lines [start, end) at fractional `line`,
   // weighted by visible height; and its inverse.
-  const weightedFrac = useCallback((start: number, end: number, line: number): number => {
-    const w = lineWeights();
-    let total = 0;
-    let done = 0;
-    for (let i = start; i < end; i++) {
-      const weight = w[i - 1] ?? 1;
-      total += weight;
-      if (line >= i + 1) done += weight;
-      else if (line > i) done += weight * (line - i);
-    }
-    return total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
-  }, [lineWeights]);
+  const weightedFrac = useCallback(
+    (start: number, end: number, line: number): number => {
+      const w = lineWeights();
+      let total = 0;
+      let done = 0;
+      for (let i = start; i < end; i++) {
+        const weight = w[i - 1] ?? 1;
+        total += weight;
+        if (line >= i + 1) done += weight;
+        else if (line > i) done += weight * (line - i);
+      }
+      return total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
+    },
+    [lineWeights],
+  );
 
-  const weightedLine = useCallback((start: number, end: number, frac: number): number => {
-    const w = lineWeights();
-    let total = 0;
-    for (let i = start; i < end; i++) total += w[i - 1] ?? 1;
-    if (total <= 0) return start;
-    let target = Math.min(1, Math.max(0, frac)) * total;
-    for (let i = start; i < end; i++) {
-      const weight = w[i - 1] ?? 1;
-      if (weight <= 0) continue;
-      if (target <= weight) return i + target / weight;
-      target -= weight;
-    }
-    return end;
-  }, [lineWeights]);
+  const weightedLine = useCallback(
+    (start: number, end: number, frac: number): number => {
+      const w = lineWeights();
+      let total = 0;
+      for (let i = start; i < end; i++) total += w[i - 1] ?? 1;
+      if (total <= 0) return start;
+      let target = Math.min(1, Math.max(0, frac)) * total;
+      for (let i = start; i < end; i++) {
+        const weight = w[i - 1] ?? 1;
+        if (weight <= 0) continue;
+        if (target <= weight) return i + target / weight;
+        target -= weight;
+      }
+      return end;
+    },
+    [lineWeights],
+  );
 
   // Scroll the preview so fractional source `line` sits at the
   // top: the block starting at or before it, plus the fraction
   // through that block towards the next block's line. Block-top
   // only sync drifted by the height of long paragraphs — about
   // eleven lines by the end of a long document.
-  const jumpToLine = useCallback((line: number) => {
-    setTopLine(line);
-    paneScroll.current.line = line;
-    const preview = previewRef.current;
-    if (!preview) return;
-    const els = topBlocks(preview);
-    let target: HTMLElement | undefined;
-    let next: HTMLElement | undefined;
-    for (const el of els) {
-      if (Number(el.dataset.line) <= line) target = el;
-      else {
-        next = el;
-        break;
+  const jumpToLine = useCallback(
+    (line: number) => {
+      setTopLine(line);
+      paneScroll.current.line = line;
+      const preview = previewRef.current;
+      if (!preview) return;
+      const els = topBlocks(preview);
+      let target: HTMLElement | undefined;
+      let next: HTMLElement | undefined;
+      for (const el of els) {
+        if (Number(el.dataset.line) <= line) target = el;
+        else {
+          next = el;
+          break;
+        }
       }
-    }
-    if (target) {
-      // Programmatic: the preview scroll handler must not sync
-      // this straight back into the editor.
-      syncGuard.current.preview = Date.now();
-      const startLine = Number(target.dataset.line) || 1;
-      const endLine = next ? Number(next.dataset.line) || startLine + 1 : startLine + 1;
-      const frac = weightedFrac(startLine, endLine, line);
-      // Interpolate over the distance to the next block's top,
-      // not the block's own height: margins and blank lines are
-      // part of the line span, and ignoring them drifted the
-      // preview several paragraphs mid-document.
-      const span = next
-        ? Math.max(1, next.getBoundingClientRect().top - target.getBoundingClientRect().top)
-        : target.offsetHeight;
-      // Anchor: the line rests 24px below the pane top, matching
-      // the editor's top padding. The old -12/+12 pair disagreed
-      // by 24px between directions.
-      const top =
-        preview.scrollTop +
-        target.getBoundingClientRect().top -
-        preview.getBoundingClientRect().top +
-        frac * span -
-        24;
-      preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
-      paneScroll.current.preview = preview.scrollTop;
-    }
-  }, [weightedFrac]);
+      if (target) {
+        // Programmatic: the preview scroll handler must not sync
+        // this straight back into the editor.
+        syncGuard.current.preview = Date.now();
+        const startLine = Number(target.dataset.line) || 1;
+        const endLine = next ? Number(next.dataset.line) || startLine + 1 : startLine + 1;
+        const frac = weightedFrac(startLine, endLine, line);
+        // Interpolate over the distance to the next block's top,
+        // not the block's own height: margins and blank lines are
+        // part of the line span, and ignoring them drifted the
+        // preview several paragraphs mid-document.
+        const span = next
+          ? Math.max(1, next.getBoundingClientRect().top - target.getBoundingClientRect().top)
+          : target.offsetHeight;
+        // Anchor: the line rests 24px below the pane top, matching
+        // the editor's top padding. The old -12/+12 pair disagreed
+        // by 24px between directions.
+        const top =
+          preview.scrollTop +
+          target.getBoundingClientRect().top -
+          preview.getBoundingClientRect().top +
+          frac * span -
+          24;
+        preview.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+        paneScroll.current.preview = preview.scrollTop;
+      }
+    },
+    [weightedFrac],
+  );
 
   // Scroll the editor so fractional source `line` sits at the
   // top, measured on the backdrop's real (wrapped) line boxes —
   // never (line - 1) * lineHeight, which ignores wrapping.
-  const scrollEditorToLine = useCallback((line: number) => {
-    const ta = editorRef.current;
-    if (!ta) return;
-    const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
-    const els = backdrop ? Array.from(backdrop.children) as HTMLElement[] : [];
-    const whole = Math.max(1, Math.floor(line));
-    const el = els[whole - 1];
-    if (el && els[0]) {
-      const frac = Math.min(1, Math.max(0, line - whole));
-      syncGuard.current.editor = Date.now();
-      // Same 24px anchor as the preview: the line rests 24px
-      // below the pane top in both panes. Placing it at the very
-      // top here while the preview anchored at 24px disagreed by
-      // a line on every sync.
-      // Line's scroll-coordinate top is padTop + relative offset;
-      // resting it 24px below the pane top means
-      // scrollTop = padTop + relative - 24. With the normal
-      // padTop of 24 that is exactly the relative offset — the
-      // old unconditional -24 put the line 48px down, a line low.
-      const padTop = parseFloat(getComputedStyle(ta).paddingTop) || 24;
-      ta.scrollTop = Math.max(
-        0,
-        padTop + el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24,
-      );
-    } else {
-      syncGuard.current.editor = Date.now();
-      ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75);
-    }
-    paneScroll.current.editor = ta.scrollTop;
-    paneScroll.current.line = line;
-  }, [fontSize]);
+  const scrollEditorToLine = useCallback(
+    (line: number) => {
+      const ta = editorRef.current;
+      if (!ta) return;
+      const backdrop = ta.parentElement?.querySelector<HTMLElement>(".zet-source-backdrop");
+      const els = backdrop ? (Array.from(backdrop.children) as HTMLElement[]) : [];
+      const whole = Math.max(1, Math.floor(line));
+      const el = els[whole - 1];
+      if (el && els[0]) {
+        const frac = Math.min(1, Math.max(0, line - whole));
+        syncGuard.current.editor = Date.now();
+        // Same 24px anchor as the preview: the line rests 24px
+        // below the pane top in both panes. Placing it at the very
+        // top here while the preview anchored at 24px disagreed by
+        // a line on every sync.
+        // Line's scroll-coordinate top is padTop + relative offset;
+        // resting it 24px below the pane top means
+        // scrollTop = padTop + relative - 24. With the normal
+        // padTop of 24 that is exactly the relative offset — the
+        // old unconditional -24 put the line 48px down, a line low.
+        const padTop = parseFloat(getComputedStyle(ta).paddingTop) || 24;
+        ta.scrollTop = Math.max(
+          0,
+          padTop + el.offsetTop - els[0].offsetTop + frac * el.offsetHeight - 24,
+        );
+      } else {
+        syncGuard.current.editor = Date.now();
+        ta.scrollTop = Math.max(0, (line - 1) * fontSize * 1.75);
+      }
+      paneScroll.current.editor = ta.scrollTop;
+      paneScroll.current.line = line;
+    },
+    [fontSize],
+  );
 
   // Restore reading position after a mode switch unmounts and
   // remounts the panes. The pane that last set the position
@@ -2681,13 +2710,7 @@ ${EXPORT_HEAD}
           break;
         case "cycleMode":
           setMode((m) =>
-            m === "write"
-              ? "split"
-              : m === "split"
-                ? "read"
-                : m === "read"
-                  ? "live"
-                  : "write",
+            m === "write" ? "split" : m === "split" ? "read" : m === "read" ? "live" : "write",
           );
           break;
         case "bold":
@@ -2744,13 +2767,7 @@ ${EXPORT_HEAD}
   }, [selection, text, activeId, suppressedCaretImage]);
 
   const overlayOpen =
-    menu !== null ||
-    settingsOpen ||
-    exportOpen ||
-    searchOpen ||
-    docPanelOpen ||
-    learn ||
-    quickOpen;
+    menu !== null || settingsOpen || exportOpen || searchOpen || docPanelOpen || learn || quickOpen;
   // The insert menu lives inside the dock, so it must not count as
   // an overlay that hides the dock — opening it unmounted the dock
   // and the menu with it, leaving only the dimming scrim.
@@ -2850,12 +2867,12 @@ ${EXPORT_HEAD}
           const rect = el.getBoundingClientRect();
           if (rect.top - pTop <= 24) {
             const startLine = Number(el.dataset.line) || 1;
-            const nextLine = i + 1 < els.length
-              ? Number(els[i + 1].dataset.line) || startLine + 1
-              : startLine + 1;
-            const span = i + 1 < els.length
-              ? Math.max(1, els[i + 1].getBoundingClientRect().top - rect.top)
-              : rect.height;
+            const nextLine =
+              i + 1 < els.length ? Number(els[i + 1].dataset.line) || startLine + 1 : startLine + 1;
+            const span =
+              i + 1 < els.length
+                ? Math.max(1, els[i + 1].getBoundingClientRect().top - rect.top)
+                : rect.height;
             const frac = span > 0 ? Math.min(1, Math.max(0, (pTop + 24 - rect.top) / span)) : 0;
             line = weightedLine(startLine, nextLine, frac);
           } else break;
@@ -2999,9 +3016,7 @@ ${EXPORT_HEAD}
             aria-hidden="true"
           />
         )}
-        <div
-          className="sheet mx-auto w-full max-w-[1180px] rounded-[28px] border border-border px-1.5 py-1.5"
-        >
+        <div className="sheet mx-auto w-full max-w-[1180px] rounded-[28px] border border-border px-1.5 py-1.5">
           <div className="flex h-9 items-center gap-1.5 pl-2 sm:gap-2 sm:pl-3">
             <button
               onClick={() => setLibraryOpen((v) => !v)}
@@ -3361,7 +3376,7 @@ ${EXPORT_HEAD}
             {versions.length === 0 ? (
               <div className="px-2.5 py-4 text-[12px] text-muted-foreground">
                 No snapshots yet. One is taken automatically every couple of minutes when a note
-                changes a lot, or press {" "} {shortcutKeys("snapshot")}.
+                changes a lot, or press {shortcutKeys("snapshot")}.
               </div>
             ) : (
               <div className="scroll-clean max-h-[60dvh] overflow-y-auto overscroll-contain">
@@ -3389,7 +3404,7 @@ ${EXPORT_HEAD}
                       <button
                         onClick={() => {
                           if (window.confirm("Delete this snapshot?"))
-                          setVersions((p) => p.filter((x) => x.id !== v.id));
+                            setVersions((p) => p.filter((x) => x.id !== v.id));
                         }}
                         aria-label="Delete snapshot"
                         title="Delete snapshot"
@@ -3408,9 +3423,7 @@ ${EXPORT_HEAD}
 
       {saveError && (
         <div className="absolute inset-x-0 top-[4.75rem] z-40 flex justify-center px-3">
-          <div
-            className="sheet flex max-w-xl items-center gap-3 rounded-2xl border border-destructive/40 px-4 py-2.5 text-[13px] shadow-pop"
-          >
+          <div className="sheet flex max-w-xl items-center gap-3 rounded-2xl border border-destructive/40 px-4 py-2.5 text-[13px] shadow-pop">
             <span className="min-w-0">{saveError}</span>
             <button
               onClick={() => void downloadBundle()}
@@ -3455,7 +3468,9 @@ ${EXPORT_HEAD}
                 initialTag={libraryTag}
                 activeHeadingLine={
                   outlinePin ??
-                  outlineOf(text).filter((h) => h.line <= topLine).at(-1)?.line
+                  outlineOf(text)
+                    .filter((h) => h.line <= topLine)
+                    .at(-1)?.line
                 }
               />
             </aside>
@@ -3467,13 +3482,9 @@ ${EXPORT_HEAD}
             <div className="h-full w-full min-w-0 max-w-[720px]">{editorPane}</div>
           )}
           {mode === "split" && (
-            <div
-              className="flex h-full w-full min-w-0 max-w-[1180px] flex-col gap-2 md:flex-row md:gap-0"
-            >
+            <div className="flex h-full w-full min-w-0 max-w-[1180px] flex-col gap-2 md:flex-row md:gap-0">
               <div className="min-h-0 min-w-0 flex-1 md:basis-0 md:pr-5">{editorPane}</div>
-              <div
-                className="min-h-0 min-w-0 flex-1 border-t border-border pt-2 md:basis-0 md:border-l md:border-t-0 md:pl-5 md:pt-0"
-              >
+              <div className="min-h-0 min-w-0 flex-1 border-t border-border pt-2 md:basis-0 md:border-l md:border-t-0 md:pl-5 md:pt-0">
                 {previewPane(false)}
               </div>
             </div>
@@ -3484,9 +3495,7 @@ ${EXPORT_HEAD}
           {mode === "live" && (
             <div className="flex h-full w-full max-w-[720px] flex-col">
               <div className="pointer-events-none flex h-7 shrink-0 items-center">
-                <span
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-foreground/80 shadow-soft"
-                >
+                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-foreground/80 shadow-soft">
                   <span
                     className={`h-2 w-2 rounded-full ${
                       liveEditing ? "bg-primary" : "bg-muted-foreground/60"
@@ -3528,10 +3537,10 @@ ${EXPORT_HEAD}
             chromeVisible || menu === "insert" ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          <div
-            className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[13px]"
-          >
-            <TB title="Heading (cycles ## → ### → none)" onClick={cycleHeading}>H</TB>
+          <div className="sheet relative flex items-center gap-0.5 rounded-full border border-border px-1.5 py-1 text-[13px]">
+            <TB title="Heading (cycles ## → ### → none)" onClick={cycleHeading}>
+              H
+            </TB>
             <TB title={`Bold ${shortcutKeys("bold")}`} onClick={() => wrap("**")}>
               <b>B</b>
             </TB>
@@ -3539,9 +3548,15 @@ ${EXPORT_HEAD}
               <i>I</i>
             </TB>
             <TBSep />
-            <TB title="Bulleted list" onClick={() => linePrefix("- ")}>•</TB>
-            <TB title="Quote" onClick={() => linePrefix("> ")}>“”</TB>
-            <TB title={`Link ${shortcutKeys("link")}`} onClick={insertLink}>Link</TB>
+            <TB title="Bulleted list" onClick={() => linePrefix("- ")}>
+              •
+            </TB>
+            <TB title="Quote" onClick={() => linePrefix("> ")}>
+              “”
+            </TB>
+            <TB title={`Link ${shortcutKeys("link")}`} onClick={insertLink}>
+              Link
+            </TB>
             <TBSep />
             <TB title="Slide break — a new slide in Present" onClick={() => insertBlock("---")}>
               Slide
@@ -3764,12 +3779,8 @@ ${EXPORT_HEAD}
       )}
 
       {dragOver && (
-        <div
-          className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/50 backdrop-blur-sm"
-        >
-          <div
-            className="sheet rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center"
-          >
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/50 backdrop-blur-sm">
+          <div className="sheet rounded-2xl border border-dashed border-foreground/30 px-8 py-6 text-center">
             <div className="text-base font-medium tracking-tight">Drop here</div>
             <div className="mt-0.5 text-xs text-muted-foreground">
               Images insert into this note at the cursor · documents open as a new note
@@ -3779,12 +3790,8 @@ ${EXPORT_HEAD}
       )}
 
       {toast && (
-        <div
-          className="pointer-events-none fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3"
-        >
-          <div
-            className="sheet max-w-xl rounded-full px-4 py-1.5 text-center text-[12px] text-foreground shadow-pop"
-          >
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3">
+          <div className="sheet max-w-xl rounded-full px-4 py-1.5 text-center text-[12px] text-foreground shadow-pop">
             {toast}
           </div>
         </div>
@@ -3801,9 +3808,7 @@ ${EXPORT_HEAD}
 
       {actionToast && (
         <div className="fixed inset-x-0 bottom-20 z-[90] flex justify-center px-3">
-          <div
-            className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop"
-          >
+          <div className="sheet flex max-w-xl items-center gap-3 rounded-full py-1.5 pl-4 pr-1.5 text-[12px] text-foreground shadow-pop">
             <span className="min-w-0">{actionToast.message}</span>
             {actionToast.actionLabel && actionToast.onAction && (
               <button
@@ -3907,11 +3912,9 @@ ${EXPORT_HEAD}
             <div className="font-serif text-[15px] font-semibold">Share link</div>
             <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
               This URL carries the note's full source text itself — comments and speaker notes
-              included — and opens as a new note for the reader. Anyone with the link can read
-              all of it.
-              {shareHasNotes
-                ? " This note contains speaker notes; they travel in the link."
-                : ""}
+              included — and opens as a new note for the reader. Anyone with the link can read all
+              of it.
+              {shareHasNotes ? " This note contains speaker notes; they travel in the link." : ""}
               {shareHasImages
                 ? " Embedded images do not travel in links — the reader sees a placeholder with its alt text."
                 : ""}
@@ -4097,32 +4100,36 @@ ${EXPORT_HEAD}
             }
             if (target) {
               // Alt, caption, size and alignment survive the edit.
-              const dims = stored.meta.width && stored.meta.height
-                ? undefined
-                : await probeImage(blob).catch(() => undefined);
+              const dims =
+                stored.meta.width && stored.meta.height
+                  ? undefined
+                  : await probeImage(blob).catch(() => undefined);
               rewriteImage(target, {
                 src: stored.url,
-                ratio: stored.meta.width && stored.meta.height
-                  ? `${stored.meta.width}x${stored.meta.height}`
-                  : dims
-                    ? `${dims.width}x${dims.height}`
-                    : target.ratio,
+                ratio:
+                  stored.meta.width && stored.meta.height
+                    ? `${stored.meta.width}x${stored.meta.height}`
+                    : dims
+                      ? `${dims.width}x${dims.height}`
+                      : target.ratio,
               });
               flash("Image edited — caption and size kept");
             } else {
-              const dims = stored.meta.width && stored.meta.height
-                ? undefined
-                : await probeImage(blob).catch(() => undefined);
+              const dims =
+                stored.meta.width && stored.meta.height
+                  ? undefined
+                  : await probeImage(blob).catch(() => undefined);
               insertImageMarkdown(
                 [
                   serializeImage({
                     alt: altFromFilename(name),
                     src: stored.url,
-                    ratio: stored.meta.width && stored.meta.height
-                      ? `${stored.meta.width}x${stored.meta.height}`
-                      : dims
-                        ? `${dims.width}x${dims.height}`
-                        : undefined,
+                    ratio:
+                      stored.meta.width && stored.meta.height
+                        ? `${stored.meta.width}x${stored.meta.height}`
+                        : dims
+                          ? `${dims.width}x${dims.height}`
+                          : undefined,
                   }),
                 ],
                 { kind: "end" },
@@ -4317,7 +4324,13 @@ ${EXPORT_HEAD}
 }
 
 /* ── Quick open (⌘K): notes and commands, keyboard first ──────── */
-function QuickOpen({ notes, activeId, onClose, onOpenNote, onCommand }: {
+function QuickOpen({
+  notes,
+  activeId,
+  onClose,
+  onOpenNote,
+  onCommand,
+}: {
   notes: Note[];
   activeId: string;
   onClose: () => void;
@@ -4416,9 +4429,7 @@ function QuickOpen({ notes, activeId, onClose, onOpenNote, onCommand }: {
           aria-label="Quick open"
           className="w-full bg-transparent px-2 py-1.5 font-serif text-lg outline-none placeholder:text-muted-foreground/60"
         />
-        <div
-          className="scroll-clean mt-2 max-h-[55dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2"
-        >
+        <div className="scroll-clean mt-2 max-h-[55dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2">
           {items.length === 0 && (
             <p className="px-2 py-3 text-[13px] text-muted-foreground">Nothing matches.</p>
           )}
@@ -4445,7 +4456,13 @@ function QuickOpen({ notes, activeId, onClose, onOpenNote, onCommand }: {
 }
 
 /* ── Search & replace across every note ───────────────────────── */
-function SearchPanel({ notes, activeId, onClose, onJump, onReplaceAll }: {
+function SearchPanel({
+  notes,
+  activeId,
+  onClose,
+  onJump,
+  onReplaceAll,
+}: {
   notes: Note[];
   activeId: string;
   onClose: () => void;
@@ -4512,9 +4529,7 @@ function SearchPanel({ notes, activeId, onClose, onJump, onReplaceAll }: {
             Replace all
           </button>
         </div>
-        <div
-          className="scroll-clean mt-3 max-h-[50dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2"
-        >
+        <div className="scroll-clean mt-3 max-h-[50dvh] overflow-y-auto overscroll-contain border-t border-border/60 pt-2">
           {q.trim().length < 2 && (
             <p className="px-1 py-3 text-[13px] text-muted-foreground">
               Type at least two characters. Everything searched lives only in this browser —
@@ -4534,7 +4549,8 @@ function SearchPanel({ notes, activeId, onClose, onJump, onReplaceAll }: {
               }`}
             >
               <span className="text-[10px] uppercase tracking-wider text-primary">
-                {noteTitle(h.note)}{h.note.id === activeId ? " · this note" : ""}
+                {noteTitle(h.note)}
+                {h.note.id === activeId ? " · this note" : ""}
               </span>
               <span className="block truncate font-serif text-[14px] text-foreground/90">
                 …{h.ctx}…
@@ -4548,7 +4564,11 @@ function SearchPanel({ notes, activeId, onClose, onJump, onReplaceAll }: {
 }
 
 /* ── small UI helpers ─────────────────────────────────────────── */
-function IconBtn({ children, onClick, label }: {
+function IconBtn({
+  children,
+  onClick,
+  label,
+}: {
   children: React.ReactNode;
   onClick: () => void;
   label: string;
@@ -4565,7 +4585,13 @@ function IconBtn({ children, onClick, label }: {
   );
 }
 
-function Popover({ children, onClose, alignRight, wide, tall }: {
+function Popover({
+  children,
+  onClose,
+  alignRight,
+  wide,
+  tall,
+}: {
   children: React.ReactNode;
   onClose: () => void;
   alignRight?: boolean;
@@ -4585,7 +4611,9 @@ function Popover({ children, onClose, alignRight, wide, tall }: {
       <div
         data-pop
         className={`sheet zet-pop absolute mt-1.5 ${alignRight ? "right-0" : "left-0"} ${wide ? "w-[300px] max-w-[calc(100vw-1rem)]" : "w-[220px]"} ${
-          tall ? "scroll-clean max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain" : "overflow-hidden"
+          tall
+            ? "scroll-clean max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain"
+            : "overflow-hidden"
         } rounded-3xl p-1.5 text-[13px] shadow-pop`}
       >
         {children}
@@ -4594,7 +4622,11 @@ function Popover({ children, onClose, alignRight, wide, tall }: {
   );
 }
 
-function MenuItem({ children, onClick, hint }: {
+function MenuItem({
+  children,
+  onClick,
+  hint,
+}: {
   children: React.ReactNode;
   onClick: () => void;
   hint?: string;
@@ -4616,14 +4648,16 @@ function Sep() {
 }
 function MenuGroup({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      className="px-2.5 pb-0 pt-1 text-[11px] font-medium uppercase leading-4 tracking-wider text-muted-foreground"
-    >
+    <div className="px-2.5 pb-0 pt-1 text-[11px] font-medium uppercase leading-4 tracking-wider text-muted-foreground">
       {children}
     </div>
   );
 }
-function TB({ children, onClick, title }: {
+function TB({
+  children,
+  onClick,
+  title,
+}: {
   children: React.ReactNode;
   onClick: () => void;
   title: string;
@@ -4723,7 +4757,7 @@ function timeAgo(ts: number) {
 function escapeHtml(s: string) {
   return s.replace(
     /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string),
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
   );
 }
 

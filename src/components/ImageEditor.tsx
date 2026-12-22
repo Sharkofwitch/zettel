@@ -53,9 +53,11 @@ function fileToImg(file: Blob): Promise<HTMLImageElement> {
 async function render(img: HTMLImageElement, e: ImageEdits, mime = "image/png"): Promise<Blob> {
   const rot = e.rotate;
   const swap = rot === 90 || rot === 270;
-  const w0 = img.naturalWidth, h0 = img.naturalHeight;
+  const w0 = img.naturalWidth,
+    h0 = img.naturalHeight;
   // Crop first (fractions of the source), then rotate/scale.
-  const sx = Math.round(w0 * e.cropL), sy = Math.round(h0 * e.cropT);
+  const sx = Math.round(w0 * e.cropL),
+    sy = Math.round(h0 * e.cropT);
   const cw = Math.max(16, Math.round(w0 * (1 - e.cropL - e.cropR)));
   const ch = Math.max(16, Math.round(h0 * (1 - e.cropT - e.cropB)));
   const sw = Math.max(16, Math.round((swap ? ch : cw) * e.scale));

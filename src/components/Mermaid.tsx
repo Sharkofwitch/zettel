@@ -1,10 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import {
-  isDark,
-  mermaidCacheKey,
-  renderMermaid,
-  svgCache,
-} from "@/lib/mermaid-render";
+import { isDark, mermaidCacheKey, renderMermaid, svgCache } from "@/lib/mermaid-render";
 
 function viewBoxOf(svg: string): { w: number; h: number } | null {
   const m = svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/);

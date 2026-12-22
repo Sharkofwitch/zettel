@@ -15,10 +15,27 @@ type Pos = { top: number; left: number; lineHeight: number };
 function measure(ta: HTMLTextAreaElement, mirror: HTMLDivElement, index: number): Pos {
   const cs = window.getComputedStyle(ta);
   const props = [
-    "boxSizing", "width", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
-    "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "fontFamily",
-    "fontSize", "fontWeight", "fontStyle", "letterSpacing", "lineHeight", "textTransform",
-    "wordSpacing", "textIndent", "whiteSpace", "wordWrap",
+    "boxSizing",
+    "width",
+    "paddingTop",
+    "paddingRight",
+    "paddingBottom",
+    "paddingLeft",
+    "borderTopWidth",
+    "borderRightWidth",
+    "borderBottomWidth",
+    "borderLeftWidth",
+    "fontFamily",
+    "fontSize",
+    "fontWeight",
+    "fontStyle",
+    "letterSpacing",
+    "lineHeight",
+    "textTransform",
+    "wordSpacing",
+    "textIndent",
+    "whiteSpace",
+    "wordWrap",
   ] as const;
   for (const p of props) mirror.style[p] = cs[p];
   mirror.style.position = "absolute";

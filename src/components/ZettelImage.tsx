@@ -58,16 +58,10 @@ type ZettelImageProps = React.ImgHTMLAttributes<HTMLImageElement> &
 export const ZettelImage = memo(function ZettelImage(props: ZettelImageProps) {
   const { src, alt, style, "data-zet-ratio": ratioAttr, "data-line": dataLine, ...rest } = props;
   const hash =
-    typeof src === "string" && isZettelImageUrl(src)
-      ? zettelHashFromUrl(src)
-      : undefined;
+    typeof src === "string" && isZettelImageUrl(src) ? zettelHashFromUrl(src) : undefined;
 
   const [resolved, setResolved] = useState<string | undefined>(() =>
-    typeof src === "string"
-      ? isZettelImageUrl(src)
-        ? peekBlobUrl(src)
-        : src
-      : undefined,
+    typeof src === "string" ? (isZettelImageUrl(src) ? peekBlobUrl(src) : src) : undefined,
   );
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -95,11 +89,7 @@ export const ZettelImage = memo(function ZettelImage(props: ZettelImageProps) {
     setLoadError(false);
     setAspect(knownAspect(ratioAttr, hash));
     setResolved(
-      typeof src === "string"
-        ? isZettelImageUrl(src)
-          ? peekBlobUrl(src)
-          : src
-        : undefined,
+      typeof src === "string" ? (isZettelImageUrl(src) ? peekBlobUrl(src) : src) : undefined,
     );
   } else if (lastRatio.current !== ratioAttr) {
     lastRatio.current = ratioAttr;

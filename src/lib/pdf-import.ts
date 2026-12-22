@@ -45,9 +45,7 @@ let loaderPromise: Promise<PdfJsModule> | null = null;
 function loadPdfJs(): Promise<PdfJsModule> {
   if (loaderPromise) return loaderPromise;
   loaderPromise = (async () => {
-    const mod = (await import(
-      /* @vite-ignore */ `${BASE}pdf.mjs`
-    )) as unknown as PdfJsModule;
+    const mod = (await import(/* @vite-ignore */ `${BASE}pdf.mjs`)) as unknown as PdfJsModule;
     mod.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.mjs`;
     return mod;
   })();
@@ -196,7 +194,11 @@ export async function pdfToMarkdownRich(file: File | ArrayBuffer): Promise<PdfIm
     const rendered: { text: string; h: number }[] = [];
     for (const [, parts] of ordered) {
       parts.sort((a, b) => a.x - b.x);
-      const text = parts.map((p) => p.str).join(" ").replace(/\s+/g, " ").trim();
+      const text = parts
+        .map((p) => p.str)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (!text) continue;
       const h = Math.max(...parts.map((p) => p.h));
       rendered.push({ text, h });
@@ -257,7 +259,11 @@ export async function pdfToMarkdownRich(file: File | ArrayBuffer): Promise<PdfIm
     if (p < doc.numPages) out.push("", "---", "");
   }
   return {
-    markdown: out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n",
+    markdown:
+      out
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim() + "\n",
     pages: doc.numPages,
     images: imageCount,
   };

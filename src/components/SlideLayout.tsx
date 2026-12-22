@@ -103,9 +103,15 @@ export function SlideLayout({ slide, features }: { slide: ClassifiedSlide; featu
       return (
         <div className="slide-layout slide-split" style={style}>
           {slide.layout === "split-left" ? (
-            <>{image}{textWithTitle}</>
+            <>
+              {image}
+              {textWithTitle}
+            </>
           ) : (
-            <>{textWithTitle}{image}</>
+            <>
+              {textWithTitle}
+              {image}
+            </>
           )}
         </div>
       );
@@ -116,8 +122,16 @@ export function SlideLayout({ slide, features }: { slide: ClassifiedSlide; featu
         <div className="slide-layout slide-two-column" style={style}>
           <Title slide={slide} features={features} className="slide-zone-title" />
           <div className="slide-columns">
-            <Blocks blocks={slide.columns?.[0] ?? []} features={features} className="slide-column" />
-            <Blocks blocks={slide.columns?.[1] ?? []} features={features} className="slide-column" />
+            <Blocks
+              blocks={slide.columns?.[0] ?? []}
+              features={features}
+              className="slide-column"
+            />
+            <Blocks
+              blocks={slide.columns?.[1] ?? []}
+              features={features}
+              className="slide-column"
+            />
           </div>
         </div>
       );

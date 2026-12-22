@@ -58,9 +58,11 @@ const WIDTH_PRESETS: Record<string, string> = {
   full: "100%",
 };
 
-export function parseAttrs(
-  raw: string | undefined,
-): { width?: string; align?: ImageAlign; ratio?: string } {
+export function parseAttrs(raw: string | undefined): {
+  width?: string;
+  align?: ImageAlign;
+  ratio?: string;
+} {
   const out: { width?: string; align?: ImageAlign; ratio?: string } = {};
   if (!raw) return out;
   for (const part of raw.trim().split(/\s+/)) {
@@ -238,7 +240,11 @@ const GENERIC_ALT =
  *  names describe nothing, so they suggest an empty alt instead of
  *  making a screen reader read "IMG 2041". */
 export function altFromFilename(name: string): string {
-  const stem = name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const stem = name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!stem || GENERIC_ALT.test(stem)) return "";
   if (/^\d[\d\s.]*$/.test(stem)) return "";
   return stem;

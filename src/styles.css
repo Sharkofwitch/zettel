@@ -38,11 +38,14 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "SF Pro Display", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-serif: "New York", "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
 
-  --shadow-glass: 0 1px 0 0 rgba(255, 252, 245, 0.65) inset, 0 0 0 1px rgba(43, 38, 32, 0.05), 0 10px 34px -10px rgba(43, 38, 32, 0.18);
+  --shadow-glass:
+    0 1px 0 0 rgba(255, 252, 245, 0.65) inset, 0 0 0 1px rgba(43, 38, 32, 0.05),
+    0 10px 34px -10px rgba(43, 38, 32, 0.18);
   --shadow-soft: 0 1px 2px rgba(43, 38, 32, 0.05), 0 4px 14px -2px rgba(43, 38, 32, 0.07);
   --shadow-pop: 0 14px 44px -12px rgba(43, 38, 32, 0.28);
 }
@@ -118,15 +121,25 @@
   --code-number: #e0a08e;
   --code-comment: #a99c86;
   --code-title: #e8cf9f;
-  --shadow-glass: 0 1px 0 0 rgba(240, 232, 216, 0.08) inset, 0 0 0 1px rgba(0, 0, 0, 0.35), 0 10px 34px -10px rgba(0, 0, 0, 0.55);
+  --shadow-glass:
+    0 1px 0 0 rgba(240, 232, 216, 0.08) inset, 0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 10px 34px -10px rgba(0, 0, 0, 0.55);
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px -2px rgba(0, 0, 0, 0.35);
   --shadow-pop: 0 14px 44px -12px rgba(0, 0, 0, 0.65);
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
-  html, body, #root { height: 100%; }
-  html { scroll-padding-top: 92px; }
+  * {
+    border-color: var(--color-border);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html {
+    scroll-padding-top: 92px;
+  }
   body {
     background: var(--color-background);
     color: var(--color-foreground);
@@ -137,7 +150,9 @@
        once, and a lagging body background painted a cream shell
        around a dark column on first load. */
   }
-  ::selection { background: color-mix(in oklab, var(--szark-gold) 35%, transparent); }
+  ::selection {
+    background: color-mix(in oklab, var(--szark-gold) 35%, transparent);
+  }
 }
 
 @layer utilities {
@@ -148,14 +163,17 @@
     background: var(--surface);
     box-shadow: var(--shadow-glass);
   }
-  .glass-strong, .sheet {
+  .glass-strong,
+  .sheet {
     background: var(--surface-elevated);
     box-shadow: var(--shadow-glass);
   }
   /* Chrome is opaque: document text must never ghost through the
      header pill, dock or menus. The glass reading comes from the
      radius, hairline and shadow, not from translucency. */
-  .glass { background: var(--surface); }
+  .glass {
+    background: var(--surface);
+  }
   .scrim {
     /* A real dim, so the document never peeks around a sheet. */
     background: color-mix(in oklab, var(--foreground) 34%, transparent);
@@ -172,14 +190,19 @@
     background: var(--szark-gold);
     border-radius: 999px;
   }
-  .scroll-clean::-webkit-scrollbar { width: 10px; height: 10px; }
+  .scroll-clean::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
   .scroll-clean::-webkit-scrollbar-thumb {
     background: color-mix(in oklab, var(--foreground) 16%, transparent);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
-  .scroll-clean::-webkit-scrollbar-track { background: transparent; }
+  .scroll-clean::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 /* Motion: one family. 180ms for chrome state, 320ms for entrances,
@@ -190,36 +213,75 @@
   --zet-dur-enter: 320ms;
 }
 .zet-trans {
-  transition-property: background-color, color, opacity, transform, box-shadow, border-color, outline-color, left;
+  transition-property:
+    background-color, color, opacity, transform, box-shadow, border-color, outline-color, left;
   transition-duration: var(--zet-dur-state);
   transition-timing-function: var(--zet-ease);
 }
 @media (prefers-reduced-motion: reduce) {
-  .zet-trans { transition: none; }
+  .zet-trans {
+    transition: none;
+  }
 }
 
 /* Quiet entrance + slide motion, off for reduced-motion users. */
 @keyframes zet-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @keyframes zet-slide-in {
-  from { opacity: 0; transform: translateX(14px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 @keyframes zet-slide-in-back {
-  from { opacity: 0; transform: translateX(-14px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
-.zet-rise { animation: zet-rise var(--zet-dur-enter) var(--zet-ease) both; }
-.zet-rise-1 { animation-delay: 0.06s; }
-.zet-rise-2 { animation-delay: 0.12s; }
-.zet-rise-3 { animation-delay: 0.18s; }
-.zet-slide-in { animation: zet-slide-in var(--zet-dur-enter) var(--zet-ease) both; }
-.zet-slide-in-back { animation: zet-slide-in-back var(--zet-dur-enter) var(--zet-ease) both; }
+.zet-rise {
+  animation: zet-rise var(--zet-dur-enter) var(--zet-ease) both;
+}
+.zet-rise-1 {
+  animation-delay: 0.06s;
+}
+.zet-rise-2 {
+  animation-delay: 0.12s;
+}
+.zet-rise-3 {
+  animation-delay: 0.18s;
+}
+.zet-slide-in {
+  animation: zet-slide-in var(--zet-dur-enter) var(--zet-ease) both;
+}
+.zet-slide-in-back {
+  animation: zet-slide-in-back var(--zet-dur-enter) var(--zet-ease) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .zet-rise, .zet-slide-in, .zet-slide-in-back { animation: none; }
-  body { transition: none; }
+  .zet-rise,
+  .zet-slide-in,
+  .zet-slide-in-back {
+    animation: none;
+  }
+  body {
+    transition: none;
+  }
 }
 
 /* Prose — the rendered page */
@@ -234,12 +296,21 @@
   max-width: 100%;
   overflow-wrap: break-word;
 }
-.prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4,
-.prose-zet p, .prose-zet li, .prose-zet blockquote,
-.prose-zet td, .prose-zet th, .prose-zet figcaption {
+.prose-zet h1,
+.prose-zet h2,
+.prose-zet h3,
+.prose-zet h4,
+.prose-zet p,
+.prose-zet li,
+.prose-zet blockquote,
+.prose-zet td,
+.prose-zet th,
+.prose-zet figcaption {
   overflow-wrap: anywhere;
 }
-.prose-zet a { overflow-wrap: anywhere; }
+.prose-zet a {
+  overflow-wrap: anywhere;
+}
 .prose-zet .katex-display {
   max-width: 100%;
   overflow-x: auto;
@@ -249,15 +320,27 @@
   padding-block: 0.55em;
   margin-block: 0.4em;
 }
-.prose-zet .katex { line-height: 1.25; }
-.prose-zet svg, .prose-zet video { max-width: 100%; height: auto; }
+.prose-zet .katex {
+  line-height: 1.25;
+}
+.prose-zet svg,
+.prose-zet video {
+  max-width: 100%;
+  height: auto;
+}
 /* KaTeX draws the radical (and other glyphs) as an absolutely
    positioned SVG sized by its own stylesheet (width:100%,
    height:inherit). The generic rule above collapsed it to
    height:auto — the root sign vanished, leaving a gap before pi.
    KaTeX's own sizing wins inside math, always. */
-.prose-zet .katex svg { max-width: none; height: inherit; }
-.prose-zet h1, .prose-zet h2, .prose-zet h3, .prose-zet h4 {
+.prose-zet .katex svg {
+  max-width: none;
+  height: inherit;
+}
+.prose-zet h1,
+.prose-zet h2,
+.prose-zet h3,
+.prose-zet h4 {
   font-family: var(--font-serif);
   font-weight: 600;
   letter-spacing: 0.005em;
@@ -268,20 +351,38 @@
   scroll-margin-top: 104px;
 }
 /* Heading anchors: invisible until hover, never an underline by default. */
-.prose-zet h1 a, .prose-zet h2 a, .prose-zet h3 a, .prose-zet h4 a {
+.prose-zet h1 a,
+.prose-zet h2 a,
+.prose-zet h3 a,
+.prose-zet h4 a {
   color: inherit;
   text-decoration: none;
 }
-.prose-zet h1 a:hover, .prose-zet h2 a:hover, .prose-zet h3 a:hover, .prose-zet h4 a:hover {
+.prose-zet h1 a:hover,
+.prose-zet h2 a:hover,
+.prose-zet h3 a:hover,
+.prose-zet h4 a:hover {
   color: var(--gold-text);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.prose-zet h1 { font-size: 2.15rem; }
-.prose-zet h2 { font-size: 1.55rem; }
-.prose-zet h3 { font-size: 1.22rem; }
-.prose-zet p { margin: 0.8em 0; }
-.prose-zet a { color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; }
+.prose-zet h1 {
+  font-size: 2.15rem;
+}
+.prose-zet h2 {
+  font-size: 1.55rem;
+}
+.prose-zet h3 {
+  font-size: 1.22rem;
+}
+.prose-zet p {
+  margin: 0.8em 0;
+}
+.prose-zet a {
+  color: var(--gold-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .prose-zet blockquote {
   border-left: 3px solid var(--szark-gold);
   background: var(--code-bg);
@@ -291,10 +392,22 @@
   color: color-mix(in oklab, var(--color-foreground) 82%, transparent);
   font-style: italic;
 }
-.prose-zet ul { list-style: disc; padding-left: 1.4em; margin: 0.8em 0; }
-.prose-zet ol { list-style: decimal; padding-left: 1.4em; margin: 0.8em 0; }
-.prose-zet li::marker { color: var(--gold-text); }
-.prose-zet li { margin: 0.3em 0; }
+.prose-zet ul {
+  list-style: disc;
+  padding-left: 1.4em;
+  margin: 0.8em 0;
+}
+.prose-zet ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+  margin: 0.8em 0;
+}
+.prose-zet li::marker {
+  color: var(--gold-text);
+}
+.prose-zet li {
+  margin: 0.3em 0;
+}
 /* Gold is one accent system everywhere: slide-break rule, present
    progress, selection outline, markers, links. Nothing else is gold. */
 /* One rule style only: the slide break. A hairline with a gold centre. */
@@ -302,7 +415,14 @@
   border: none;
   height: 1px;
   margin: 2.4em 0;
-  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--szark-gold) 55%, transparent) 18%, var(--szark-gold) 50%, color-mix(in oklab, var(--szark-gold) 55%, transparent) 82%, transparent);
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in oklab, var(--szark-gold) 55%, transparent) 18%,
+    var(--szark-gold) 50%,
+    color-mix(in oklab, var(--szark-gold) 55%, transparent) 82%,
+    transparent
+  );
 }
 .prose-zet :not(pre) > code {
   font-family: var(--font-mono);
@@ -349,26 +469,81 @@
 }
 /* Inline math keeps its breathing room — the space after $…$ must
    never collapse into the next word. */
-.prose-zet .katex { margin-inline: 0.06em; }
+.prose-zet .katex {
+  margin-inline: 0.06em;
+}
 /* Warm syntax palette (no foreign dark theme plate inside the plate). */
-.hljs { background: transparent; color: var(--code-ink); }
-.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name, .hljs-tag { color: var(--code-keyword); }
-.hljs-string, .hljs-attr, .hljs-template-variable { color: var(--code-string); }
-.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: var(--code-number); }
-.hljs-comment, .hljs-quote { color: var(--code-comment); font-style: italic; }
-.hljs-title, .hljs-section, .hljs-type, .hljs-class .hljs-title { color: var(--code-title); }
-.hljs-variable, .hljs-params, .hljs-property { color: var(--code-ink); }
+.hljs {
+  background: transparent;
+  color: var(--code-ink);
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-name,
+.hljs-tag {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-attr,
+.hljs-template-variable {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--code-number);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-section,
+.hljs-type,
+.hljs-class .hljs-title {
+  color: var(--code-title);
+}
+.hljs-variable,
+.hljs-params,
+.hljs-property {
+  color: var(--code-ink);
+}
 /* Diagram edge labels sit on the warm plate, never white chips. */
-.prose-zet .edgeLabel rect { fill: var(--code-bg); }
+.prose-zet .edgeLabel rect {
+  fill: var(--code-bg);
+}
 .prose-zet .edgeLabel foreignObject div {
   background: var(--code-bg) !important;
   color: var(--code-ink) !important;
 }
-.prose-zet .edgeLabel span { background: transparent !important; color: var(--code-ink); }
-.prose-zet table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 0.95em; }
-.prose-zet th, .prose-zet td { border-bottom: 1px solid color-mix(in oklab, var(--szark-gold) 35%, transparent); padding: 0.5em 0.75em; text-align: left; }
-.prose-zet th { font-family: var(--font-serif); color: var(--gold-text); font-weight: 600; }
-.prose-zet img { border-radius: 12px; max-width: 100%; }
+.prose-zet .edgeLabel span {
+  background: transparent !important;
+  color: var(--code-ink);
+}
+.prose-zet table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 0.95em;
+}
+.prose-zet th,
+.prose-zet td {
+  border-bottom: 1px solid color-mix(in oklab, var(--szark-gold) 35%, transparent);
+  padding: 0.5em 0.75em;
+  text-align: left;
+}
+.prose-zet th {
+  font-family: var(--font-serif);
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.prose-zet img {
+  border-radius: 12px;
+  max-width: 100%;
+}
 
 /* Slides — one design size (1120×630), scaled to fit by the
    component, so content never overflows or gets clipped. */
@@ -379,8 +554,12 @@
   background: var(--surface);
   overflow: hidden;
 }
-.present-slide .prose-zet a { text-decoration: none; }
-.present-slide .prose-zet a:hover { text-decoration: underline; }
+.present-slide .prose-zet a {
+  text-decoration: none;
+}
+.present-slide .prose-zet a:hover {
+  text-decoration: underline;
+}
 .present-slide {
   width: 1120px;
   height: 100%;
@@ -432,21 +611,57 @@
   line-height: 1.55;
   opacity: 1;
 }
-.present-dense-inner .prose-zet > *:first-child { margin-top: 0; }
-.present-dense-inner .prose-zet h1 { font-size: 54px; line-height: 1.05; }
-.present-dense-inner .prose-zet h2 { font-size: 38px; line-height: 1.1; }
+.present-dense-inner .prose-zet > *:first-child {
+  margin-top: 0;
+}
+.present-dense-inner .prose-zet h1 {
+  font-size: 54px;
+  line-height: 1.05;
+}
+.present-dense-inner .prose-zet h2 {
+  font-size: 38px;
+  line-height: 1.1;
+}
 /* Template card previews: miniature prose with hard overrides —
    utility variants lost to .prose-zet h1 and only the bottom
    slice of headings showed. */
-.template-preview { overflow: hidden; }
-.template-preview .prose-zet { font-size: 11px; line-height: 1.45; max-width: 100%; overflow-wrap: anywhere; }
-.template-preview .prose-zet > *:first-child { margin-top: 0 !important; }
-.template-preview .prose-zet h1 { font-size: 13px !important; line-height: 1.35 !important; margin: 0 0 4px !important; overflow-wrap: anywhere; }
-.template-preview .prose-zet h2 { font-size: 12px !important; line-height: 1.35 !important; margin: 8px 0 4px !important; }
-.template-preview .prose-zet p, .template-preview .prose-zet ul, .template-preview .prose-zet ol { margin: 4px 0 !important; }
-.template-preview .prose-zet a { overflow-wrap: anywhere; }
-.present-slide .prose-zet > *:first-child { margin-top: 0; }
-.present-slide .prose-zet > *:last-child { margin-bottom: 0; }
+.template-preview {
+  overflow: hidden;
+}
+.template-preview .prose-zet {
+  font-size: 11px;
+  line-height: 1.45;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.template-preview .prose-zet > *:first-child {
+  margin-top: 0 !important;
+}
+.template-preview .prose-zet h1 {
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  margin: 0 0 4px !important;
+  overflow-wrap: anywhere;
+}
+.template-preview .prose-zet h2 {
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  margin: 8px 0 4px !important;
+}
+.template-preview .prose-zet p,
+.template-preview .prose-zet ul,
+.template-preview .prose-zet ol {
+  margin: 4px 0 !important;
+}
+.template-preview .prose-zet a {
+  overflow-wrap: anywhere;
+}
+.present-slide .prose-zet > *:first-child {
+  margin-top: 0;
+}
+.present-slide .prose-zet > *:last-child {
+  margin-bottom: 0;
+}
 .present-slide .prose-zet h1 {
   font-size: 72px;
   line-height: 1.02;
@@ -481,8 +696,15 @@
 }
 
 @media print {
-  body { background: white; }
-  header, aside, button, .present-count { display: none !important; }
+  body {
+    background: white;
+  }
+  header,
+  aside,
+  button,
+  .present-count {
+    display: none !important;
+  }
   .present-frame {
     width: 100vw;
     height: 100vh;
@@ -496,22 +718,47 @@
 /* Round 2 — quieter chrome, visual product page */
 /* Popover/dock entrance: a soft scale from the glass. */
 @keyframes zet-pop {
-  from { opacity: 0; transform: translateY(4px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
-.zet-pop { animation: zet-pop var(--zet-dur-state) var(--zet-ease) both; transform-origin: top right; }
+.zet-pop {
+  animation: zet-pop var(--zet-dur-state) var(--zet-ease) both;
+  transform-origin: top right;
+}
 
 /* Scroll reveal on the product page (IntersectionObserver adds .zet-in). */
 .zet-reveal {
   opacity: 0;
   transform: translateY(14px);
-  transition: opacity var(--zet-dur-enter) var(--zet-ease), transform var(--zet-dur-enter) var(--zet-ease);
+  transition:
+    opacity var(--zet-dur-enter) var(--zet-ease),
+    transform var(--zet-dur-enter) var(--zet-ease);
 }
-.zet-reveal.zet-in { opacity: 1; transform: translateY(0); }
+.zet-reveal.zet-in {
+  opacity: 1;
+  transform: translateY(0);
+}
 
 /* Blinking caret in the drawn editor plate. */
-@keyframes zet-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-.zet-caret { animation: zet-blink 1.15s steps(1) infinite; }
+@keyframes zet-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.zet-caret {
+  animation: zet-blink 1.15s steps(1) infinite;
+}
 
 /* Product page scrolls without a visible bar. */
 /* Scrolled text fades at the top edge instead of cutting hard
@@ -522,14 +769,24 @@
    vanished on mobile in Split/Read/Live while Write, unmasked, was
    clean). The top fade is a sticky gradient overlay in the markup
    instead — same reading, no mask. */
-.zet-noscroll { scrollbar-width: none; }
-.zet-noscroll::-webkit-scrollbar { display: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .zet-pop, .zet-caret { animation: none; }
-  .zet-reveal { opacity: 1; transform: none; transition: none; }
+.zet-noscroll {
+  scrollbar-width: none;
+}
+.zet-noscroll::-webkit-scrollbar {
+  display: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .zet-pop,
+  .zet-caret {
+    animation: none;
+  }
+  .zet-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
 
 /* Capability strip: fade at both edges so the cut reads as scrollable. */
 /* (zet-fade-x mask removed for the same WebKit reason; unused.) */
@@ -546,47 +803,92 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
 }
-.zet-pane::-webkit-scrollbar { width: 10px; }
+.zet-pane::-webkit-scrollbar {
+  width: 10px;
+}
 .zet-pane::-webkit-scrollbar-thumb {
   background: color-mix(in oklab, var(--foreground) 18%, transparent);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-.zet-pane::-webkit-scrollbar-track { background: transparent; }
+.zet-pane::-webkit-scrollbar-track {
+  background: transparent;
+}
 
 /* Editor backdrop: colour and underline only. Font weight, style
    and family are identical to the textarea everywhere, so glyph
    advance widths can never drift from the caret. */
-.zet-source { color: transparent; caret-color: var(--color-foreground); overflow-wrap: break-word; }
+.zet-source {
+  color: transparent;
+  caret-color: var(--color-foreground);
+  overflow-wrap: break-word;
+}
 .zet-source::selection {
   background: color-mix(in oklab, var(--szark-gold) 38%, transparent);
   color: transparent;
 }
-.zet-source-backdrop { color: var(--color-foreground); overflow-wrap: break-word; }
-.zet-editor-line { transition: opacity var(--zet-dur-state) var(--zet-ease); min-height: 1.75em; }
-@media (prefers-reduced-motion: reduce) {
-  .zet-editor-line { transition: none; }
+.zet-source-backdrop {
+  color: var(--color-foreground);
+  overflow-wrap: break-word;
 }
-.zet-source-backdrop .src-h { color: var(--color-foreground); }
-.zet-source-backdrop .src-mark { color: var(--gold-text); }
-.zet-source-backdrop .src-break { color: var(--gold-text); }
-.zet-source-backdrop .src-strong { color: var(--color-foreground); }
-.zet-source-backdrop .src-em { color: color-mix(in oklab, var(--color-foreground) 88%, var(--szark-gold)); }
-.zet-source-backdrop .src-strike { color: var(--muted-foreground); text-decoration: line-through; }
+.zet-editor-line {
+  transition: opacity var(--zet-dur-state) var(--zet-ease);
+  min-height: 1.75em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zet-editor-line {
+    transition: none;
+  }
+}
+.zet-source-backdrop .src-h {
+  color: var(--color-foreground);
+}
+.zet-source-backdrop .src-mark {
+  color: var(--gold-text);
+}
+.zet-source-backdrop .src-break {
+  color: var(--gold-text);
+}
+.zet-source-backdrop .src-strong {
+  color: var(--color-foreground);
+}
+.zet-source-backdrop .src-em {
+  color: color-mix(in oklab, var(--color-foreground) 88%, var(--szark-gold));
+}
+.zet-source-backdrop .src-strike {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
 .zet-source-backdrop .src-highlight {
   background: color-mix(in oklab, var(--szark-gold) 26%, transparent);
   border-radius: 3px;
 }
 .zet-source-backdrop .src-code,
-.zet-source-backdrop .src-code-inline { color: var(--code-title); }
+.zet-source-backdrop .src-code-inline {
+  color: var(--code-title);
+}
 .zet-source-backdrop .src-link,
-.zet-source-backdrop .src-wiki { color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; }
-.zet-source-backdrop .src-image { color: var(--code-string); }
-.zet-source-backdrop .src-math { color: var(--code-number); }
-.zet-source-backdrop .src-tag { color: var(--gold-text); }
-.zet-source-backdrop .src-footnote { color: var(--muted-foreground); }
-.zet-source-backdrop .src-html { color: var(--muted-foreground); }
+.zet-source-backdrop .src-wiki {
+  color: var(--gold-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.zet-source-backdrop .src-image {
+  color: var(--code-string);
+}
+.zet-source-backdrop .src-math {
+  color: var(--code-number);
+}
+.zet-source-backdrop .src-tag {
+  color: var(--gold-text);
+}
+.zet-source-backdrop .src-footnote {
+  color: var(--muted-foreground);
+}
+.zet-source-backdrop .src-html {
+  color: var(--muted-foreground);
+}
 .zet-source-backdrop .src-style-adv {
   text-decoration: underline dotted color-mix(in oklab, var(--code-number) 75%, transparent);
   text-underline-offset: 4px;
@@ -603,7 +905,9 @@
   border-radius: 3px;
   padding: 0 0.12em;
 }
-.prose-zet a.zet-wiki { text-decoration-style: dotted; }
+.prose-zet a.zet-wiki {
+  text-decoration-style: dotted;
+}
 .prose-zet a.zet-tag {
   text-decoration: none;
   background: var(--color-muted);
@@ -612,8 +916,14 @@
   font-family: var(--font-sans);
   font-size: 0.82em;
 }
-.zet-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; margin: 1em 0; }
-.zet-table-wrap table { margin: 0; }
+.zet-table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin: 1em 0;
+}
+.zet-table-wrap table {
+  margin: 0;
+}
 .prose-zet section[data-footnotes] {
   margin-top: 2.4em;
   padding-top: 1em;
@@ -621,10 +931,22 @@
   font-size: 0.88em;
   color: var(--muted-foreground);
 }
-.prose-zet section[data-footnotes] h2 { display: none; }
-.prose-zet sup a { text-decoration: none; padding: 0 0.15em; }
-.prose-zet input[type="checkbox"] { width: 1em; height: 1em; cursor: pointer; }
-.prose-zet li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
+.prose-zet section[data-footnotes] h2 {
+  display: none;
+}
+.prose-zet sup a {
+  text-decoration: none;
+  padding: 0 0.15em;
+}
+.prose-zet input[type="checkbox"] {
+  width: 1em;
+  height: 1em;
+  cursor: pointer;
+}
+.prose-zet li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.2em;
+}
 
 /* ── Product page (/product) ───────────────────────────────────
    Pinned chapters over native document scroll, in the szark
@@ -635,15 +957,25 @@
    inert, and reduced-motion readers get the same story standing
    still. Surfaces are choreographed — ivory, sheet-white, ink —
    independent of the visitor's theme. */
-.pp-pin { position: relative; --p: 0; --travel: 0px; }
+.pp-pin {
+  position: relative;
+  --p: 0;
+  --travel: 0px;
+}
 .pp-sticky {
   position: sticky;
   top: 0;
   height: 100svh;
   overflow: clip;
 }
-.pp-live .pp-anim { will-change: transform, opacity; }
-.pp-caption { position: absolute; inset-inline: 0; top: 0; }
+.pp-live .pp-anim {
+  will-change: transform, opacity;
+}
+.pp-caption {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+}
 
 /* Type scale: few sizes, dramatic steps. Serif carries the
    claims, sans carries the support. */
@@ -651,10 +983,13 @@
   font-family: var(--font-serif);
   font-size: clamp(44px, 8.2vw, 104px);
   font-weight: 600;
-  line-height: 1.0;
+  line-height: 1;
   letter-spacing: -0.02em;
 }
-.pp-display-hero { font-size: clamp(38px, 5.4vw, 76px); letter-spacing: -0.022em; }
+.pp-display-hero {
+  font-size: clamp(38px, 5.4vw, 76px);
+  letter-spacing: -0.022em;
+}
 .pp-h2 {
   font-family: var(--font-serif);
   font-size: clamp(42px, 6vw, 84px);
@@ -662,7 +997,9 @@
   line-height: 1.02;
   letter-spacing: -0.015em;
 }
-.pp-h2-lg { font-size: clamp(44px, 6vw, 84px); }
+.pp-h2-lg {
+  font-size: clamp(44px, 6vw, 84px);
+}
 .pp-lead {
   font-size: clamp(18px, 2.1vw, 25px);
   line-height: 1.4;
@@ -694,39 +1031,65 @@
   margin-right: 0.6em;
 }
 .pp-progress {
-  position: fixed; inset-inline: 0; top: 0; height: 2px; z-index: 50;
-  transform-origin: 0 50%; transform: scaleX(var(--page-p, 0));
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  z-index: 50;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--page-p, 0));
   background: linear-gradient(90deg, var(--szark-gold), var(--gold-text));
   pointer-events: none;
 }
 .pp-subtitle {
-  display: inline-flex; align-items: center; gap: 0.6em;
-  padding: 0.45em 1em; border-radius: 999px;
-  background: rgba(16, 13, 10, 0.82); color: #f0e8d8;
-  font-size: 13px; letter-spacing: 0.01em;
-  box-shadow: 0 10px 30px -12px rgba(0,0,0,0.6);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.45em 1em;
+  border-radius: 999px;
+  background: rgba(16, 13, 10, 0.82);
+  color: #f0e8d8;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
 }
 .pp-subtitle .pp-dot {
-  width: 6px; height: 6px; border-radius: 999px; background: var(--szark-gold);
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--szark-gold);
   flex: none;
 }
 .pp-kbd-plate {
-  display: inline-flex; align-items: center; gap: 0.7em;
-  padding: 0.7em 1.1em; border-radius: 16px;
-  background: var(--surface-elevated); color: var(--foreground);
-  box-shadow: var(--shadow-pop); font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.7em 1.1em;
+  border-radius: 16px;
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  box-shadow: var(--shadow-pop);
+  font-size: 14px;
 }
 .pp-kbd-plate kbd {
-  font-family: var(--font-sans); font-size: 12px; font-weight: 600;
-  padding: 0.15em 0.5em; border-radius: 6px;
-  border: 1px solid var(--border); background: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0.15em 0.5em;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--muted);
 }
 .pp-card-num {
-  font-family: var(--font-serif); font-style: italic;
-  font-size: 15px; color: var(--gold-text);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--gold-text);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* Choreographed surfaces. The ink chapter re-points the theme
@@ -739,7 +1102,10 @@
    surface that only sets --foreground still inherits the root
    theme's --color-foreground — cream text on a cream slide in
    dark mode. Local aliases resolve against local values. */
-.pp-surface-ivory, .pp-surface-sheet, .pp-surface-ink, .pp-slide-sheet {
+.pp-surface-ivory,
+.pp-surface-sheet,
+.pp-surface-ink,
+.pp-slide-sheet {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -754,23 +1120,41 @@
   --color-accent-foreground: var(--foreground);
   --color-border: var(--border);
 }
-.pp-surface-ivory { background: var(--background); color: var(--foreground); }
-.pp-surface-sheet { background: var(--surface); color: var(--foreground); }
+.pp-surface-ivory {
+  background: var(--background);
+  color: var(--foreground);
+}
+.pp-surface-sheet {
+  background: var(--surface);
+  color: var(--foreground);
+}
 .dark .pp-surface-ivory {
-  --background: #1e1913; --foreground: #f0e8d8;
-  --surface: #2a231a; --surface-elevated: #2f281e;
-  --muted: #2b241b; --muted-foreground: #bcae97;
-  --gold-text: #d6b26e; --border: rgba(201, 164, 92, 0.24);
-  --code-bg: #262019; --code-ink: #f0e8d8;
-  background: #1e1913; color: #f0e8d8;
+  --background: #1e1913;
+  --foreground: #f0e8d8;
+  --surface: #2a231a;
+  --surface-elevated: #2f281e;
+  --muted: #2b241b;
+  --muted-foreground: #bcae97;
+  --gold-text: #d6b26e;
+  --border: rgba(201, 164, 92, 0.24);
+  --code-bg: #262019;
+  --code-ink: #f0e8d8;
+  background: #1e1913;
+  color: #f0e8d8;
 }
 .dark .pp-surface-sheet {
-  --background: #2c241a; --foreground: #f0e8d8;
-  --surface: #382f22; --surface-elevated: #3f3527;
-  --muted: #372d20; --muted-foreground: #c4b59c;
-  --gold-text: #d6b26e; --border: rgba(201, 164, 92, 0.26);
-  --code-bg: #2b241b; --code-ink: #f0e8d8;
-  background: #2c241a; color: #f0e8d8;
+  --background: #2c241a;
+  --foreground: #f0e8d8;
+  --surface: #382f22;
+  --surface-elevated: #3f3527;
+  --muted: #372d20;
+  --muted-foreground: #c4b59c;
+  --gold-text: #d6b26e;
+  --border: rgba(201, 164, 92, 0.26);
+  --code-bg: #2b241b;
+  --code-ink: #f0e8d8;
+  background: #2c241a;
+  color: #f0e8d8;
 }
 .pp-surface-ink {
   --background: #171410;
@@ -786,7 +1170,9 @@
   background: #171410;
   color: #f0e8d8;
 }
-.dark .pp-surface-ink { background: #0d0a08; }
+.dark .pp-surface-ink {
+  background: #0d0a08;
+}
 /* A slide is always a light sheet, in either visitor theme:
    ink text on paper, clearly separated from the dark stage. */
 .pp-slide-sheet {
@@ -808,23 +1194,35 @@
    first visit must never render cream slide text on the cream
    sheet while the theme settles. */
 .pp-slide-sheet .slide-layout,
-.pp-slide-sheet .present-slide { background: #fffcf5; color: #2b2620; }
+.pp-slide-sheet .present-slide {
+  background: #fffcf5;
+  color: #2b2620;
+}
 .pp-slide-sheet .prose-zet,
 .pp-slide-sheet .prose-zet h1,
 .pp-slide-sheet .prose-zet h2,
-.pp-slide-sheet .prose-zet h3 { color: #2b2620; }
-.pp-slide-sheet .prose-zet blockquote { color: rgba(43, 38, 32, 0.82); }
+.pp-slide-sheet .prose-zet h3 {
+  color: #2b2620;
+}
+.pp-slide-sheet .prose-zet blockquote {
+  color: rgba(43, 38, 32, 0.82);
+}
 /* Fit a 16:9 slide box inside whatever stage height remains:
    width follows the smaller of stage width and stage height,
    so the whole slide is always visible, never squeezed. */
-.pp-fit { container-type: size; min-height: 0; }
+.pp-fit {
+  container-type: size;
+  min-height: 0;
+}
 .pp-fit > .pp-slide-box {
   width: min(100cqw, 177.78cqh);
   aspect-ratio: 16 / 9;
   margin-inline: auto;
   position: relative;
 }
-.pp-pin[id] { scroll-margin-top: 76px; }
+.pp-pin[id] {
+  scroll-margin-top: 76px;
+}
 
 /* Plates are sheets on a surface, never framed cards: no border,
    one soft shadow, content cut by the stage edge. */
@@ -833,14 +1231,21 @@
   border-radius: 28px;
   box-shadow: 0 24px 70px -24px rgba(43, 38, 32, 0.35);
 }
-.pp-hero-plate { border-radius: 28px; min-height: 0; }
-.pp-stage-dark { background: #201b15; }
+.pp-hero-plate {
+  border-radius: 28px;
+  min-height: 0;
+}
+.pp-stage-dark {
+  background: #201b15;
+}
 
 @media (prefers-reduced-motion: reduce) {
   /* The same story, standing still: no pinning, no travel, every
      caption readable, the horizontal sequence becomes a native
      sideways scroll the reader controls. */
-  .pp-pin { height: auto !important; }
+  .pp-pin {
+    height: auto !important;
+  }
   .pp-sticky {
     position: relative;
     height: auto;
@@ -848,19 +1253,43 @@
     overflow: visible;
     padding-block: 4.5rem;
   }
-  .pp-anim { transform: none !important; opacity: 1 !important; }
-  .pp-caption { position: relative; margin-top: 1rem; }
-  .pp-hscroll { overflow-x: auto; overscroll-behavior-x: contain; }
-  .pp-hero-plate { min-height: 62svh; }
-  .pp-progress { display: none; }
+  .pp-anim {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .pp-caption {
+    position: relative;
+    margin-top: 1rem;
+  }
+  .pp-hscroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .pp-hero-plate {
+    min-height: 62svh;
+  }
+  .pp-progress {
+    display: none;
+  }
   /* Staged sheets grow with their content standing still —
      fixed svh heights would clip the library story. */
-  .pp-lib-sheet { height: auto !important; min-height: 16rem; }
+  .pp-lib-sheet {
+    height: auto !important;
+    min-height: 16rem;
+  }
   /* Standing still, stages grow with content: no size container. */
-  .pp-fit { container-type: normal; }
-  .pp-fit > .pp-slide-box { width: 100%; }
-  .pp-lib-sheet > .pp-anim { position: relative !important; }
-  .pp-lib-sheet > .pp-anim + .pp-anim { margin-top: 1.5rem; }
+  .pp-fit {
+    container-type: normal;
+  }
+  .pp-fit > .pp-slide-box {
+    width: 100%;
+  }
+  .pp-lib-sheet > .pp-anim {
+    position: relative !important;
+  }
+  .pp-lib-sheet > .pp-anim + .pp-anim {
+    margin-top: 1.5rem;
+  }
 }
 
 /* ── Images: figure, caption, selection, missing ─────────────── */
@@ -886,7 +1315,9 @@
   color: var(--muted-foreground);
   text-align: center;
 }
-.prose-zet img { image-orientation: from-image; }
+.prose-zet img {
+  image-orientation: from-image;
+}
 /* Unknown dimensions: a fixed 3/2 plate, image contained whole.
    The figure carries the width; the plate fills it, exactly like
    the img rule above, so width= never shrinks twice. The box is
@@ -898,7 +1329,9 @@
 .prose-zet p.zet-figure .zet-img-missing {
   width: 100% !important;
 }
-.zet-img-plate img { border-radius: 0; }
+.zet-img-plate img {
+  border-radius: 0;
+}
 /* Cold image, first paint only: a calm, exactly proportioned
    surface. No pulse — pulsing is flicker with a name. The broken
    -image glyph and alt text stay invisible inside the box. */
@@ -910,8 +1343,13 @@
   color: transparent;
   font-size: 0;
 }
-.zet-img-selectable { cursor: pointer; }
-.zet-img-selectable:hover { outline: 2px solid color-mix(in oklab, var(--szark-gold) 55%, transparent); outline-offset: 3px; }
+.zet-img-selectable {
+  cursor: pointer;
+}
+.zet-img-selectable:hover {
+  outline: 2px solid color-mix(in oklab, var(--szark-gold) 55%, transparent);
+  outline-offset: 3px;
+}
 .zet-img-missing {
   display: flex;
   align-items: center;
@@ -947,20 +1385,46 @@
   max-width: none;
   text-align: left;
 }
-.slide-layout .prose-zet > *:first-child { margin-top: 0; }
-.slide-layout .prose-zet > *:last-child { margin-bottom: 0; }
-.slide-layout .prose-zet h1 { font-size: 2.65em; line-height: 1.02; }
-.slide-layout .prose-zet h2 { font-size: 1.7em; line-height: 1.08; }
-.slide-layout .prose-zet h3 { font-size: 1.25em; line-height: 1.15; }
-.slide-layout .prose-zet pre { font-size: 0.62em; }
-.slide-layout .prose-zet table { font-size: 0.82em; }
+.slide-layout .prose-zet > *:first-child {
+  margin-top: 0;
+}
+.slide-layout .prose-zet > *:last-child {
+  margin-bottom: 0;
+}
+.slide-layout .prose-zet h1 {
+  font-size: 2.65em;
+  line-height: 1.02;
+}
+.slide-layout .prose-zet h2 {
+  font-size: 1.7em;
+  line-height: 1.08;
+}
+.slide-layout .prose-zet h3 {
+  font-size: 1.25em;
+  line-height: 1.15;
+}
+.slide-layout .prose-zet pre {
+  font-size: 0.62em;
+}
+.slide-layout .prose-zet table {
+  font-size: 0.82em;
+}
 .slide-layout .prose-zet ul,
-.slide-layout .prose-zet ol { width: auto; margin-inline: 0; }
-.slide-zone-title { margin-bottom: 0.9em; }
+.slide-layout .prose-zet ol {
+  width: auto;
+  margin-inline: 0;
+}
+.slide-zone-title {
+  margin-bottom: 0.9em;
+}
 .slide-zone-title .prose-zet h1,
-.slide-zone-title .prose-zet h2 { margin: 0; }
+.slide-zone-title .prose-zet h2 {
+  margin: 0;
+}
 
-.slide-blank { padding: 0; }
+.slide-blank {
+  padding: 0;
+}
 .slide-title {
   display: flex;
   flex-direction: column;
@@ -968,16 +1432,35 @@
   justify-content: center;
   text-align: center;
 }
-.slide-title .prose-zet { text-align: center; }
-.slide-title .prose-zet h1 { font-size: 72px; }
-.slide-subtitle { margin-top: 0.6em; color: var(--muted-foreground); }
-.slide-subtitle .prose-zet { text-align: center; }
+.slide-title .prose-zet {
+  text-align: center;
+}
+.slide-title .prose-zet h1 {
+  font-size: 72px;
+}
+.slide-subtitle {
+  margin-top: 0.6em;
+  color: var(--muted-foreground);
+}
+.slide-subtitle .prose-zet {
+  text-align: center;
+}
 
-.slide-image-full { position: relative; padding: 0; }
-.slide-image-full-img { position: absolute; inset: 0; }
+.slide-image-full {
+  position: relative;
+  padding: 0;
+}
+.slide-image-full-img {
+  position: absolute;
+  inset: 0;
+}
 .slide-image-full-img .prose-zet,
 .slide-image-full-img figure,
-.slide-image-full-img p { height: 100%; margin: 0; max-width: none; }
+.slide-image-full-img p {
+  height: 100%;
+  margin: 0;
+  max-width: none;
+}
 .slide-image-full-img img {
   width: 100%;
   height: 100%;
@@ -985,7 +1468,9 @@
   border-radius: 0;
   display: block;
 }
-.slide-image-full-img figcaption { display: none; }
+.slide-image-full-img figcaption {
+  display: none;
+}
 /* Full-bleed is the one deliberate crop: an unknown-ratio plate
    fills the slide instead of holding 3/2 inside it. */
 .slide-image-full-img .zet-img-plate {
@@ -996,7 +1481,9 @@
   aspect-ratio: auto !important;
   border-radius: 0 !important;
 }
-.slide-image-full-img .zet-img-plate img { object-fit: cover !important; }
+.slide-image-full-img .zet-img-plate img {
+  object-fit: cover !important;
+}
 .slide-image-full-scrim {
   position: absolute;
   inset-inline: 0;
@@ -1011,10 +1498,15 @@
   bottom: 56px;
   color: #f7f2e9;
 }
-.slide-image-full-overlay .prose-zet { color: #f7f2e9; }
+.slide-image-full-overlay .prose-zet {
+  color: #f7f2e9;
+}
 .slide-image-full-overlay .prose-zet h1,
 .slide-image-full-overlay .prose-zet h2,
-.slide-image-full-overlay .prose-zet h3 { color: #f7f2e9; margin-bottom: 0.25em; }
+.slide-image-full-overlay .prose-zet h3 {
+  color: #f7f2e9;
+  margin-bottom: 0.25em;
+}
 
 .slide-split {
   display: grid;
@@ -1022,11 +1514,19 @@
   gap: 48px;
   align-items: center;
 }
-.slide-split-text { min-width: 0; }
-.slide-split-image { margin: 0; min-width: 0; }
+.slide-split-text {
+  min-width: 0;
+}
+.slide-split-image {
+  margin: 0;
+  min-width: 0;
+}
 .slide-split-image .prose-zet,
 .slide-split-image figure,
-.slide-split-image p { margin: 0; max-width: none; }
+.slide-split-image p {
+  margin: 0;
+  max-width: none;
+}
 .slide-split-image img {
   width: 100%;
   max-height: 502px;
@@ -1035,7 +1535,10 @@
   display: block;
   background: color-mix(in oklab, var(--muted) 55%, transparent);
 }
-.slide-split-image .zet-img-plate { width: 100% !important; border-radius: 18px !important; }
+.slide-split-image .zet-img-plate {
+  width: 100% !important;
+  border-radius: 18px !important;
+}
 .slide-split-image figcaption {
   margin-top: 14px;
   font-family: var(--font-sans);
@@ -1045,9 +1548,14 @@
 }
 /* The caption also renders inside the markdown figure; the split
    zone shows it once, under the image. */
-.slide-split-image .prose-zet figcaption { display: none; }
+.slide-split-image .prose-zet figcaption {
+  display: none;
+}
 
-.slide-two-column { display: flex; flex-direction: column; }
+.slide-two-column {
+  display: flex;
+  flex-direction: column;
+}
 .slide-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1056,7 +1564,9 @@
   min-height: 0;
   align-content: start;
 }
-.slide-column { min-width: 0; }
+.slide-column {
+  min-width: 0;
+}
 
 .slide-quote {
   display: flex;
@@ -1088,16 +1598,31 @@
   font-style: normal;
   color: var(--color-foreground);
 }
-.slide-quote-body .prose-zet p { color: var(--muted-foreground); font-size: 0.78em; }
+.slide-quote-body .prose-zet p {
+  color: var(--muted-foreground);
+  font-size: 0.78em;
+}
 
-.slide-code .slide-zone-body .prose-zet pre { font-size: 0.66em; }
-.slide-code .slide-zone-body .prose-zet .katex-display { font-size: 1.5em; }
-.slide-table .slide-zone-body .prose-zet table { width: 100%; }
-.slide-list .slide-zone-body .prose-zet li { margin: 0.42em 0; }
-.slide-title-text .slide-zone-body { max-width: 860px; }
+.slide-code .slide-zone-body .prose-zet pre {
+  font-size: 0.66em;
+}
+.slide-code .slide-zone-body .prose-zet .katex-display {
+  font-size: 1.5em;
+}
+.slide-table .slide-zone-body .prose-zet table {
+  width: 100%;
+}
+.slide-list .slide-zone-body .prose-zet li {
+  margin: 0.42em 0;
+}
+.slide-title-text .slide-zone-body {
+  max-width: 860px;
+}
 
 /* Charts: gold bars on paper, ink labels. */
-.zet-chart { margin: 0; }
+.zet-chart {
+  margin: 0;
+}
 .zet-chart-title {
   font-family: var(--font-sans);
   font-size: 13px;
@@ -1106,17 +1631,36 @@
   margin-bottom: 10px;
   text-align: left;
 }
-.zet-chart-label { font-family: var(--font-serif); font-size: 16px; fill: var(--color-foreground); }
-.zet-chart-value { font-family: var(--font-sans); font-size: 14px; fill: var(--muted-foreground); }
-.zet-chart-bar { fill: var(--szark-gold); }
-.zet-chart-bar-neg { fill: var(--code-number); }
-.slide-chart .zet-chart-label { font-size: 19px; }
-.slide-chart .zet-chart-value { font-size: 16px; }
-.slide-chart .zet-chart-title { font-size: 16px; }
+.zet-chart-label {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  fill: var(--color-foreground);
+}
+.zet-chart-value {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  fill: var(--muted-foreground);
+}
+.zet-chart-bar {
+  fill: var(--szark-gold);
+}
+.zet-chart-bar-neg {
+  fill: var(--code-number);
+}
+.slide-chart .zet-chart-label {
+  font-size: 19px;
+}
+.slide-chart .zet-chart-value {
+  font-size: 16px;
+}
+.slide-chart .zet-chart-title {
+  font-size: 16px;
+}
 
 /* Slide themes — one tap, same words. The theme re-points the
    surface variables inside the stage frame only. */
-.slide-theme-paper { }
+.slide-theme-paper {
+}
 .slide-theme-evening {
   --color-background: #171410;
   --color-foreground: #f0e8d8;

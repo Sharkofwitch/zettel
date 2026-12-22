@@ -10,11 +10,7 @@ import {
   type JSX,
   type MouseEventHandler,
 } from "react";
-import ReactMarkdown, {
-  type Components,
-  type ExtraProps,
-  type Options,
-} from "react-markdown";
+import ReactMarkdown, { type Components, type ExtraProps, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkBreaks from "remark-breaks";
@@ -62,9 +58,7 @@ function stripComments(source: string): string {
         : part
             .split(/(`[^`\n]*`)/g)
             .map((seg, j) =>
-              j % 2 === 1
-                ? seg
-                : seg.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " ")),
+              j % 2 === 1 ? seg : seg.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " ")),
             )
             .join(""),
     )
@@ -79,9 +73,7 @@ function padEmptyTasks(source: string): string {
   const parts = source.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/g);
   return parts
     .map((part, i) =>
-      i % 2 === 1
-        ? part
-        : part.replace(/^(\s*[-*+]\s+\[[ xX]\])[ \t]*$/gm, "$1\u00a0"),
+      i % 2 === 1 ? part : part.replace(/^(\s*[-*+]\s+\[[ xX]\])[ \t]*$/gm, "$1\u00a0"),
     )
     .join("");
 }
@@ -102,8 +94,10 @@ function linkifySource(source: string): string {
         .map((seg, j) => {
           if (j % 2 === 1) return seg;
           return seg
-            .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, target, label) =>
-              `[${label || target}](#wiki:${encodeURIComponent(String(target).trim())})`,
+            .replace(
+              /\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g,
+              (_m, target, label) =>
+                `[${label || target}](#wiki:${encodeURIComponent(String(target).trim())})`,
             )
             .replace(/(?<![\w#[(/])#([A-Za-z][\w/-]*)/g, (_m, tag) => {
               const key = String(tag).toLowerCase();
@@ -138,7 +132,11 @@ function remarkMark() {
       if (node.type === "code" || node.type === "inlineCode") return;
       const out: MdNode[] = [];
       for (const child of node.children) {
-        if (child.type === "text" && typeof child.value === "string" && child.value.includes("==")) {
+        if (
+          child.type === "text" &&
+          typeof child.value === "string" &&
+          child.value.includes("==")
+        ) {
           const pieces = child.value.split(/==([^=\n]+)==/g);
           pieces.forEach((piece: string, i: number) => {
             if (!piece) return;
@@ -205,8 +203,7 @@ function remarkImageAttrs() {
 
 /** Props react-markdown hands a component for `Tag`: the element's
  *  own attributes plus the hast node it came from. */
-type MdProps<Tag extends keyof JSX.IntrinsicElements> = JSX.IntrinsicElements[Tag] &
-  ExtraProps;
+type MdProps<Tag extends keyof JSX.IntrinsicElements> = JSX.IntrinsicElements[Tag] & ExtraProps;
 
 type PluginList = NonNullable<Options["remarkPlugins"]>;
 
@@ -233,7 +230,9 @@ function readPreNode(node: ExtraProps["node"]): { lang?: string; code: string } 
 
 function InlineCode({ children, className }: MdProps<"code">) {
   return (
-    <code className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}>
+    <code
+      className={`whitespace-nowrap rounded-md border border-border/60 bg-muted/70 px-1.5 py-[1px] font-mono text-[0.88em] text-foreground/90 ${className ?? ""}`}
+    >
       {children}
     </code>
   );

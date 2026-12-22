@@ -123,7 +123,8 @@ export function ExportPanel(p: Props) {
   const previewHtmlRef = useRef(p.previewHtml);
   useEffect(() => {
     let cancelled = false;
-    previewHtmlRef.current()
+    previewHtmlRef
+      .current()
       .then((html) => {
         if (!cancelled) setPreview(html);
       })

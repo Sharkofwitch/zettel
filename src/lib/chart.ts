@@ -7,7 +7,10 @@ export type ChartRow = { label: string; value: number };
 export type ChartData = { title?: string; rows: ChartRow[] };
 
 function parseNumber(raw: string): number | null {
-  const cleaned = raw.trim().replace(/[%€$£\s]/g, "").replace(",", ".");
+  const cleaned = raw
+    .trim()
+    .replace(/[%€$£\s]/g, "")
+    .replace(",", ".");
   if (!cleaned) return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
@@ -17,7 +20,10 @@ function parseNumber(raw: string): number | null {
  *  (non-numeric value) names the series. Returns null when the
  *  data is not honestly chartable — callers show the source. */
 export function parseChartData(text: string): ChartData | null {
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.length < 2) return null;
   const rows: ChartRow[] = [];
   let title: string | undefined;
