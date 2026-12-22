@@ -14,6 +14,7 @@ import {
 } from "./image-syntax";
 import { classifySlide, layoutCandidates } from "./slide-layout";
 import {
+  chunkDraftSync,
   findBlockOffset,
   replaceSlideChunk,
   setChunkLayout,
@@ -269,6 +270,37 @@ describe("slide source chunks", () => {
     const tNext = replaceSlideChunk(titles, 0, "# Opening\n\nSay it louder.");
     expect(slideSourceChunks(tNext)).toHaveLength(2);
     expect(tNext.endsWith("## Second\n\nAnd this.\n")).toBe(true);
+  });
+
+  // Regression: appending a bullet after a select-all replace
+  // stored "-Delta appended point" — the space after the dash was
+  // eaten when the draft synced against a trimmed chunk variant.
+  // Typing char by char (including the trailing-space moment)
+  // must preserve exact user text; only the separator guard may
+  // add blank lines after the chunk.
+  test("char-by-char typing preserves the space after a bullet dash", () => {
+    let source =
+      "# One\n\nFirst.\n\n---\n\n## Two\n\n- alpha\n- beta\n\n---\n\n## Three\n\nThird.\n";
+    const target = "## Two, rewritten\n\n- only point\n- Delta appended point";
+    let draft = "";
+    for (const ch of target) {
+      draft += ch;
+      source = replaceSlideChunk(source, 1, draft);
+      const chunk = slideSourceChunks(source)[1];
+      // Draft-sync decision at every keystroke: the echo of own
+      // typing (guard blank lines, trailing space) never replaces
+      // the draft.
+      expect(chunkDraftSync(draft, chunk.raw, chunk.raw)).toBe(false);
+      expect(chunkDraftSync(draft, chunk.raw.trimEnd(), null)).toBe(false);
+      expect(chunk.raw.startsWith(draft)).toBe(true);
+    }
+    expect(source).toContain("- Delta appended point");
+    expect(source).not.toContain("-Delta");
+    expect(slideSourceChunks(source)).toHaveLength(3);
+    // A genuine outside change still syncs.
+    expect(chunkDraftSync(draft, "## Other\n\nChanged.\n\n", null)).toBe(true);
+    expect(chunkDraftSync("- Delta", "- Delta\n\n", null)).toBe(false);
+    expect(chunkDraftSync("- ", "-\n\n", null)).toBe(false);
   });
 
   test("slideIndexAtOffset finds the first inserted starter slide", () => {
