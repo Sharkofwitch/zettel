@@ -20,7 +20,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 // model are untouched: this page only reads the theme key and
 // writes the welcomed flag, exactly as before.
 
-const BUILD = "2026-12-22-r6-mobile";
+const BUILD = "2026-12-22-r7-scene03";
 
 type Caption = {
   kick: string;
@@ -156,12 +156,15 @@ const MODES = [
     head: "One paragraph, lit.",
     body: (
       <>
-        <span className="pf-faded">The previous thought steps back.</span>
+        <span className="pf-faded pf-long">The previous thought steps back.</span>
+        <span className="pf-faded pf-short">Earlier thoughts step back.</span>
         <br />
         <span className="pf-lit">This sentence carries everything right now.</span> The rest waits
-        patiently at the edge.
+        <span className="pf-long"> patiently at the edge.</span>
+        <span className="pf-short">.</span>
         <br />
-        <span className="pf-faded">And the next one comes when it is its turn.</span>
+        <span className="pf-faded pf-long">And the next one comes when it is its turn.</span>
+        <span className="pf-faded pf-short">The next one waits.</span>
       </>
     ),
   },
@@ -528,7 +531,10 @@ const CSS = `
 .pf-mode-layer .pf-mlab{font-family:var(--pf-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#a87f24;margin-bottom:16px}
 .pf-mode-layer h3{font-family:var(--pf-serif);font-size:29px;margin:0 0 14px;line-height:1.1}
 .pf-mode-layer p{font-size:15px;line-height:1.65;color:#574d3d}
-.pf-lit{background:linear-gradient(transparent 62%,rgba(201,162,74,.35) 62%);color:#1c1914}
+.pf-lit{background:rgba(201,162,74,.20);box-shadow:inset 0 -2px 0 rgba(168,127,36,.65);
+  border-radius:3px;padding:0 .12em;color:#1c1914;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone}
+.pf-short{display:none}
 .pf-faded{opacity:.28}
 .pf-orbit-card .pf-plane-label,.pf-learn-card .pf-plane-label,.pf-export-plane .pf-plane-label,.pf-form-layer .pf-plane-label,.pf-mode-layer .pf-plane-label,.pf-palette .pf-plane-label{top:10px;left:14px}
 .pf-orbit-card{position:absolute;width:214px;border-radius:14px;padding:18px 20px;opacity:0;will-change:transform,opacity;z-index:24}
@@ -669,11 +675,16 @@ const CSS = `
   .pf-thumb ul{padding-left:15px;margin-top:4px}
   .pf-thumb .pf-note{font-size:10px;margin-top:7px}
   .pf-thumb.pf-small{padding:12px 14px}.pf-thumb.pf-small h3{font-size:15px}
-  .pf-mode-layer{width:calc(50% - 11px);height:calc((100% - 72px)/2);margin:0;padding:16px}
-  .pf-mode-layer .pf-mlab{font-size:10px;margin-bottom:8px}
-  .pf-mode-layer h3{font-size:20px;margin-bottom:8px}
-  .pf-mode-layer p{font-size:12.5px;line-height:1.5;margin:0}
-  .pf-palette{width:calc(100% - 24px);height:54px;padding:10px 16px;display:flex;align-items:center;gap:12px}
+  .pf-long{display:none}
+  .pf-short{display:inline}
+  .pf-caption{padding-left:3px}
+  .pf-mode-layer{width:calc(50% - 11px);margin:0;padding:14px}
+  .pf-mode-layer[data-mode="0"],.pf-mode-layer[data-mode="1"]{height:calc((100% - 60px)*.55)}
+  .pf-mode-layer[data-mode="2"],.pf-mode-layer[data-mode="3"]{height:calc((100% - 60px)*.45 - 10px)}
+  .pf-mode-layer .pf-mlab{font-size:10px;margin-bottom:6px}
+  .pf-mode-layer h3{font-size:17px;margin-bottom:6px}
+  .pf-mode-layer p{font-size:11px;line-height:1.42;margin:0}
+  .pf-palette{width:calc(100% - 24px);height:48px;padding:8px 16px;display:flex;align-items:center;gap:12px}
   .pf-palette h4{font-size:17px;margin:0;white-space:nowrap}
   .pf-palette .pf-sub{margin:0;font-size:11.5px;line-height:1.35}
   .pf-palette .pf-grp,.pf-palette .pf-row{display:none}
@@ -724,8 +735,9 @@ const CSS = `
   .pf-src{padding-top:12px;font-size:12px;line-height:1.6}
   .pf-src .pf-ln:nth-child(2){display:none}
   .pf-out{padding:10px}.pf-thumb{padding:10px 12px}.pf-thumb .pf-note{display:none}
-  .pf-mode-layer{padding:13px}.pf-mode-layer h3{font-size:18px}
-  .pf-mode-layer p{font-size:11.5px;line-height:1.42}
+  .pf-mode-layer{padding:11px}.pf-mode-layer h3{font-size:15.5px}
+  .pf-mode-layer .pf-mlab{margin-bottom:5px}
+  .pf-mode-layer p{font-size:10.5px;line-height:1.38}
   .pf-orbit-card{padding:13px}.pf-orbit-card h4{font-size:16px}.pf-orbit-card p{font-size:11px}
   .pf-present .pf-slide{top:36px;bottom:104px;padding:18px}
   .pf-present .pf-slide h3{font-size:26px}.pf-present .pf-slide li{font-size:14px}
@@ -973,7 +985,7 @@ export function ProductPage() {
         palette.style.left = "50%";
         palette.style.top = "50%";
         if (narrow) {
-          place(palette, 0, worldH / 2 - 27, 80, 0, 0, 0, 1, smoothBell(s, 2, 0.55));
+          place(palette, 0, worldH / 2 - 24, 80, 0, 0, 0, 1, smoothBell(s, 2, 0.55));
         } else {
           place(palette, 402 * spread, 196, 150, -4, -14, 1, 0.72, smoothBell(s, 2, 0.55));
         }
@@ -985,9 +997,12 @@ export function ProductPage() {
         const o = smoothBell(s, 2, 0.64);
         const enter = seg(s, 1.42 + i * 0.07, 1.78 + i * 0.07) * (1 - seg(s, 2.45, 2.85));
         if (narrow) {
-          const cardH = (worldH - 72) / 2;
+          // WRITE/SPLIT carry more copy than READ/EDIT, so the top
+          // row is taller; heights mirror the mobile CSS exactly.
+          const topH = (worldH - 60) * 0.55;
+          const botH = (worldH - 60) * 0.45 - 10;
           const gx = (i % 2 === 0 ? -gridX : gridX) * o;
-          const gy = -worldH / 2 + cardH / 2 + Math.floor(i / 2) * (cardH + 10);
+          const gy = i < 2 ? -worldH / 2 + topH / 2 : -worldH / 2 + topH + 10 + botH / 2;
           m.style.left = "50%";
           m.style.top = "50%";
           m.style.transform =
