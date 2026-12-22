@@ -864,7 +864,7 @@ export function ProductPage() {
       const modeY = [-58, 42, -38, 58];
       modes.forEach((m, i) => {
         const o = smoothBell(s, 2, 0.64);
-        const enter = seg(s, 1.55 + i * 0.09, 1.95 + i * 0.09) * (1 - seg(s, 2.45, 2.85));
+        const enter = seg(s, 1.42 + i * 0.07, 1.78 + i * 0.07) * (1 - seg(s, 2.45, 2.85));
         m.style.transform =
           `translate3d(${modeX[i] * spread * o}px,${modeY[i] * o + (1 - enter) * 70}px,${(i === 1 ? 90 : 20) * o}px) ` +
           `rotateY(${(i - 1.5) * 7 * o}deg) rotateX(${-3 * o}deg) scale(${i === 1 ? 0.98 : 0.88})`;
@@ -929,7 +929,7 @@ export function ProductPage() {
       const formY = [52, -92, 52];
       forms.forEach((f, i) => {
         const fan = i - 1;
-        const enter = seg(s, 4.55 + i * 0.1, 4.95 + i * 0.1) * (1 - seg(s, 5.45, 5.85));
+        const enter = seg(s, 4.42 + i * 0.08, 4.78 + i * 0.08) * (1 - seg(s, 5.45, 5.85));
         f.style.left = "50%";
         f.style.top = "50%";
         place(
@@ -948,7 +948,7 @@ export function ProductPage() {
       const learnO = smoothBell(s, 6, 0.66);
       learns.forEach((card, i) => {
         const t = i / (learns.length - 1) - 0.5;
-        const enter = seg(s, 5.55 + i * 0.05, 5.95 + i * 0.05) * (1 - seg(s, 6.45, 6.85));
+        const enter = seg(s, 5.38 + i * 0.04, 5.72 + i * 0.04) * (1 - seg(s, 6.45, 6.85));
         card.style.left = "50%";
         card.style.top = "50%";
         place(
@@ -970,7 +970,7 @@ export function ProductPage() {
       const expO = smoothBell(s, 7, 0.66);
       exports_.forEach((pl, i) => {
         const t = i / (exports_.length - 1) - 0.5;
-        const fly = seg(s, 6.55 + i * 0.06, 7.0 + i * 0.06) * (1 - seg(s, 7.5, 7.9));
+        const fly = seg(s, 6.3 + i * 0.04, 6.64 + i * 0.04) * (1 - seg(s, 7.5, 7.9));
         pl.style.left = "50%";
         pl.style.top = "50%";
         place(
