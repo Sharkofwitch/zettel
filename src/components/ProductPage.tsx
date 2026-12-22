@@ -572,7 +572,7 @@ const CSS = `
 .pf-learn-card p{font-size:12.5px;line-height:1.55;color:#766b59;margin:0}
 .pf-learn-card .pf-mini{margin-top:auto;font-family:var(--pf-mono);font-size:11px;line-height:1.75;color:#574d3d;
   border-top:1px solid #ddd0b6;padding-top:10px;white-space:pre-line}
-.pf-export-plane{position:absolute;width:176px;height:248px;border-radius:14px;padding:50px 20px 20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
+.pf-export-plane{position:absolute;width:162px;height:248px;border-radius:14px;padding:50px 20px 20px;opacity:0;will-change:transform,opacity;z-index:25;display:flex;flex-direction:column}
 .pf-export-plane .pf-fmt{font-family:var(--pf-serif);font-size:31px;font-weight:700}
 .pf-export-plane .pf-fmt i{color:#a87f24;font-style:italic}
 .pf-export-plane p{font-size:12.5px;line-height:1.55;color:#766b59}
@@ -975,12 +975,12 @@ export function ProductPage() {
         pl.style.top = "50%";
         place(
           pl,
-          t * 944 * spread * ease(fly),
-          (-Math.cos(t * Math.PI) * 105 + 52) * ease(fly),
-          (90 - Math.abs(t) * 150) * ease(fly),
-          -8,
-          t * 32,
-          t * 6,
+          t * 986 * spread * ease(fly),
+          (-Math.cos(t * Math.PI) * 58 + 30) * ease(fly),
+          (46 - Math.abs(t) * 52) * ease(fly),
+          -6,
+          t * 18,
+          t * 3,
           0.96,
           Math.min(expO, fly),
         );
