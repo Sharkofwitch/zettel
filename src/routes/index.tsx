@@ -2968,6 +2968,7 @@ ${EXPORT_HEAD}
               onClick={() => setLibraryOpen((v) => !v)}
               title={`Library (${shortcutKeys("library")})`}
               aria-label="Toggle library"
+              aria-expanded={libraryOpen}
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full zet-trans hover:bg-muted ${
                 libraryOpen ? "bg-muted text-foreground" : "text-muted-foreground"
               }`}
@@ -2980,7 +2981,8 @@ ${EXPORT_HEAD}
                 void navigate({ to: "/product" });
               }}
               className="hidden shrink-0 font-serif text-[17px] font-semibold tracking-tight zet-trans hover:text-primary min-[430px]:block"
-              title="zettel product page"
+              title="Product page"
+              aria-label="Open the zettel product page"
             >
               zettel
             </button>
@@ -2994,12 +2996,20 @@ ${EXPORT_HEAD}
               placeholder="untitled.md"
             />
             <div
+              role="group"
+              aria-label="View"
               className="mx-auto hidden items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px] sm:flex"
             >
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                  title={
+                    m === "live"
+                      ? `Live — tap a paragraph to edit it in place (${shortcutKeys("cycleMode")} cycles views)`
+                      : `${m[0].toUpperCase()}${m.slice(1)} view (${shortcutKeys("cycleMode")} cycles views)`
+                  }
                   className={`rounded-full px-3 py-1 capitalize zet-trans ${
                     mode === m
                       ? "bg-background text-foreground shadow-soft"
@@ -3061,12 +3071,20 @@ ${EXPORT_HEAD}
               {noteTitle(active ?? { name: filename, text })}
             </span>
             <div
+              role="group"
+              aria-label="View"
               className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted/60 p-0.5 text-[12px]"
             >
               {(["write", "split", "read", "live"] as Mode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                  title={
+                    m === "live"
+                      ? "Live — tap a paragraph to edit it in place"
+                      : `${m[0].toUpperCase()}${m.slice(1)} view`
+                  }
                   className={`rounded-full px-3 py-1 capitalize zet-trans ${
                     mode === m
                       ? "bg-background text-foreground shadow-soft"
@@ -3298,7 +3316,7 @@ ${EXPORT_HEAD}
                 onClick={() => snapshot("manual")}
                 className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background"
               >
-                + Snapshot
+                Snapshot now
               </button>
             </div>
             {versions.length === 0 ? (
@@ -3334,6 +3352,8 @@ ${EXPORT_HEAD}
                           if (window.confirm("Delete this snapshot?"))
                           setVersions((p) => p.filter((x) => x.id !== v.id));
                         }}
+                        aria-label="Delete snapshot"
+                        title="Delete snapshot"
                         className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-destructive"
                       >
                         ✕
@@ -3493,6 +3513,8 @@ ${EXPORT_HEAD}
                 setMenu(menu === "insert" ? null : "insert");
               }}
               title="Insert table, image, code, math…"
+              aria-haspopup="menu"
+              aria-expanded={menu === "insert"}
               className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 zet-trans ${
                 menu === "insert"
                   ? "bg-muted text-foreground"
@@ -4270,8 +4292,8 @@ function QuickOpen({ notes, activeId, onClose, onOpenNote, onCommand }: {
     { id: "present", label: "Present as slides", hint: "F5" },
     { id: "focus", label: "Focus mode", hint: shortcutKeys("focus") },
     { id: "typewriter", label: "Typewriter mode", hint: shortcutKeys("typewriter") },
-    { id: "search", label: "Search & replace", hint: shortcutKeys("search") },
-    { id: "share", label: "Copy share link", hint: "" },
+    { id: "search", label: "Search & replace…", hint: shortcutKeys("search") },
+    { id: "share", label: "Share link…", hint: "" },
     { id: "export", label: "Export…", hint: "" },
     { id: "snapshot", label: "Snapshot now", hint: shortcutKeys("snapshot") },
     { id: "templates", label: "Templates…", hint: "" },
