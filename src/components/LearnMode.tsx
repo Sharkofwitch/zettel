@@ -135,8 +135,7 @@ const CARDS: LearnCard[] = [
     group: "presenting",
     title: "Slides",
     command: "---",
-    snippet:
-      "# Opening\n\nOne idea per slide.\n\n---\n\n# Next slide\n\nAnother idea.",
+    snippet: "# Opening\n\nOne idea per slide.\n\n---\n\n# Next slide\n\nAnother idea.",
     note: "Rule between sections becomes a slide break.",
     tags: ["present"],
   },
@@ -144,8 +143,7 @@ const CARDS: LearnCard[] = [
     group: "presenting",
     title: "Speaker emphasis",
     command: "==mark==",
-    snippet:
-      "The point you want to **emphasise** can be ==highlighted== on stage.",
+    snippet: "The point you want to **emphasise** can be ==highlighted== on stage.",
     note: "Use sparingly for the punchline.",
     tags: ["present"],
   },
@@ -167,8 +165,7 @@ const USE_CASES: UseCase[] = [
   {
     id: "lecture-notes",
     title: "Lecture notes",
-    outcome:
-      "Capture the argument while it is fresh, then turn gaps into questions.",
+    outcome: "Capture the argument while it is fresh, then turn gaps into questions.",
     steps: [
       "Write the main claim of each section as a heading.",
       "Add one concrete example under every new concept.",
@@ -511,9 +508,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
   const [q, setQ] = useState("");
   const [learned, setLearned] = useState<Set<string>>(() => {
     try {
-      return new Set(
-        JSON.parse(localStorage.getItem("zet.tel:learned") ?? "[]"),
-      );
+      return new Set(JSON.parse(localStorage.getItem("zet.tel:learned") ?? "[]"));
     } catch {
       return new Set();
     }
@@ -573,9 +568,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
       <header className="sticky top-0 z-10 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold tracking-tight">
-              Learn zettel
-            </div>
+            <div className="text-sm font-semibold tracking-tight">Learn zettel</div>
             <div className="text-[11px] text-muted-foreground">
               Markdown, diagrams, math, code, images and presentations
             </div>
@@ -611,13 +604,11 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
               Interactive guide
             </p>
             <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">
-              See the command, the markdown, and the rendered result — all at
-              once.
+              See the command, the markdown, and the rendered result — all at once.
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-              Start from a purpose below and insert a ready-made starter, pick a
-              card to copy it straight into your page, or open one of the guides
-              for a full walk-through.
+              Start from a purpose below and insert a ready-made starter, pick a card to copy it
+              straight into your page, or open one of the guides for a full walk-through.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <button
@@ -673,16 +664,13 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
                 <p className="mb-1 text-xs font-medium uppercase tracking-[0.16em] text-primary">
                   Guides by purpose
                 </p>
-                <h2
-                  id="learn-use-cases-heading"
-                  className="text-2xl font-semibold tracking-tight"
-                >
+                <h2 id="learn-use-cases-heading" className="text-2xl font-semibold tracking-tight">
                   Start with a purpose
                 </h2>
               </div>
               <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-                Eight complete starters. Insert one, replace the bracketed
-                parts, and learn the syntax by using it.
+                Eight complete starters. Insert one, replace the bracketed parts, and learn the
+                syntax by using it.
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -691,12 +679,8 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
                   key={useCase.id}
                   className="flex flex-col rounded-2xl border border-primary/25 bg-primary/[0.04] p-4 shadow-soft zet-trans hover:-translate-y-0.5 hover:border-primary/50"
                 >
-                  <h3 className="text-base font-semibold tracking-tight">
-                    {useCase.title}
-                  </h3>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    {useCase.outcome}
-                  </p>
+                  <h3 className="text-base font-semibold tracking-tight">{useCase.title}</h3>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{useCase.outcome}</p>
                   <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-xs leading-5">
                     {useCase.steps.map((step) => (
                       <li key={step}>{step}</li>
@@ -737,9 +721,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
           <p className="mb-1 text-xs font-medium uppercase tracking-[0.16em] text-primary">
             Reference
           </p>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            Commands by topic
-          </h2>
+          <h2 className="text-2xl font-semibold tracking-tight">Commands by topic</h2>
         </div>
 
         {/* Mobile search */}
@@ -756,16 +738,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
 
         {/* Filter chips */}
         <div className="mb-5 flex flex-wrap gap-1 rounded-2xl bg-muted/40 p-1 text-xs">
-          {(
-            [
-              "all",
-              "basics",
-              "structure",
-              "advanced",
-              "media",
-              "presenting",
-            ] as const
-          ).map((g) => (
+          {(["all", "basics", "structure", "advanced", "media", "presenting"] as const).map((g) => (
             <button
               key={g}
               aria-pressed={group === g}
@@ -791,12 +764,8 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
               >
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-semibold tracking-tight">
-                      {card.title}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {card.note}
-                    </p>
+                    <h3 className="text-base font-semibold tracking-tight">{card.title}</h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{card.note}</p>
                   </div>
                   <code className="rounded-md bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground">
                     {card.command}
@@ -806,10 +775,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
                   <code>{card.snippet}</code>
                 </pre>
                 <div className="learn-preview mb-3 rounded-lg border border-border bg-background p-3">
-                  <MarkdownPreview
-                    source={card.snippet}
-                    features={DEFAULT_FEATURES}
-                  />
+                  <MarkdownPreview source={card.snippet} features={DEFAULT_FEATURES} />
                 </div>
                 <div className="mt-auto flex gap-2">
                   <button
@@ -830,9 +796,7 @@ export function LearnMode({ onClose, onInsert, onOpenGuide }: Props) {
                     onClick={() => toggleLearned(card.title)}
                     aria-pressed={done}
                     aria-label={
-                      done
-                        ? `Mark ${card.title} unlearned`
-                        : `Mark ${card.title} learned`
+                      done ? `Mark ${card.title} unlearned` : `Mark ${card.title} learned`
                     }
                     className={`rounded-md border px-3 py-2 text-xs zet-trans ${
                       done

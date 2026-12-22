@@ -54,8 +54,8 @@ const CAPTIONS: Caption[] = [
     ),
     body: (
       <>
-        A heading is a <b>#</b>. A list is a <b>-</b>. A slide is three dashes.
-        You write words; the form follows.
+        A heading is a <b>#</b>. A list is a <b>-</b>. A slide is three dashes. You write words; the
+        form follows.
       </>
     ),
   },
@@ -158,14 +158,10 @@ const MODES = [
       <>
         <span className="pf-faded">The previous thought steps back.</span>
         <br />
-        <span className="pf-lit">
-          This sentence carries everything right now.
-        </span>{" "}
-        The rest waits patiently at the edge.
+        <span className="pf-lit">This sentence carries everything right now.</span> The rest waits
+        patiently at the edge.
         <br />
-        <span className="pf-faded">
-          And the next one comes when it is its turn.
-        </span>
+        <span className="pf-faded">And the next one comes when it is its turn.</span>
       </>
     ),
   },
@@ -372,11 +368,9 @@ function markWelcomed() {
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const seg = (v: number, a: number, b: number) => clamp((v - a) / (b - a), 0, 1);
-const ease = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const bell = (s: number, c: number, w: number) =>
-  clamp(1 - Math.abs(s - c) / w, 0, 1);
+const bell = (s: number, c: number, w: number) => clamp(1 - Math.abs(s - c) / w, 0, 1);
 const smoothBell = (s: number, c: number, w: number) => {
   const t = bell(s, c, w);
   return t * t * (3 - 2 * t);
@@ -683,9 +677,7 @@ export function ProductPage() {
     if (!track) return;
     const travel = Math.max(1, track.offsetHeight - window.innerHeight);
     const top = track.getBoundingClientRect().top + window.scrollY;
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({
       top: top + (clamp(n, 0, 9) / 9) * travel,
       behavior: reduced ? "auto" : "smooth",
@@ -708,11 +700,8 @@ export function ProductPage() {
     const root = rootRef.current;
     const track = trackRef.current;
     if (!root || !track) return;
-    const q = <T extends HTMLElement>(sel: string) =>
-      root.querySelector<T>(sel);
-    const qa = <T extends HTMLElement>(sel: string) => [
-      ...root.querySelectorAll<T>(sel),
-    ];
+    const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel);
+    const qa = <T extends HTMLElement>(sel: string) => [...root.querySelectorAll<T>(sel)];
     const pin = q("[data-pf-pin]");
     const world = q("[data-pf-world]");
     const sheet = q("[data-pf-sheet]");
@@ -748,9 +737,7 @@ export function ProductPage() {
     const ink = root.querySelector<SVGPathElement>("[data-pf-ink]");
     if (!pin || !world || !sheet || !present) return;
 
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let inkLen = 0;
     try {
       if (ink) {
@@ -791,14 +778,12 @@ export function ProductPage() {
       if (bgDark) bgDark.style.opacity = String(darkAmt);
       if (bgBeige)
         bgBeige.style.opacity = String(
-          Math.max(smoothBell(s, 3, 1.1), smoothBell(s, 6, 1.1)) *
-            (1 - darkAmt),
+          Math.max(smoothBell(s, 3, 1.1), smoothBell(s, 6, 1.1)) * (1 - darkAmt),
         );
       pin.classList.toggle("pf-on-dark", darkAmt > 0.45);
       if (hint) hint.style.opacity = String(clamp(1 - s * 2.2, 0, 1));
       if (barFill) barFill.style.width = `${p * 100}%`;
-      if (scrub && document.activeElement !== scrub)
-        scrub.value = String(Math.round(p * 1000));
+      if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(p * 1000));
       const act = Math.round(clamp(s, 0, 9));
       if (act !== activeRef.current) {
         activeRef.current = act;
@@ -809,9 +794,7 @@ export function ProductPage() {
         const o = smoothBell(s, i, 0.58);
         c.style.opacity = String(o);
         c.style.transform =
-          w <= 900
-            ? `translateY(${(i - s) * 34}px)`
-            : `translateY(calc(-50% + ${(i - s) * 46}px))`;
+          w <= 900 ? `translateY(${(i - s) * 34}px)` : `translateY(calc(-50% + ${(i - s) * 46}px))`;
         c.style.visibility = o <= 0.01 ? "hidden" : "visible";
         c.style.pointerEvents = o > 0.6 ? "auto" : "none";
       });
@@ -873,25 +856,14 @@ export function ProductPage() {
       if (palette) {
         palette.style.left = "50%";
         palette.style.top = "50%";
-        place(
-          palette,
-          478 * spread,
-          158,
-          150,
-          -4,
-          -14,
-          1,
-          0.8,
-          smoothBell(s, 2, 0.55),
-        );
+        place(palette, 478 * spread, 158, 150, -4, -14, 1, 0.8, smoothBell(s, 2, 0.55));
       }
 
       const modeX = [-430, -195, 40, 275];
       const modeY = [-58, 42, -38, 58];
       modes.forEach((m, i) => {
         const o = smoothBell(s, 2, 0.64);
-        const enter =
-          seg(s, 1.55 + i * 0.09, 1.95 + i * 0.09) * (1 - seg(s, 2.45, 2.85));
+        const enter = seg(s, 1.55 + i * 0.09, 1.95 + i * 0.09) * (1 - seg(s, 2.45, 2.85));
         m.style.transform =
           `translate3d(${modeX[i] * spread * o}px,${modeY[i] * o + (1 - enter) * 70}px,${(i === 1 ? 90 : 20) * o}px) ` +
           `rotateY(${(i - 1.5) * 7 * o}deg) rotateX(${-3 * o}deg) scale(${i === 1 ? 0.98 : 0.88})`;
@@ -938,8 +910,7 @@ export function ProductPage() {
       if (slideTitle && slideTitle.textContent !== sd.title) {
         if (slideKick) slideKick.textContent = sd.kick;
         slideTitle.textContent = sd.title;
-        if (slideList)
-          slideList.innerHTML = sd.items.map((t) => `<li>${t}</li>`).join("");
+        if (slideList) slideList.innerHTML = sd.items.map((t) => `<li>${t}</li>`).join("");
         if (subtitle) subtitle.textContent = sd.sub;
         if (timer) timer.textContent = sd.time;
         rail.forEach((r, i) => r.classList.toggle("pf-on", i === slideIdx));
@@ -950,18 +921,14 @@ export function ProductPage() {
         laser.style.top = `${58 - Math.sin(laserP * Math.PI) * 26}%`;
         laser.style.opacity = String(presO);
       }
-      if (ink && inkLen)
-        ink.style.strokeDashoffset = String(
-          inkLen * (1 - seg(rawS, 3.95, 4.6)),
-        );
+      if (ink && inkLen) ink.style.strokeDashoffset = String(inkLen * (1 - seg(rawS, 3.95, 4.6)));
 
       const formO = smoothBell(s, 5, 0.66);
       const formX = [-378, 0, 378];
       const formY = [52, -92, 52];
       forms.forEach((f, i) => {
         const fan = i - 1;
-        const enter =
-          seg(s, 4.55 + i * 0.1, 4.95 + i * 0.1) * (1 - seg(s, 5.45, 5.85));
+        const enter = seg(s, 4.55 + i * 0.1, 4.95 + i * 0.1) * (1 - seg(s, 5.45, 5.85));
         f.style.left = "50%";
         f.style.top = "50%";
         place(
@@ -980,8 +947,7 @@ export function ProductPage() {
       const learnO = smoothBell(s, 6, 0.66);
       learns.forEach((card, i) => {
         const t = i / (learns.length - 1) - 0.5;
-        const enter =
-          seg(s, 5.55 + i * 0.05, 5.95 + i * 0.05) * (1 - seg(s, 6.45, 6.85));
+        const enter = seg(s, 5.55 + i * 0.05, 5.95 + i * 0.05) * (1 - seg(s, 6.45, 6.85));
         card.style.left = "50%";
         card.style.top = "50%";
         place(
@@ -1003,8 +969,7 @@ export function ProductPage() {
       const expO = smoothBell(s, 7, 0.66);
       exports_.forEach((pl, i) => {
         const t = i / (exports_.length - 1) - 0.5;
-        const fly =
-          seg(s, 6.55 + i * 0.06, 7.0 + i * 0.06) * (1 - seg(s, 7.5, 7.9));
+        const fly = seg(s, 6.55 + i * 0.06, 7.0 + i * 0.06) * (1 - seg(s, 7.5, 7.9));
         pl.style.left = "50%";
         pl.style.top = "50%";
         place(
@@ -1105,25 +1070,13 @@ export function ProductPage() {
             <span className="pf-mark">
               zettel<i>.</i>
             </span>
-            <button
-              type="button"
-              className="pf-link"
-              onClick={() => gotoScene(2)}
-            >
+            <button type="button" className="pf-link" onClick={() => gotoScene(2)}>
               Write
             </button>
-            <button
-              type="button"
-              className="pf-link"
-              onClick={() => gotoScene(4)}
-            >
+            <button type="button" className="pf-link" onClick={() => gotoScene(4)}>
               Present
             </button>
-            <button
-              type="button"
-              className="pf-link pf-keep"
-              onClick={() => gotoScene(6)}
-            >
+            <button type="button" className="pf-link pf-keep" onClick={() => gotoScene(6)}>
               Learn
             </button>
             <button
@@ -1152,18 +1105,10 @@ export function ProductPage() {
                 {c.reassure && <div className="pf-reassure">{c.reassure}</div>}
                 {c.ctas && (
                   <div className="pf-ctas">
-                    <a
-                      className="pf-btn pf-solid"
-                      href="/?intent=new"
-                      onClick={markWelcomed}
-                    >
+                    <a className="pf-btn pf-solid" href="/?intent=new" onClick={markWelcomed}>
                       Start writing
                     </a>
-                    <a
-                      className="pf-btn"
-                      href="/?intent=learn"
-                      onClick={markWelcomed}
-                    >
+                    <a className="pf-btn" href="/?intent=learn" onClick={markWelcomed}>
                       Learn Markdown
                     </a>
                   </div>
@@ -1186,11 +1131,7 @@ export function ProductPage() {
                   <span className="pf-saved">saved locally</span>
                   <span className="pf-seg">
                     {["Write", "Split", "Read", "Edit"].map((m, i) => (
-                      <span
-                        key={m}
-                        data-seg={i}
-                        className={i === 0 ? "pf-on" : ""}
-                      >
+                      <span key={m} data-seg={i} className={i === 0 ? "pf-on" : ""}>
                         {m}
                       </span>
                     ))}
@@ -1214,8 +1155,7 @@ export function ProductPage() {
                       <span className="pf-mk">-</span> The geometry of paths
                     </div>
                     <div className="pf-ln" data-type>
-                      <span className="pf-mk">&gt;</span> What remains is the
-                      line.
+                      <span className="pf-mk">&gt;</span> What remains is the line.
                     </div>
                     <div className="pf-ln" data-type>
                       See <span className="pf-link">[[Quiet tools]]</span> and{" "}
@@ -1258,11 +1198,7 @@ export function ProductPage() {
               </div>
 
               {MODES.map((m, i) => (
-                <div
-                  className="pf-plane pf-sheet pf-mode-layer"
-                  data-mode={i}
-                  key={m.label}
-                >
+                <div className="pf-plane pf-sheet pf-mode-layer" data-mode={i} key={m.label}>
                   <span className="pf-plane-label">{m.label}</span>
                   <div className="pf-mlab">{m.label}</div>
                   <h3>{m.head}</h3>
@@ -1273,9 +1209,7 @@ export function ProductPage() {
               <div className="pf-palette" data-pf-palette>
                 <span className="pf-plane-label">Insert</span>
                 <h4>Insert</h4>
-                <div className="pf-sub">
-                  Grouped, searchable, with shortcuts
-                </div>
+                <div className="pf-sub">Grouped, searchable, with shortcuts</div>
                 <div className="pf-grp">Structure</div>
                 <div className="pf-row">
                   <span>Heading</span>
@@ -1323,10 +1257,7 @@ export function ProductPage() {
               ))}
 
               <div className="pf-present" data-pf-present>
-                <span
-                  className="pf-plane-label pf-dark"
-                  style={{ top: 16, left: 18 }}
-                >
+                <span className="pf-plane-label pf-dark" style={{ top: 16, left: 18 }}>
                   Present
                 </span>
                 <span
@@ -1335,15 +1266,8 @@ export function ProductPage() {
                 >
                   Slides
                 </span>
-                <svg
-                  className="pf-ink"
-                  viewBox="0 0 1000 620"
-                  preserveAspectRatio="none"
-                >
-                  <path
-                    data-pf-ink
-                    d="M180,430 C330,360 430,470 560,390 S760,300 840,350"
-                  />
+                <svg className="pf-ink" viewBox="0 0 1000 620" preserveAspectRatio="none">
+                  <path data-pf-ink d="M180,430 C330,360 430,470 560,390 S760,300 840,350" />
                 </svg>
                 <div className="pf-slide">
                   <div className="pf-kick" data-pf-slide-kick>
@@ -1358,11 +1282,7 @@ export function ProductPage() {
                 </div>
                 <div className="pf-rail">
                   {["Light", "Line", "Silence"].map((t, i) => (
-                    <div
-                      key={t}
-                      data-rail={i}
-                      className={i === 0 ? "pf-on" : ""}
-                    >
+                    <div key={t} data-rail={i} className={i === 0 ? "pf-on" : ""}>
                       {t}
                     </div>
                   ))}
@@ -1424,11 +1344,7 @@ export function ProductPage() {
               </div>
 
               {LEARNS.map((l, i) => (
-                <article
-                  className="pf-learn-card pf-sheet"
-                  data-learn={i}
-                  key={l.title}
-                >
+                <article className="pf-learn-card pf-sheet" data-learn={i} key={l.title}>
                   <span className="pf-plane-label">Learn</span>
                   <div className="pf-no">{String(i + 1).padStart(2, "0")}</div>
                   <h4>{l.title}</h4>
@@ -1473,12 +1389,7 @@ export function ProductPage() {
             </div>
 
             {CHIPS.map((ch, i) => (
-              <div
-                className="pf-chip"
-                data-chip={i}
-                key={i}
-                style={{ left: ch.left, top: ch.top }}
-              >
+              <div className="pf-chip" data-chip={i} key={i} style={{ left: ch.left, top: ch.top }}>
                 {ch.body}
               </div>
             ))}
@@ -1523,9 +1434,7 @@ export function ProductPage() {
               defaultValue={0}
               data-pf-scrub
               aria-label="Progress through the product film"
-              onInput={(e) =>
-                onScrub(Number((e.target as HTMLInputElement).value))
-              }
+              onInput={(e) => onScrub(Number((e.target as HTMLInputElement).value))}
             />
             <span className="pf-scene-label" aria-hidden="true">
               {String(active + 1).padStart(2, "0")} / 10
